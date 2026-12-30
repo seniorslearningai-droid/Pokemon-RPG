@@ -117,3 +117,11 @@ img.art { object-fit: contain; } .cart .art { height: 58px; width: 100%; } .mon-
   .starter.g3 .backdrop { bottom: 176px; } .starter.g3 #go { height: 176px; } .starter.g3 .pick3 { width: 32vw; margin-top: -0px; } .pick3 b { font-size: 15px; padding: 2px 9px; } .map.g3 .node i { width: 30px; height: 30px; font-size: 14px; } .title.g3 h1 { font-size: 19vw; }
 }
 @media (max-width: 700px) { .panel > * { min-width: 0; } .myteam .mon.small { width: calc((100% - 16px) / 3); } }
+
+/* face-down cards */
+.back::after { content: ''; width: 54px; height: 54px; rotate: 45deg; background: linear-gradient(135deg, var(--gold) 50%, #c9922a 50%); border: 4px solid var(--paper); }
+.back:disabled { cursor: default; } .back.fade { opacity: .3; transform: scale(.94); transition: .25s; } .back.turn { transform: scaleX(0); transition: transform .22s ease-in; }
+.face-up { width: 172px; animation: faceup .26s ease-out; } .face-up .mon { width: 100%; } @keyframes faceup { from { transform: scaleX(.05); } }
+.gift { height: 226px; border-radius: 14px; background: #f3e6c4; border: 7px solid var(--gold); display: flex; flex-direction: column; align-items: center; justify-content: center; } .gift i { font-style: normal; font-size: 60px; }
+.pick3:disabled { cursor: default; } .pick3 b:only-child { border-radius: 8px; }
+@media (max-width: 700px) { .face-up { width: 36%; } .gift { height: 168px; } .face-up .mon-top b { font-size: 12px; } }

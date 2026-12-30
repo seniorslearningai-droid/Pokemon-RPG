@@ -134,28 +134,35 @@ const STARTERS = {
   cindram: 'Warm wool, hot temper. Hits hard and leaves foes burning.',
   narlet: 'Small horn, big plans. Shields and strikes in the same breath.',
 };
+const shuffled = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const backCard = (act, i) => `<button class="back" data-act="${act}" data-arg="${i}" aria-label="Face-down card ${i + 1}"></button>`;
+// Partners are dealt face down in a random order. The card you turn over is yours.
 function starter() {
-  let sel = null; if (Stage.ok) return starter3();
-  app.className = 'starter';
+  if (Stage.ok) return starter3();
+  const ids = shuffled(Object.keys(STARTERS)); let sel = null; app.className = 'starter';
   const draw = () => {
-    const nm = $('#nm')?.value || '';
-    app.innerHTML = `<h1>Choose your first partner</h1><p>They stay with you for the whole journey, and grow twice along the way.</p>
-    <div class="starters">${Object.keys(STARTERS).map(s => `<div class="pickme ${sel === s ? 'on' : ''}">${monCard({ sp: s, lvl: 5, star: 0 }, { act: 'choose' })}<p>${STARTERS[s]}</p></div>`).join('')}</div>
-    <form id="go"><label>Your name <input id="nm" maxlength="14" autocomplete="off" placeholder="Robin" value="${esc(nm)}"></label>
-    <button class="btn main" ${sel ? '' : 'disabled'}>${sel ? `Set off with ${SPECIES[sel].name}` : 'Pick a partner'}</button></form>`;
+    app.innerHTML = `<h1>Turn over your first partner</h1><p>Three cards, face down. The one you turn over is yours for the whole journey.</p>
+    <div class="starters">${ids.map((s, i) => sel === null || sel === s ? `<div class="pickme ${sel ? 'on' : ''}">${sel ? monCard({ sp: s, lvl: 5, star: 0 }) + `<p>${STARTERS[s]}</p>` : backCard('choose', i)}</div>` : '').join('')}</div>
+    <form id="go"><label>Your name <input id="nm" maxlength="14" autocomplete="off" placeholder="Robin"></label>
+    <button class="btn main" ${sel ? '' : 'disabled'}>${sel ? `Set off with ${SPECIES[sel].name}` : 'Turn over a card'}</button></form>`;
     $('#go').onsubmit = ev => { ev.preventDefault(); if (!sel) return; newGame($('#nm').value.trim() || 'Robin', sel); sfx('caught'); home(); help(); };
   };
-  acts.choose = s => { sel = s; draw(); }; draw();
+  acts.choose = i => { if (sel) return; const nm = $('#nm').value; sel = ids[i]; sfx('flip'); draw(); $('#nm').value = nm; }; draw();
 }
 function starter3() {
-  const ids = Object.keys(STARTERS); let sel = null; app.className = 'starter g3';
-  app.innerHTML = `<div class="backdrop" id="line"></div><div class="over"><h1>Choose your first partner</h1><p>They stay with you for the whole journey, and grow twice along the way.</p></div>
-    ${ids.map((s, i) => `<button class="pick3" data-act="choose" data-arg="${i}" aria-pressed="false"><b>${SPECIES[s].name}</b><span>${TYPES[SPECIES[s].type].icon} ${TYPES[SPECIES[s].type].name}</span></button>`).join('')}
-    <form id="go"><p id="about">Tap a partner to meet them.</p><label>Your name <input id="nm" maxlength="14" autocomplete="off" placeholder="Robin"></label><button class="btn main" disabled>Pick a partner</button></form>`;
+  const ids = shuffled(Object.keys(STARTERS)); let sel = null; app.className = 'starter g3';
+  app.innerHTML = `<div class="backdrop" id="line"></div><div class="over"><h1>Turn over your first partner</h1><p>Three cards, face down. The one you turn over is yours.</p></div>
+    ${ids.map((s, i) => `<button class="pick3" data-act="choose" data-arg="${i}" aria-label="Face-down card ${i + 1}"><b>Card ${i + 1}</b></button>`).join('')}
+    <form id="go"><p id="about">Tap a card to turn it over.</p><label>Your name <input id="nm" maxlength="14" autocomplete="off" placeholder="Robin"></label><button class="btn main" disabled>Turn over a card</button></form>`;
   const bs = [...app.querySelectorAll('.pick3')];
-  Stage.onPlace = m => bs.forEach((b, i) => { b.style.left = m[i][0] + '%'; b.style.top = m[i][1] + '%'; });
+  Stage.onPlace = (m, w, h) => bs.forEach((b, i) => { b.style.left = m[i][0] + '%'; b.style.top = Math.min(h - 14, m[i][1] / 100 * h) + 'px'; });
   Stage.trio($('#line'), ids, true);
-  acts.choose = i => { sel = ids[i]; Stage.choose(+i); sfx('flip'); bs.forEach((b, j) => { b.classList.toggle('on', j === +i); b.setAttribute('aria-pressed', j === +i); }); $('#about').textContent = STARTERS[sel]; const go = $('#go .btn'); go.disabled = false; go.textContent = `Set off with ${SPECIES[sel].name}`; };
+  acts.choose = async i => {
+    if (sel) return; sel = ids[i]; Stage.choose(+i); sfx('flip'); bs.forEach(b => { b.disabled = true; }); $('#about').textContent = 'Who will it be?';
+    await wait(660); if (!$('#go')) return; const sp = SPECIES[sel], go = $('#go .btn'); sfx('caught');
+    bs[i].classList.add('on'); bs[i].innerHTML = `<b>${sp.name}</b><span>${TYPES[sp.type].icon} ${TYPES[sp.type].name}</span>`; bs[i].setAttribute('aria-label', sp.name);
+    $('#about').textContent = `${sp.name}! ${STARTERS[sel]}`; go.disabled = false; go.textContent = `Set off with ${sp.name}`;
+  };
   $('#go').onsubmit = ev => { ev.preventDefault(); if (!sel) return; newGame($('#nm').value.trim() || 'Robin', sel); sfx('caught'); home(); help(); };
 }
 function help() {
@@ -218,11 +225,12 @@ acts.explore = () => {
     if (Math.random() < .12 && !used.has('gift')) { used.add('gift'); return { gift: true }; }
     let sp; for (let i = 0; i < 12; i++) { sp = rollSpawn(a); if (!used.has(sp)) break; } used.add(sp); return { sp, lvl: lvlIn(a) };
   });
-  modal(`<h2>Something rustles…</h2><p>Three tracks, three cards. Turn one over.</p><div class="tracks">${cards.map((c, i) => {
-    const s = c.sp && SPECIES[c.sp]; return `<button class="back" data-act="flip" data-arg="${i}"><i>${c.gift ? '🎁' : TYPES[s.type].icon}</i><b>${c.gift ? 'Lost satchel' : S.seen[c.sp] ? s.name : 'Unknown'}</b><span>${c.gift ? 'A small find' : `${TYPES[s.type].name}, ${RARITY[s.rarity].toLowerCase()}${S.caught[c.sp] ? ', befriended' : ''}`}</span></button>`;
-  }).join('')}</div><div class="row">${btn('close', 'Head back')}</div>`, 'wide');
+  modal(`<h2>Something rustles…</h2><p>Three cards, face down. Turn one over and see who is there.</p><div class="tracks">${cards.map((c, i) => backCard('flip', i)).join('')}</div><div class="row">${btn('close', 'Head back')}</div>`, 'wide');
   acts.flip = async i => {
-    const c = cards[i]; sfx('flip'); acts.flip = () => {};
+    const c = cards[i], all = [...modalEl.querySelectorAll('.back')], el = all[i]; acts.flip = () => {}; sfx('flip');
+    modalEl.querySelector('.row').remove(); all.forEach(b => { b.disabled = true; if (b !== el) b.classList.add('fade'); }); el.classList.add('turn'); await wait(230);
+    const face = document.createElement('div'); face.className = 'face-up'; face.innerHTML = c.gift ? '<div class="gift"><i>🎁</i><b>Lost satchel</b></div>' : monCard({ sp: c.sp, lvl: c.lvl, star: 0 }); el.replaceWith(face);
+    modalEl.querySelector('p').textContent = c.gift ? 'Someone dropped this.' : `It’s a wild ${SPECIES[c.sp].name}!`; await wait(1000);
     if (c.gift) {
       const coins = 25 + S.area * 15, k = Math.random() < .3 ? 'silver' : 'paper', n = k === 'paper' ? 3 : 1; S.coins += coins; S.charms[k] += n; save();
       await ask(`<h2>Lost satchel</h2><p>Inside: ${coins} coins and ${n} ${CHARMS[k].name}${n > 1 ? 's' : ''}.</p>`, [['ok', 'Lucky!', 'main']]); return home();

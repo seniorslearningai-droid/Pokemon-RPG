@@ -92,7 +92,9 @@ const Stage = (() => {
     return { mesh: a.mesh, m: M4.trs([a.pos[0] + a.off[0], a.pos[1] + a.off[1] + fl * a.k, a.pos[2] + a.off[2]], a.yaw + a.turn, [s * (2 - sy), s * sy, s * (2 - sy)], a.tip), tint: a.tint };
   }
   const unit = {}; const shape = k => unit[k] ||= (() => { const b = new Builder(); if (k === 'bit') b.ball([0, 0, 0], [1, 1, 1], '#ffffff', { d: 0 }); if (k === 'orb') b.ball([0, 0, 0], [1, 1, 1], '#ffffff', { d: 2 });
-    if (k === 'charm') { b.cone([0, 0, 0], [0, .5, 0], .36, 0, '#ffffff', { n: 4 }); b.cone([0, 0, 0], [0, -.5, 0], .36, 0, '#e8e0d0', { n: 4 }); b.cone([0, -.05, 0], [0, .05, 0], .4, .4, '#efc14a', { n: 4 }); } return R.mesh(b); })();
+    if (k === 'charm') { b.cone([0, 0, 0], [0, .5, 0], .36, 0, '#ffffff', { n: 4 }); b.cone([0, 0, 0], [0, -.5, 0], .36, 0, '#e8e0d0', { n: 4 }); b.cone([0, -.05, 0], [0, .05, 0], .4, .4, '#efc14a', { n: 4 }); } 
+    if (k === 'back') { b.box([0, 1.5, 0], [2, 2.8, .1], '#fffaf0'); for (const z of [.06, -.06]) { b.box([0, 1.5, z], [1.76, 2.56, .04], '#1f6d6c'); b.slab([0, 1.5, z * 1.5], [[0, 1.05], [-.72, 0], [0, -1.05], [.72, 0]], .05, '#2f8f8a', { b: .05 }); b.slab([0, 1.5, z * 2.2], [[0, .42], [-.29, 0], [0, -.42], [.29, 0]], .05, '#efc14a', { b: .06 }); } }
+    return R.mesh(b); })();
   const FX = { plain: ['#fff6e0', '#d8c7a4'], ember: ['#ff7a35', '#ffd35c'], tide: ['#5bb8ea', '#d9f3ff'], leaf: ['#74c25a', '#c8ea8a'], spark: ['#ffe14d', '#fffbd0'], stone: ['#a98a66', '#7d6650'], gale: ['#bdeae6', '#ffffff'], mind: ['#f08fbb', '#ffd9ea'], shade: ['#7b5bc0', '#3c2c63'], wyrm: ['#7b8cf0', '#f0c766'], heal: ['#8fe08a', '#eaffdf'], gold: ['#efc14a', '#fff3c4'], psn: ['#a05cc8', '#6e3a92'] };
   function burst(at, type, n = 14, pow = 3, up = 2) {
     if (calm) n = Math.ceil(n / 3);
@@ -153,9 +155,14 @@ const Stage = (() => {
   // --- partner line-up -------------------------------------------------------------------------
   S3.trio = (el, list, pedestals) => {
     tweens = []; bits = []; const b = new Builder(); if (pedestals) { b.cone([0, 0, 0], [0, .5, 0], 1.45, 1.3, '#f7ecd2', { n: 12 }); b.cone([0, .5, 0], [0, .58, 0], 1.38, 1.34, '#efc14a', { n: 12 }); }
-    scene = { kind: 'trio', el, cast: list.map((s, i) => actor(s, [0, pedestals ? .58 : 0, i === 1 ? .7 : 0], (1 - i) * .3)), ped: pedestals && R.mesh(b), land: { mesh: arena('meadow'), m: M4.trs([0, 0, 0], 0, [1, 1, 1]) }, fogCol: hex(AREAS[0].sky[1]), sel: -1, place: S3.onPlace }; mount(el);
+    scene = { kind: 'trio', el, cast: list.map((s, i) => actor(s, [0, pedestals ? .58 : 0, i === 1 ? .7 : 0], (1 - i) * .3)), ped: pedestals && R.mesh(b), blind: pedestals, land: { mesh: arena('meadow'), m: M4.trs([0, 0, 0], 0, [1, 1, 1]) }, fogCol: hex(AREAS[0].sky[1]), sel: -1, place: S3.onPlace }; mount(el);
   };
-  S3.choose = i => { if (scene?.kind !== 'trio') return; scene.sel = i; const a = scene.cast[i]; tween(700, k => { a.off[1] = Math.abs(Math.sin(k * 6.28)) * .5; a.turn = ease(k) * 6.283; }, () => { a.off[1] = 0; a.turn = 0; }); burst([a.pos[0], .8, a.pos[2]], SPECIES[a.sp].type, 22, 3, 3); };
+  // Turn one face-down card over: it spins, folds away and the creature pops out.
+  S3.choose = i => {
+    if (scene?.kind !== 'trio' || scene.sel >= 0) return; scene.sel = i; const a = scene.cast[i]; a.k = .001;
+    tween(620, k => { a.flip = k; }, () => { a.open = true; burst([a.pos[0], 1.6, a.pos[2]], SPECIES[a.sp].type, 26, 3.4, 3); tween(360, k => { a.k = Math.max(.001, ease(k)); }); });
+    tween(700, k => { a.off[1] = Math.abs(Math.sin(k * 6.28)) * .5; a.turn = ease(k) * 6.283; }, () => { a.off[1] = 0; a.turn = 0; }, 640);
+  };
 
   // --- frame loop --------------------------------------------------------------------------------
   function mount(el) { el.prepend(canvas); last = 0; if (!raf) raf = requestAnimationFrame(frame); }
@@ -178,7 +185,11 @@ const Stage = (() => {
       cam.eye = [drift, 2.2 + dist * .2, dist]; cam.at = [0, 1.75, 0]; cam.fog = [dist + 8, dist + 32]; cam.R = 9;
     } else if (scene.kind === 'trio') {
       const tall = asp < 1, sep = tall ? 1.75 : Math.min(3.3, asp * 1.75), dist = Math.max((sep + 1.25) / (tan * asp), 8.6); items.push(scene.land);
-      scene.cast.forEach((a, i) => { a.pos[0] = (i - 1) * sep; a.pos[2] = i === 1 ? (tall ? 2.6 : .7) : tall ? -1.4 : 0; const ps = tall ? .8 : 1; if (scene.ped) items.push({ mesh: scene.ped, m: M4.trs([a.pos[0], 0, a.pos[2]], 0, [ps, 1, ps]) }); const it = actorItem(a); if (scene.sel >= 0 && scene.sel !== i) it.tint = [.35, .45, .4, .16]; items.push(it); marks[i] = [a.pos[0], .3, a.pos[2] + 1.3 * ps]; });
+      scene.cast.forEach((a, i) => { a.pos[0] = (i - 1) * sep; a.pos[2] = i === 1 ? (tall ? 2.6 : .7) : tall ? -1.4 : 0; const ps = tall ? .8 : 1; if (scene.ped) items.push({ mesh: scene.ped, m: M4.trs([a.pos[0], 0, a.pos[2]], 0, [ps, 1, ps]) }); if (scene.blind && !a.open) {
+          const f = a.flip || 0, s = (tall ? .8 : 1) * (1 - Math.max(0, f - .6) * 2.4), up = calm ? 0 : Math.sin(now * 1.8 + i * 2) * .05;
+          items.push({ mesh: shape('back'), m: M4.trs([a.pos[0], .66 + up + hop(f) * .7, a.pos[2]], (1 - i) * .12 + ease(f) * 9.42, [s, s, s]), tint: scene.sel >= 0 && scene.sel !== i ? [.35, .45, .4, .55] : null });
+        } else items.push(actorItem(a));
+        marks[i] = [a.pos[0], .3, a.pos[2] + 1.3 * ps]; });
       cam.eye = [drift, 2 + dist * .16, dist]; cam.at = [0, scene.ped ? 1.7 : 1.35, 0]; cam.fog = [dist + 8, dist + 32]; cam.R = 9;
     } else {
       const sp = spots(asp), wide = asp > 1.55, key = wide ? 'w' : 'n'; if (scene.plankKey !== key) { R.free(scene.plank); scene.plank = bridges(sp); scene.plankKey = key; }
