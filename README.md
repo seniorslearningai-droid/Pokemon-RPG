@@ -1,6 +1,6 @@
 # Wildfold
 
-An original 3D creature card RPG that runs in the browser. Turn over your first partner, walk around six island areas, catch and battle creatures with cards, finish each area's challenges, then beat the leader inside its gym and climb to the Crown.
+An original 3D creature card RPG that runs in the browser. Turn over your first partner, walk around six island areas, catch and battle 71 creatures with cards, finish each area's challenges, then beat the leader inside its gym and climb to the Crown.
 
 **To play:** visit https://seniorslearningai-droid.github.io/Pokemon-RPG/ or open `index.html` in a browser. There is nothing to install. Your progress saves on that device and browser.
 
@@ -22,7 +22,7 @@ An original 3D creature card RPG that runs in the browser. Turn over your first 
 ## Files
 - `js/data.js`: creatures, cards, elements, areas and challenges
 - `js/gl.js`: a small 3D engine (WebGL2, no libraries)
-- `js/models.js`: the 49 creatures in 3D
+- `js/models.js` and `js/newcomers.js`: the 71 creatures in 3D
 - `js/stage.js`: battle arenas, island map and effects
 - `js/world.js`: the walkable areas, gyms, people and stars
 - `js/wilds.js`: the jumping levels

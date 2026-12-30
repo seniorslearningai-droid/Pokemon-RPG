@@ -81,6 +81,28 @@ const RAW = {
   nimbusnake: ['Nimbusnake', 'wyrm', 62, 64, 60, 3, 40, 'skywyrm'],
   skywyrm:    ['Skywyrm', 'wyrm', 82, 78, 72, 3],
   yakumulus:  ['Yakumulus', 'plain', 94, 62, 62, 3],
+  dandecub:   ['Dandecub', 'plain', 43, 46, 43, 1, 14, 'manelion'],
+  manelion:   ['Manelion', 'plain', 62, 61, 54, 2],
+  bunbee:     ['Bunbee', 'gale', 40, 48, 41, 2, 15, 'honeyhare'],
+  honeyhare:  ['Honeyhare', 'gale', 58, 63, 52, 3],
+  glimmole:   ['Glimmole', 'stone', 46, 47, 52, 1, 17, 'molantern'],
+  molantern:  ['Molantern', 'stone', 62, 60, 63, 2],
+  flitbell:   ['Flitbell', 'shade', 41, 50, 46, 2, 20, 'belfrybat'],
+  belfrybat:  ['Belfrybat', 'shade', 60, 66, 58, 3],
+  sippet:     ['Sippet', 'tide', 46, 45, 55, 1, 19, 'kettortoise'],
+  kettortoise:['Kettortoise', 'tide', 66, 58, 70, 2],
+  pointelle:  ['Pointelle', 'mind', 54, 55, 52, 2],
+  rollabolt:  ['Rollabolt', 'spark', 45, 50, 56, 1, 22, 'dynadillo'],
+  dynadillo:  ['Dynadillo', 'spark', 62, 63, 68, 2],
+  embrush:    ['Embrush', 'ember', 42, 55, 43, 2, 23, 'kilnfox'],
+  kilnfox:    ['Kilnfox', 'ember', 60, 70, 54, 3],
+  waxwisp:    ['Waxwisp', 'shade', 44, 54, 45, 1, 28, 'wicklord'],
+  wicklord:   ['Wicklord', 'shade', 64, 69, 58, 3],
+  strawcaw:   ['Strawcaw', 'gale', 60, 61, 55, 2],
+  brrcub:     ['Brrcub', 'tide', 54, 54, 52, 1, 36, 'avalanbear'],
+  avalanbear: ['Avalanbear', 'tide', 80, 68, 70, 3],
+  hatchling:  ['Hatchling', 'wyrm', 48, 55, 52, 2, 36, 'dracrest'],
+  dracrest:   ['Dracrest', 'wyrm', 70, 73, 64, 3],
   origarch:   ['Origarch', 'mind', 88, 84, 72, 4],
 };
 const SPECIES = {};
@@ -148,7 +170,7 @@ const CHARMS = {
 const AREAS = [
   { id: 'meadow', name: 'Sunny Meadow', x: 11, y: 70, lv: [3, 5], sky: ['#a9dcf5', '#e9f6d8'], ground: '#8cc665',
     blurb: 'Tall grass, soft wind and first friends.',
-    spawns: ['flufflit', 'hootle', 'dozemouse', 'turnipper'], trainers: ['Beekeeper Milo', 'Scout Tess', 'Picnicker Juno'],
+    spawns: ['flufflit', 'hootle', 'dozemouse', 'turnipper', 'dandecub', 'bunbee'], trainers: ['Beekeeper Milo', 'Scout Tess', 'Picnicker Juno'],
     leader: { name: 'Ranger Wren', badge: 'Feather Badge', icon: '🪶', team: [['dozemouse', 6], ['hootle', 7]], say: 'The meadow tells me you listen before you leap. Show me!' },
     challenges: [
       { ev: 'catch', n: 2, text: 'Catch 2 wild creatures' },
@@ -156,7 +178,7 @@ const AREAS = [
       { ev: 'block', n: 30, text: 'Block 30 damage with shields' }] },
   { id: 'cavern', name: 'Pebble Cavern', x: 26, y: 34, lv: [8, 10], sky: ['#54465f', '#a98a72'], ground: '#7d644e',
     blurb: 'Hard heads and harder rocks. Leaf and Tide shine here.',
-    spawns: ['cobblet', 'kitelet', 'geosnail', 'stalagoat'], trainers: ['Climber Bram', 'Miner Opal', 'Caver Finn'],
+    spawns: ['cobblet', 'kitelet', 'geosnail', 'stalagoat', 'glimmole', 'flitbell'], trainers: ['Climber Bram', 'Miner Opal', 'Caver Finn'],
     leader: { name: 'Foreman Slate', badge: 'Bedrock Badge', icon: '🪨', team: [['geosnail', 11], ['cobblet', 12], ['stalagoat', 13]], say: 'You want through? Then crack me like a boulder.' },
     challenges: [
       { ev: 'catchType', type: 'stone', n: 1, text: 'Catch a Stone creature' },
@@ -164,7 +186,7 @@ const AREAS = [
       { ev: 'super', n: 5, text: 'Land 5 strong ▲ hits (try Leaf or Tide)' }] },
   { id: 'shore', name: 'Misty Shore', x: 45, y: 66, lv: [13, 16], sky: ['#7fd0e8', '#fbe8c4'], ground: '#e8cf96',
     blurb: 'Something in the shallows is wobbling with great ambition.',
-    spawns: ['bubblob', 'crabuckle', 'quillip', 'puffloon', 'narlet'], trainers: ['Swimmer Kai', 'Sailor Dot', 'Surfer Lani'],
+    spawns: ['bubblob', 'crabuckle', 'quillip', 'puffloon', 'narlet', 'sippet', 'pointelle'], trainers: ['Swimmer Kai', 'Sailor Dot', 'Surfer Lani'],
     leader: { name: 'Captain Marina', badge: 'Tide Badge', icon: '🌊', team: [['puffloon', 17], ['crabastion', 18], ['quillord', 20]], say: 'The tide takes the slow ones first. Ready?' },
     challenges: [
       { ev: 'catch', n: 2, text: 'Catch 2 wild creatures' },
@@ -172,7 +194,7 @@ const AREAS = [
       { ev: 'fast', n: 1, text: 'Win a battle in 3 turns or fewer' }] },
   { id: 'works', name: 'Thunder Works', x: 60, y: 27, lv: [19, 22], sky: ['#4b5578', '#e8a85c'], ground: '#6d6f7d',
     blurb: 'An old power plant that never quite switched off.',
-    spawns: ['bulbird', 'boltick', 'magmug', 'cindram', 'patchcat'], trainers: ['Engineer Watt', 'Rocker Zed', 'Welder Pim'],
+    spawns: ['bulbird', 'boltick', 'magmug', 'cindram', 'patchcat', 'rollabolt', 'embrush'], trainers: ['Engineer Watt', 'Rocker Zed', 'Welder Pim'],
     leader: { name: 'Chief Volta', badge: 'Spark Badge', icon: '⚡', team: [['ampbeetle', 24], ['cauldroar', 24], ['chandelark', 25]], say: 'I run on nine thousand volts and no sleep. Let’s go!' },
     challenges: [
       { ev: 'catchType', type: 'spark', n: 1, text: 'Catch a Spark creature' },
@@ -180,7 +202,7 @@ const AREAS = [
       { ev: 'super', n: 6, text: 'Land 6 strong ▲ hits (try Stone)' }] },
   { id: 'hollow', name: 'Whisper Hollow', x: 76, y: 64, lv: [25, 28], sky: ['#3a2b5c', '#a884b8'], ground: '#4d4468',
     blurb: 'The fog knows your name. It is probably fine.',
-    spawns: ['umbrolly', 'dreamcap', 'maskit', 'acornip'], trainers: ['Medium Ivy', 'Dreamer Sol', 'Lanternist Nim'],
+    spawns: ['umbrolly', 'dreamcap', 'maskit', 'acornip', 'waxwisp', 'strawcaw', 'belfrybat'], trainers: ['Medium Ivy', 'Dreamer Sol', 'Lanternist Nim'],
     leader: { name: 'Seer Morwen', badge: 'Lantern Badge', icon: '🏮', team: [['somnishroom', 30], ['masquerare', 31], ['gloombrella', 32]], say: 'I have already seen how this ends. Have you?' },
     challenges: [
       { ev: 'catchType', type: 'shade', n: 1, text: 'Catch a Shade creature' },
@@ -188,7 +210,7 @@ const AREAS = [
       { ev: 'flawless', n: 2, text: 'Win 2 battles with nobody fainting' }] },
   { id: 'summit', name: 'Crown Summit', x: 90, y: 24, lv: [32, 35], sky: ['#8fb8ee', '#fdf3f3'], ground: '#dfe8f2',
     blurb: 'Above the clouds, only champions and dragons.',
-    spawns: ['noodrake', 'yakumulus', 'cairnhound', 'galekite', 'velvane'], trainers: ['Ace Rhea', 'Ace Corin', 'Wyrm Tamer Yu'],
+    spawns: ['noodrake', 'yakumulus', 'cairnhound', 'galekite', 'velvane', 'brrcub', 'hatchling', 'manelion'], trainers: ['Ace Rhea', 'Ace Corin', 'Wyrm Tamer Yu'],
     leader: { name: 'Champion Aurel', badge: 'Crown', icon: '👑', team: [['leviajel', 37], ['pyrram', 37], ['yakumulus', 38], ['skywyrm', 40]], say: 'Every road ends here. Every legend starts here. Show me yours.' },
     challenges: [
       { ev: 'catchType', type: 'wyrm', n: 1, text: 'Catch a Wyrm creature' },
