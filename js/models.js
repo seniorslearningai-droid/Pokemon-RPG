@@ -208,7 +208,7 @@ const M3 = {
 const WHO = { hog: ['acornip', 'oakhog', 'grovetusk'], ram: ['cindram', 'smoulram', 'pyrram'], nar: ['narlet', 'narvane', 'narwarden'], moth: ['flufflit', 'velvane'], owl: ['hootle', 'stormhoot'], mouse: ['dozemouse', 'grandoze'], turnip: ['turnipper', 'rootlord'], hound: ['cobblet', 'cairnhound'], kite: ['kitelet', 'galekite'], snail: ['geosnail', 'geodame'], goat: ['stalagoat'], jelly: ['bubblob', 'leviajel'], crab: ['crabuckle', 'crabastion'], squid: ['quillip', 'quillord'], puff: ['puffloon'], beetle: ['boltick', 'ampbeetle'], lark: ['bulbird', 'chandelark'], mug: ['magmug', 'cauldroar'], cat: ['patchcat'], umbrella: ['umbrolly', 'gloombrella'], shroom: ['dreamcap', 'somnishroom'], mask: ['maskit', 'masquerare'], wyrm: ['noodrake', 'nimbusnake', 'skywyrm'], yak: ['yakumulus'], stag: ['origarch'] };
 const FLOATS = new Set(['kitelet', 'galekite', 'puffloon', 'flufflit', 'velvane', 'maskit', 'bubblob', 'leviajel']);
 function buildCreature(id) {
-  const b = G = new Builder(); b.T = p => [p[0] / 40, p[1] / 40, p[2] / 40];
+  const b = G = new Builder(); b.unit = 40; b.T = p => [p[0] / 40, p[1] / 40, p[2] / 40];
   for (const k in WHO) { const i = WHO[k].indexOf(id); if (i >= 0) M3[k](i); }
   return b;
 }

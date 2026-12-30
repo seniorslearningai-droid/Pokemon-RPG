@@ -12,7 +12,7 @@ const Stage = (() => {
   // --- creatures and portraits -------------------------------------------------
   const size = id => .84 + SPECIES[id].hp / 98 * .36;
   function creature(id) {
-    if (!meshes[id]) { const b = buildCreature(id); let y = 0; for (let i = 1; i < b.v.length; i += 11) y = Math.max(y, b.v[i]); tops[id] = y; meshes[id] = R.mesh(b); }
+    if (!meshes[id]) { const b = buildCreature(id); let y = 0; for (let i = 1; i < b.v.length; i += STRIDE) y = Math.max(y, b.v[i]); tops[id] = y; meshes[id] = R.mesh(b); }
     return meshes[id];
   }
   const face = (mesh, yaw, t = 0) => P.draw([{ mesh, m: M4.trs([0, 0, 0], yaw, [1, 1, 1]) }], { eye: [0, 2.5, 8.2], at: [0, 1.4, 0], fov: .42, R: 3, t });
@@ -33,38 +33,57 @@ const Stage = (() => {
 
   // --- scenery ------------------------------------------------------------------
   function put(b, x, y, z, s, ry, f) { const T = b.T, c = Math.cos(ry) * s, n = Math.sin(ry) * s; b.T = p => T([x + p[0] * c + p[2] * n, y + p[1] * s, z - p[0] * n + p[2] * c]); f(b); b.T = T; }
+  const M = MAT, frond = (b, at, a, len, c1, c2) => { // palm leaf: a curved stem with leaflets down both sides
+    const x = Math.cos(a), z = Math.sin(a), up = [0, 1, 0]; let last = at;
+    for (let i = 1; i <= 10; i++) { const k = i / 10, p = [at[0] + x * len * k, at[1] + .34 * Math.sin(k * 2.4) - k * k * .75, at[2] + z * len * k], w = .34 * Math.sin(Math.PI * Math.min(.95, k * .85 + .12)); for (const s of [-1, 1]) { const tip = [p[0] - z * s * w + x * .12, p[1] - .16, p[2] + x * s * w + z * .12], c = i % 2 ? c1 : c2; b.raw([last, p, tip], [up, up, [-z * s * .5, .8, x * s * .5]], [c, c, c2], [k * .5, k * .5, k * .6], M.leaf); } last = p; }
+  };
   const D = {
-    tree: b => { b.cone([0, 0, 0], [0, 1.3, 0], .2, .13, '#7a5434', { n: 6 }); b.ball([0, 1.9, 0], [.85, .75, .85], '#5aa24c', { d: 1, f: .2 }); b.ball([.45, 1.5, .3], [.55, .45, .55], '#6fb857', { d: 1, f: .2 }); b.ball([-.45, 1.6, -.1], [.5, .45, .5], '#4a8f43', { d: 1, f: .2 }); },
-    grass: b => { for (let i = 0; i < 6; i++) { const a = i * 1.05, r = .12; b.cone([Math.cos(a) * r, 0, Math.sin(a) * r], [Math.cos(a) * r * 2.6, .4 + b.rnd() * .25, Math.sin(a) * r * 2.6], .05, 0, i % 2 ? '#5fa548' : '#7cbd55', { n: 3, f: .35 }); } },
-    flower: b => { b.cone([0, 0, 0], [0, .4, 0], .025, .02, '#4d8b3c', { n: 4 }); const c = ['#f2ead6', '#f0b84a', '#dd6f9c'][Math.floor(b.rnd() * 3)]; for (let i = 0; i < 5; i++) { const a = i * 1.257; b.ball([Math.cos(a) * .1, .44, Math.sin(a) * .1], [.08, .04, .08], c, { d: 0, f: .2 }); } b.ball([0, .46, 0], [.06, .05, .06], '#e8a33d', { d: 0, f: .2 }); },
-    rock: b => { b.ball([0, .2, 0], [.55, .42, .45], '#9b958c', { d: 0 }); b.ball([.4, .1, .2], [.28, .22, .25], '#87817a', { d: 0 }); },
-    spike: b => { b.cone([0, -.1, 0], [.1, 1.9, 0], .5, 0, '#8a705a', { n: 6 }); b.cone([.45, -.1, .2], [.5, 1, .25], .3, 0, '#745c49', { n: 5 }); },
-    crystal: b => { for (const [x, h, c] of [[0, 1.5, '#7fc4e0'], [.35, .9, '#a5dbee'], [-.32, 1, '#b48ae0']]) { b.cone([x * .6, 0, 0], [x * 1.4, h * .7, 0], .15, .2, c, { n: 6, g: .4 }); b.cone([x * 1.4, h * .7, 0], [x * 1.9, h, 0], .2, 0, c, { n: 6, g: .5 }); } },
-    palm: b => { b.tube([[0, 0, 0], [.15, .9, 0], [.5, 1.9, 0]], [.16, .09], '#a87f52'); for (let i = 0; i < 6; i++) { const a = i * 1.047; b.tube([[.5, 1.9, 0], [.5 + Math.cos(a) * .55, 2.1, Math.sin(a) * .55], [.5 + Math.cos(a) * 1.1, 1.65, Math.sin(a) * 1.1]], [.14, .02], i % 2 ? '#5aa24c' : '#6fb857', { n: 4, f: .5 }); } b.ball([.55, 1.8, .15], [.12, .12, .12], '#7a5434', { d: 0 }); },
-    shell: b => { b.cone([0, .05, 0], [.3, .15, 0], .16, 0, '#f3c6b0', { n: 6 }); b.ball([0, .1, 0], [.17, .15, .16], '#fbe4d4', { d: 1 }); },
-    pylon: b => { b.box([0, .2, 0], [.8, .4, .8], '#5b6076'); b.cone([0, .4, 0], [0, 2.1, 0], .22, .16, '#7d8296', { n: 8 }); for (const y of [.8, 1.15, 1.5, 1.85]) b.cone([0, y, 0], [0, y + .1, 0], .36, .36, '#c9823f', { n: 10 }); b.ball([0, 2.35, 0], [.3, .3, .3], '#ffe06a', { d: 1, g: .9 }); },
-    barrel: b => { b.cone([0, 0, 0], [0, .8, 0], .34, .34, '#d2694a', { n: 10 }); for (const y of [.2, .55]) b.cone([0, y, 0], [0, y + .07, 0], .37, .37, '#4b4f63', { n: 10 }); },
-    pipe: b => b.tube([[-.8, 0, 0], [-.8, .7, 0], [0, .9, 0], [.8, .7, 0], [.8, 0, 0]], .16, '#8d92a6'),
-    dead: b => { b.tube([[0, 0, 0], [.1, .9, 0], [-.1, 1.9, .1]], [.2, .05], '#3f3354', { n: 5 }); b.tube([[.08, .9, 0], [.6, 1.4, .1], [.75, 1.9, 0]], [.09, .02], '#3f3354', { n: 4 }); b.tube([[0, 1.2, 0], [-.55, 1.6, -.1], [-.9, 1.6, .1]], [.08, .02], '#3f3354', { n: 4 }); },
-    lantern: b => { b.tube([[0, 0, 0], [0, 1.4, 0], [.2, 1.6, 0], [.45, 1.5, 0]], .05, '#2f2742', { n: 5 }); b.ball([.45, 1.25, 0], [.18, .23, .18], '#ffc85a', { d: 1, g: 1 }); },
-    glowcap: b => { for (const [x, s] of [[0, 1], [.35, .6], [-.28, .7]]) { b.cone([x, 0, 0], [x, .45 * s, 0], .08 * s, .06 * s, '#d8cfe8', { n: 5 }); b.ball([x, .48 * s, 0], [.26 * s, .17 * s, .26 * s], '#6fe0d0', { d: 1, g: .7 }); } },
-    snowpine: b => { b.cone([0, 0, 0], [0, .5, 0], .13, .12, '#6d5240', { n: 5 }); for (const [y, r] of [[.4, .75], [.95, .58], [1.45, .4]]) { b.cone([0, y, 0], [0, y + .8, 0], r, 0, '#4f8a80', { n: 7 }); b.cone([0, y + .35, 0], [0, y + .84, 0], r * .62, 0, '#f4f8fc', { n: 7 }); } },
-    snowrock: b => { b.ball([0, .2, 0], [.6, .45, .5], '#8e9bb0', { d: 0 }); b.ball([0, .42, 0], [.48, .26, .4], '#f7fafd', { d: 0 }); },
-    banner: b => { b.cone([0, 0, 0], [0, 2.2, 0], .05, .05, '#d9a521', { n: 5 }); b.slab([.38, 1.7, 0], [[-.35, .4], [.35, .4], [.35, -.35], [0, -.6], [-.35, -.35]], .04, '#dd5438', { f: .5 }); },
+    tree: b => { b.tube([[0, -.1, 0], [.05, .6, .02], [-.03, 1.2, 0], [.02, 1.75, .02]], [.21, .08], '#6b513c', { n: 9, m: M.wood }); for (const [x, z] of [[.42, .2], [-.42, -.08], [.05, -.36]]) b.tube([[0, .95, 0], [x * .6, 1.3, z * .6], [x, 1.6, z]], [.07, .03], '#6b513c', { n: 5, m: M.wood });
+      const g = ['#5d8a3c', '#6c9a45', '#517c37'][Math.floor(b.rnd() * 3)]; for (const [x, y, z, q, n] of [[0, 2.15, 0, .74, 110], [.5, 1.72, .26, .52, 64], [-.5, 1.78, -.08, .54, 64], [.06, 1.7, -.48, .48, 46], [-.1, 1.66, .46, .46, 50]]) b.leaves([x, y, z], [q, q * .82, q], g, Math.round(n * 1.6)); },
+    grass: b => { const c1 = hex('#4c6b2c'), c2 = hex('#8fae56'); for (let i = 0; i < 15; i++) { const a = i * 2.4, q = Math.sqrt(i / 15) * .24; b.blade([Math.cos(a) * q, 0, Math.sin(a) * q], a + b.rnd(), .22 + b.rnd() * .26, .022, .1 + b.rnd() * .1, c1, c2); } },
+    flower: b => { b.cone([0, 0, 0], [0, .4, 0], .016, .012, '#4d7b3c', { n: 5, m: M.leaf }); const c = ['#f4f0e6', '#e9b33c', '#cf6791', '#9a86d8'][Math.floor(b.rnd() * 4)], g = hex('#5c8038'); for (let i = 0; i < 4; i++) b.blade([0, 0, 0], i * 1.6, .2, .025, .13, hex('#46662a'), g, .2); for (let i = 0; i < 8; i++) { const a = i * .785; b.ball([Math.cos(a) * .085, .42, Math.sin(a) * .085], [.06, .016, .034], c, { d: 1, f: .2, m: M.leaf, r: [0, -a / rad, 0] }); } b.ball([0, .432, 0], [.042, .03, .042], '#d99a2b', { d: 1, f: .2 }); },
+    rock: b => { b.boulder([0, .16, 0], [.55, .42, .45], '#8d8880'); b.boulder([.42, .06, .2], [.27, .2, .24], '#7d7871'); b.boulder([-.36, .03, .28], [.15, .11, .14], '#85807a', { d: 1 }); },
+    spike: b => { for (const [x, z, h, q] of [[0, 0, 1.9, .5], [.45, .2, 1.05, .32], [-.4, .12, .7, .26]]) for (let i = 0; i < 6; i++) { const k = i / 6, w = 1 - k * .86; b.boulder([x + k * .1, h * k, z], [q * w, h * .15, q * w], i % 2 ? '#7f6a57' : '#8b745f', { d: 1 }); } },
+    crystal: b => { b.boulder([0, .02, 0], [.36, .16, .3], '#6d6058', { d: 1 }); for (const [x, h, c] of [[0, 1.5, '#7fc4e0'], [.35, .9, '#a5dbee'], [-.32, 1, '#b48ae0']]) { b.cone([x * .6, 0, 0], [x * 1.4, h * .7, 0], .15, .2, c, { n: 5, g: .32 }); b.cone([x * 1.4, h * .7, 0], [x * 1.9, h, 0], .2, 0, c, { n: 5, g: .42 }); } },
+    palm: b => { b.tube([[0, -.1, 0], [.15, .9, 0], [.5, 1.9, 0]], [.15, .08], '#8d7457', { n: 9, m: M.wood }); for (let i = 0; i < 9; i++) b.cone([.02 + i * i * .006, .15 + i * .2, 0], [.03 + i * i * .006, .2 + i * .2, 0], .165 - i * .008, .15 - i * .008, '#77604a', { n: 9, m: M.wood }); const a = hex('#4f7d35'), c = hex('#86a94e'); for (let i = 0; i < 11; i++) frond(b, [.5, 1.9, 0], i * .571 + b.rnd() * .2, 1.15 + b.rnd() * .35, a, c); for (const [x, z] of [[.6, .13], [.42, .12], [.52, -.13]]) b.ball([x, 1.8, z], [.1, .11, .1], '#6a4c34', { m: M.wood }); },
+    shell: b => { b.cone([0, .05, 0], [.3, .13, 0], .13, 0, '#e8c3b0', { n: 10 }); b.ball([0, .08, 0], [.15, .12, .14], '#f1dfd2'); },
+    pylon: b => { b.box([0, .2, 0], [.8, .4, .8], '#7b7d84', { m: M.stone }); b.cone([0, .4, 0], [0, 2.1, 0], .22, .16, '#8b8f9c', { n: 14, m: M.metal }); for (const y of [.8, 1.15, 1.5, 1.85]) b.cone([0, y, 0], [0, y + .1, 0], .36, .36, '#a8663a', { n: 16, m: M.metal }); b.ball([0, 2.35, 0], [.28, .28, .28], '#ffe59a', { g: .85 }); },
+    barrel: b => { b.cone([0, 0, 0], [0, .8, 0], .34, .34, '#a8523a', { n: 16, m: M.metal }); for (const y of [.02, .38, .74]) b.cone([0, y, 0], [0, y + .05, 0], .36, .36, '#565a66', { n: 16, m: M.metal }); },
+    pipe: b => b.tube([[-.8, 0, 0], [-.8, .7, 0], [0, .9, 0], [.8, .7, 0], [.8, 0, 0]], .16, '#8a8e9a', { n: 12, k: 6, m: M.metal }),
+    dead: b => { const c = '#4b4353'; b.tube([[0, -.1, 0], [.1, .9, 0], [-.1, 1.9, .1], [.05, 2.4, .05]], [.21, .02], c, { n: 8, m: M.wood }); for (const p of [[[.08, .9, 0], [.6, 1.4, .1], [.75, 1.9, 0]], [[0, 1.2, 0], [-.55, 1.6, -.1], [-.9, 1.6, .1]], [[-.02, 1.5, 0], [.3, 1.9, -.3], [.35, 2.3, -.35]], [[.4, 1.2, .05], [.8, 1.35, .2], [1, 1.3, .3]], [[-.4, 1.5, -.05], [-.6, 1.9, -.1], [-.55, 2.2, 0]]]) b.tube(p, [.08, .012], c, { n: 6, m: M.wood }); for (let i = 0; i < 5; i++) { const a = i * 1.257; b.tube([[0, .12, 0], [Math.cos(a) * .25, .05, Math.sin(a) * .25], [Math.cos(a) * .5, -.05, Math.sin(a) * .5]], [.09, .02], c, { n: 5, m: M.wood }); } },
+    lantern: b => { b.tube([[0, 0, 0], [0, 1.4, 0], [.2, 1.6, 0], [.45, 1.5, 0]], .04, '#3a3644', { n: 8, m: M.metal }); b.ball([.45, 1.25, 0], [.15, .2, .15], '#ffcf74', { g: 1 }); b.cone([.45, 1.42, 0], [.45, 1.5, 0], .17, .04, '#3a3644', { n: 10, m: M.metal }); },
+    glowcap: b => { for (const [x, s] of [[0, 1], [.35, .6], [-.28, .7]]) { b.cone([x, 0, 0], [x, .45 * s, 0], .07 * s, .05 * s, '#cfc8d8', { n: 9 }); b.ball([x, .47 * s, 0], [.25 * s, .15 * s, .25 * s], '#66cfc2', { g: .6 }); } },
+    snowpine: b => { b.cone([0, -.1, 0], [0, 2.1, 0], .13, .03, '#5d4a3c', { n: 8, m: M.wood }); const g1 = hex('#2c4a3a'), g2 = hex('#4b7258'), w = hex('#f1f5fa'); for (let k = 0; k < 9; k++) { const y = .42 + k * .21, q = .84 * (1 - k / 10); b.cone([0, y - .08, 0], [0, y + .3, 0], q * .6, 0, '#28443a', { n: 9, m: M.leaf, open: 1 }); for (let i = 0; i < 19 - k; i++) { const a = i / (19 - k) * 6.283 + k * .7 + b.rnd() * .2, x = Math.cos(a), z = Math.sin(a), l = q * (.82 + b.rnd() * .34), n = V.norm([x * .7, .8, z * .7]), T = [x * l, y - l * .34, z * l], W = .13 * (1 - k * .06); b.raw([[x * .03, y + .17, z * .03], [x * l * .6 - z * W, y - l * .14, z * l * .6 + x * W], T], [n, n, n], [g1, g2, i % 3 ? w : g2], [0, .08, .15], M.leaf); b.raw([[x * .03, y + .17, z * .03], T, [x * l * .6 + z * W, y - l * .14, z * l * .6 - x * W]], [n, n, n], [g1, i % 3 ? w : g2, i % 2 ? w : g2], [0, .15, .08], M.leaf); } } },
+    snowrock: b => { b.boulder([0, .18, 0], [.6, .45, .5], '#7f8794', { top: '#f2f6fb' }); b.boulder([.45, .05, .25], [.26, .2, .22], '#7f8794', { top: '#f2f6fb' }); },
+    banner: b => { b.cone([0, 0, 0], [0, 2.2, 0], .04, .035, '#b98f3a', { n: 9, m: M.metal }); b.ball([0, 2.23, 0], [.07, .07, .07], '#d9ae4a', { m: M.metal }); b.slab([.38, 1.7, 0], [[-.35, .4], [.35, .4], [.35, -.35], [0, -.6], [-.35, -.35]], .03, '#b8442f', { f: .5 }); },
+  };
+  // A jagged mountain with snow near the top
+  function peak(b, x, z, r, H, col, snow) {
+    const s = b.rnd() * 9, c = hex(col), w = hex('#f3f7fc'), N = 9, K = 26, at = (k, i) => { const q = k / N, a = i / K * 6.283, ridge = 1 + .24 * Math.sin(a * 3 + s) + .13 * Math.sin(a * 7 + s * 2 + q * 5) + .07 * Math.sin(a * 13 - q * 9); return [x + Math.cos(a) * r * q * ridge, H * (1 - q) ** 1.25 + Math.sin(a * 5 + q * 8 + s) * H * .035 * Math.sin(q * 3.14) - 1, z + Math.sin(a) * r * q * ridge]; };
+    for (let k = 0; k < N; k++) for (let i = 0; i < K; i++) { const p = [at(k, i), at(k, i + 1), at(k + 1, i), at(k + 1, i + 1)], cc = p.map((q, j) => snow && q[1] > H * (.4 + .14 * Math.sin((i + (j & 1)) * 1.7 + s)) ? w : c), o = { m: M.stone }; b.tri(p[0], p[1], p[2], [cc[0], cc[1], cc[2]], o, [x, -99, z]); b.tri(p[1], p[3], p[2], [cc[1], cc[3], cc[2]], o, [x, -99, z]); }
+  }
+  // Loose grass blades over an area
+  function lawn(b, id, n, pick) { const T = TURF[id]; if (!T) return; const [c1, c2] = [hex(T[0]), hex(T[1])]; for (let i = 0; i < n * T[2]; i++) { const p = pick(b); if (!p) continue; const t = .8 + b.rnd() * .4, sh = c => c.map(q => q * t); for (let j = 0; j < 4; j++) b.blade([p[0] + b.rnd() * .3, p[1], p[2] + b.rnd() * .3], b.rnd() * 6.28, .1 + b.rnd() * .17, .017, .05 + b.rnd() * .09, sh(c1), sh(c2), .3); } }
+  const TURF = { meadow: ['#56742f', '#92ad58', 1], shore: ['#a89a5e', '#c9bd80', .12], works: ['#5f6647', '#8c9163', .22], hollow: ['#3d4a4a', '#6d8a7c', .7], cavern: ['#6d6844', '#958d5e', .14] };
+  // Sunlight, skylight and light bounced off the ground
+  const LIGHT = {
+    meadow: DAY, cavern: { sun: [1.5, 1.2, .9], sky: [.48, .5, .58], gnd: [.3, .24, .19] }, shore: { sun: [1.55, 1.38, 1.12], sky: [.5, .62, .76], gnd: [.34, .3, .22] }, works: { sun: [1.6, 1.12, .72], sky: [.46, .5, .64], gnd: [.28, .24, .23] },
+    hollow: { sun: [.92, .84, 1.12], sky: [.44, .42, .66], gnd: [.24, .2, .3] }, summit: { sun: [1.32, 1.26, 1.16], sky: [.48, .6, .8], gnd: [.36, .4, .47] }, hall: { sun: [1.2, 1.04, .82], sky: [.6, .56, .52], gnd: [.36, .31, .26] },
   };
   const BIOME = {
-    meadow: { g: ['#8cc665', '#a5d678'], big: ['tree', 'tree', 'rock'], small: ['grass', 'grass', 'grass', 'flower', 'flower'], back: '#5d9e58', hill: .5 },
-    cavern: { g: ['#8a705a', '#a48a70'], big: ['spike', 'spike', 'crystal', 'rock'], small: ['rock', 'crystal'], back: '#5f4d45', hill: 1 },
-    shore: { g: ['#ead6a0', '#f3e4b8'], big: ['palm', 'palm', 'rock'], small: ['shell', 'grass', 'shell'], back: '#6aa56a', hill: .25 },
-    works: { g: ['#777a8a', '#8b8e9d'], big: ['pylon', 'pylon', 'pipe', 'barrel'], small: ['barrel', 'rock'], back: '#565a70', hill: .4 },
-    hollow: { g: ['#5b4f7a', '#6d5f8e'], big: ['dead', 'dead', 'lantern'], small: ['glowcap', 'glowcap', 'grass'], back: '#40345e', hill: .6 },
-    summit: { g: ['#e4ecf5', '#f6f9fc'], big: ['snowpine', 'snowpine', 'snowrock', 'banner'], small: ['snowrock'], back: '#b7c7dc', hill: .9 },
+    meadow: { g: ['#6d8a42', '#7f994d'], big: ['tree', 'tree', 'rock'], small: ['grass', 'grass', 'grass', 'flower', 'flower'], back: '#58773f', hill: .5 },
+    cavern: { g: ['#806a55', '#947c64'], big: ['spike', 'spike', 'crystal', 'rock'], small: ['rock', 'crystal'], back: '#5f4d45', hill: 1 },
+    shore: { g: ['#d8c294', '#e3d0a4'], big: ['palm', 'palm', 'rock'], small: ['shell', 'grass', 'shell'], back: '#6f8f5a', hill: .25 },
+    works: { g: ['#777880', '#86878e'], big: ['pylon', 'pylon', 'pipe', 'barrel'], small: ['barrel', 'rock'], back: '#565a70', hill: .4 },
+    hollow: { g: ['#524f62', '#625d72'], big: ['dead', 'dead', 'lantern'], small: ['glowcap', 'glowcap', 'grass'], back: '#40345e', hill: .6 },
+    summit: { g: ['#e3e9f2', '#f1f5fa'], big: ['snowpine', 'snowpine', 'snowrock', 'banner'], small: ['snowrock'], back: '#b7c7dc', hill: .9 },
   };
   function disc(b, rings, seg, h, col, o) {
     const pt = (r, i) => { const a = i / seg * 2 * Math.PI, x = Math.cos(a) * r, z = Math.sin(a) * r; return [x, h(r, x, z), z]; };
+    const cs = rings.map(r => { const a = Array.from({ length: seg }, () => hex(col(r, b))); return [...a, a[0]]; }), oo = { m: MAT.ground, ...o };
     for (let k = 0; k < rings.length - 1; k++) for (let i = 0; i < seg; i++) {
-      const p = pt(rings[k], i), q = pt(rings[k], i + 1), s = pt(rings[k + 1], i), t = pt(rings[k + 1], i + 1), c = hex(col(rings[k], b)), below = [p[0], -99, p[2]];
-      if (rings[k]) b.tri(p, q, s, c, o, below); b.tri(q, t, s, c, o, below);
+      const p = pt(rings[k], i), q = pt(rings[k], i + 1), s = pt(rings[k + 1], i), t = pt(rings[k + 1], i + 1), below = [p[0], -99, p[2]];
+      if (rings[k]) b.tri(p, q, s, [cs[k][i], cs[k][i + 1], cs[k + 1][i]], oo, below); b.tri(q, t, s, [cs[k][i + 1], cs[k + 1][i + 1], cs[k + 1][i]], oo, below);
     }
   }
   const arenas = {};
@@ -73,20 +92,22 @@ const Stage = (() => {
     const B = BIOME[id], b = new Builder(), sea = id === 'shore'; b.seed = 1234 + id.length * 77;
     const noise = (x, z) => Math.sin(x * .7 + 1) * Math.cos(z * .6) + Math.sin(x * .31 - z * .43) * .8;
     const h = (r, x, z) => sea && z < -5 ? -(-5 - z) * .16 : r < 8 ? noise(x, z) * .03 : z > 3 ? 0 : (r - 8) * .13 * B.hill * (1.4 + noise(x, z));
-    disc(b, [0, 1.6, 3.2, 4.8, 6.4, 8, 10, 12.5, 15.5, 19, 24, 31], 40, h, (r, q) => r < 4.7 ? B.g[1] : r > 18 && !sea ? B.back : B.g[q.rnd() < .25 ? 1 : 0]);
-    if (sea) disc(b, [0, 5, 10, 15, 20, 27, 36, 50], 40, () => -.55, (r, q) => q.rnd() < .3 ? '#6cc8e0' : '#55b5d3', { f: .8 });
+    disc(b, [0, 1, 2, 3, 4, 4.7, 5.4, 6.4, 7.2, 8, 9, 10, 11.2, 12.5, 14, 15.5, 17, 19, 21.5, 24, 28, 34, 42], 64, h, (r, q) => r < 4.7 ? B.g[1] : r > 18 && !sea ? B.back : B.g[q.rnd() < .25 ? 1 : 0]);
+    if (sea) disc(b, [0, 5, 10, 15, 20, 27, 36, 50], 40, () => -.55, (r, q) => q.rnd() < .3 ? '#3f8f9f' : '#2f7f93', { f: .8, m: MAT.water });
     const drop = (list, n, lo, hi, s) => { for (let i = 0; i < n; i++) { const a = Math.PI * (1.02 + b.rnd() * .96), r = lo + b.rnd() * (hi - lo), x = Math.cos(a) * r * 1.25, z = Math.sin(a) * r; if (sea && z < -6) continue; put(b, x, h(Math.hypot(x, z), x, z) - .05, z, s * (.8 + b.rnd() * .5), b.rnd() * 6, D[list[i % list.length]]); } };
     drop(B.big, 26, 7.2, 15, 1.35); drop(B.small, 34, 5, 11, 1); for (let i = 0; i < 12; i++) { const a = b.rnd() * 6.28, r = 5 + b.rnd() * 1.5; put(b, Math.cos(a) * r * 1.3, 0, Math.sin(a) * r * .8 + .8, .75, a, D[B.small[i % B.small.length]]); }
-    if (id === 'summit' || id === 'cavern') for (let i = 0; i < 9; i++) { const x = -26 + i * 6.5, H = 7 + b.rnd() * 6; b.cone([x, -1, -23], [x, H, -23], 5.5, 0, id === 'summit' ? '#9db0ca' : '#6a5647', { n: 6 }); if (id === 'summit') b.cone([x, H * .62, -23], [x, H + .1, -23], 2.05, 0, '#ffffff', { n: 6 }); }
-    if (id === 'works') for (const x of [-13, 0, 12]) { b.box([x, 2, -19], [6, 5, 3], '#5a5f75'); b.cone([x + 2, 4, -19], [x + 2, 8, -19], .8, .6, '#7a5b55', { n: 8 }); for (const w of [-1.6, 0, 1.6]) b.box([x + w, 2.6, -17.4], [.8, .9, .1], '#ffd98a', { g: 1 }); }
+    if (id === 'summit' || id === 'cavern') for (let i = 0; i < 9; i++) { const x = -26 + i * 6.5, H = 7 + b.rnd() * 6; peak(b, x, -23 - b.rnd() * 3, 6, H * 1.25, id === 'summit' ? '#7d8796' : '#75604f', id === 'summit'); }
+    if (id !== 'summit' && id !== 'cavern') for (let i = 0; i < 9; i++) peak(b, -36 + i * 9, -38 - b.rnd() * 4, 9, 3.5 + b.rnd() * 3.5, id === 'hollow' ? '#565068' : id === 'works' ? '#6f6a66' : '#6d8064');
+    lawn(b, id, 2600, q => { const a = q.rnd() * 6.283, r = 2 + Math.sqrt(q.rnd()) * 12, x = Math.cos(a) * r * 1.2, z = Math.sin(a) * r; return sea && z < -4 ? null : [x, h(Math.hypot(x, z), x, z), z]; });
+    if (id === 'works') for (const x of [-13, 0, 12]) { b.box([x, 2, -19], [6, 5, 3], '#75706e', { m: MAT.wall }); b.cone([x + 2, 4, -19], [x + 2, 8, -19], .8, .6, '#7f5f54', { n: 16, m: MAT.wall }); for (const w of [-1.6, 0, 1.6]) b.box([x + w, 2.6, -17.4], [.8, .9, .1], '#ffd98a', { g: 1 }); }
     return arenas[id] = R.mesh(b);
   }
 
   function dojo(id) { // the gym's battle floor
     const key = 'gym-' + id; if (arenas[key]) return arenas[key]; const B = BIOME[id], b = new Builder(), C = { meadow: '#dd5438', cavern: '#6a4c3a', shore: '#2f86b5', works: '#e0a42c', hollow: '#4a3278', summit: '#c99a2e' }[id];
-    for (let x = -14; x <= 14; x += 2) for (let z = -8; z <= 12; z += 2) b.box([x, -.1, z], [1.94, .2, 1.94], ((x + z) / 2) % 2 ? '#e9dcc0' : B.g[0]);
-    b.box([0, 3.5, -9.4], [34, 8, .6], '#f4e9d2'); b.box([0, .7, -9], [34, 1.4, .3], C); b.box([0, 7.3, -9], [34, .6, .5], C); disc(b, [2.2, 2.6], 28, () => .03, () => C); disc(b, [6.4, 6.8], 36, () => .03, () => C);
-    for (let i = 0; i < 7; i++) { const x = -13.5 + i * 4.5; b.cone([x, 0, -8.2], [x, 7, -8.2], .45, .38, '#fffaf0', { n: 8 }); if (i < 6) b.slab([x + 2.25, 4.3, -8.9], [[-.9, 1.9], [.9, 1.9], [.9, -1.3], [0, -2.1], [-.9, -1.3]], .08, C, { f: .1 }); }
+    for (let x = -14; x <= 14; x += 2) for (let z = -8; z <= 12; z += 2) b.box([x, -.1, z], [1.94, .2, 1.94], ((x + z) / 2) % 2 ? '#d9cbb0' : B.g[0], { m: MAT.wall }); b.mat = MAT.wall;
+    b.box([0, 3.5, -9.4], [34, 8, .6], '#e6d9c2'); b.box([0, .7, -9], [34, 1.4, .3], C); b.box([0, 7.3, -9], [34, .6, .5], C); disc(b, [2.2, 2.6], 28, () => .03, () => C); disc(b, [6.4, 6.8], 36, () => .03, () => C); b.mat = MAT.skin;
+    for (let i = 0; i < 7; i++) { const x = -13.5 + i * 4.5; b.cone([x, 0, -8.2], [x, 7, -8.2], .45, .38, '#efe8da', { n: 18, m: MAT.wall }); if (i < 6) b.slab([x + 2.25, 4.3, -8.9], [[-.9, 1.9], [.9, 1.9], [.9, -1.3], [0, -2.1], [-.9, -1.3]], .08, C, { f: .1 }); }
     for (const x of [-9.5, 9.5]) for (const z of [-5, 0]) { b.cone([x, 0, z], [x, 1.5, z], .4, .3, '#8b8796', { n: 7 }); b.cone([x, 1.5, z], [x, 2.6, z], .36, 0, '#ff9a3d', { n: 6, g: 1, f: .5 }); }
     [-7.5, 7.5].forEach((x, i) => put(b, x, 0, -6.6, 1.1, i, D[B.big[i]])); return arenas[key] = R.mesh(b);
   }
@@ -115,7 +136,7 @@ const Stage = (() => {
   // --- battle ---------------------------------------------------------------------------
   S3.battle = (el, area, indoor) => {
     tweens = []; bits = []; shake = 0; const f = area.sky[1];
-    scene = { kind: 'battle', el, me: null, foe: null, extra: [], cond: { me: {}, foe: {} }, land: { mesh: indoor ? dojo(area.id) : arena(area.id), m: M4.trs([0, 0, 0], 0, [1, 1, 1]) }, fogCol: hex(f), place: S3.onPlace };
+    scene = { kind: 'battle', el, me: null, foe: null, extra: [], cond: { me: {}, foe: {} }, land: { mesh: indoor ? dojo(area.id) : arena(area.id), m: M4.trs([0, 0, 0], 0, [1, 1, 1]) }, fogCol: hex(f), light: LIGHT[indoor ? 'hall' : area.id], sky: !indoor && area.sky.map(hex), place: S3.onPlace };
     mount(el);
   };
   S3.put = (side, sp, big = 1) => {
@@ -150,22 +171,23 @@ const Stage = (() => {
   function buildMap() {
     isles = AREAS.map((a, n) => {
       const B = BIOME[a.id], b = new Builder(); b.seed = 99 + n * 31; disc(b, [0, .9, 1.8, 2.5, 2.8], 18, r => r > 2.6 ? -.25 : 0, (r, q) => B.g[r < 1 || q.rnd() < .3 ? 1 : 0]);
-      b.cone([0, -.24, 0], [0, -1.7, 0], 2.8, 1.7, a.id === 'summit' ? '#9db0ca' : '#a07c58', { n: 18, open: 1 });
+      b.cone([0, -.24, 0], [0, -1.7, 0], 2.8, 1.7, a.id === 'summit' ? '#828c9c' : '#8c7156', { n: 18, open: 1, m: MAT.stone });
       for (let i = 0; i < 9; i++) { const t = Math.PI * (.95 + i / 8 * 1.1), r = 1.75 + b.rnd() * .5; put(b, Math.cos(t) * r, 0, Math.sin(t) * r, .62 + b.rnd() * .25, b.rnd() * 6, D[B.big[i % B.big.length]]); }
       for (let i = 0; i < 9; i++) { const t = b.rnd() * 6.28, r = 1.5 + b.rnd() * .9; put(b, Math.cos(t) * r, 0, Math.sin(t) * r, .5, t, D[B.small[i % B.small.length]]); }
-      if (a.id === 'summit') { b.cone([.2, 0, -1.2], [.2, 3.4, -1.2], 1.5, 0, '#a9bbd3', { n: 7 }); b.cone([.2, 2, -1.2], [.2, 3.45, -1.2], .66, 0, '#ffffff', { n: 7 }); }
+      if (a.id === 'summit') peak(b, .2, -1.2, 1.7, 4.4, '#7d8796', true);
+      lawn(b, a.id, 420, q => { const t = q.rnd() * 6.283, r = Math.sqrt(q.rnd()) * 2.4; return [Math.cos(t) * r, 0, Math.sin(t) * r]; });
       return R.mesh(b);
     });
-    const b = new Builder(); disc(b, [0, 4, 8, 12, 16, 21, 27, 35, 48], 44, () => -1.2, (r, q) => q.rnd() < .25 ? '#52aec8' : '#4ba6c1', { f: .7 }); sea = R.mesh(b);
+    const b = new Builder(); disc(b, [0, 4, 8, 12, 16, 21, 27, 35, 48], 44, () => -1.2, (r, q) => q.rnd() < .25 ? '#3a8ba0' : '#2f7d94', { f: .7, m: MAT.water }); sea = R.mesh(b);
   }
   const spots = asp => asp > 1.55 ? [[-13, 0, 2.2], [-7.8, .3, -2], [-2.6, 0, 2.4], [2.6, .4, -2], [7.8, .2, 2.2], [13, 1.4, -2]] : [[-6, 0, 5], [0, .2, 6], [6, 0, 5], [6, .3, -2.4], [0, .2, -1.6], [-6, 1.2, -2.6]];
   S3.map = (el, o) => { if (!isles) buildMap(); tweens = []; bits = []; scene = { kind: 'map', el, ...o, plank: scene?.plank, place: S3.onPlace }; mount(el); };
-  function bridges(sp) { const b = new Builder(); for (let i = 0; i < 5; i++) { const p = sp[i], q = sp[i + 1], d = V.sub(q, p), L = Math.hypot(d[0], d[2]), n = Math.round((L - 5) / .42), yaw = Math.atan2(d[0], d[2]) / rad; for (let j = 0; j <= n; j++) { const k = (2.5 + (L - 5) * j / Math.max(1, n)) / L, c = V.mix(p, q, k); c[1] -= .05 + hop(j / Math.max(1, n)) * .22; b.box(c, [.95, .1, .3], j % 2 ? '#c79a66' : '#b48552', { r: [0, yaw, 0], f: .1 }); } } return R.mesh(b); }
+  function bridges(sp) { const b = new Builder(); for (let i = 0; i < 5; i++) { const p = sp[i], q = sp[i + 1], d = V.sub(q, p), L = Math.hypot(d[0], d[2]), n = Math.round((L - 5) / .42), yaw = Math.atan2(d[0], d[2]) / rad; for (let j = 0; j <= n; j++) { const k = (2.5 + (L - 5) * j / Math.max(1, n)) / L, c = V.mix(p, q, k); c[1] -= .05 + hop(j / Math.max(1, n)) * .22; b.box(c, [.95, .1, .3], j % 2 ? '#c79a66' : '#b48552', { r: [0, yaw, 0], f: .1, m: MAT.wood }); } } return R.mesh(b); }
 
   // --- partner line-up -------------------------------------------------------------------------
   S3.trio = (el, list, pedestals) => {
-    tweens = []; bits = []; const b = new Builder(); if (pedestals) { b.cone([0, 0, 0], [0, .5, 0], 1.45, 1.3, '#f7ecd2', { n: 12 }); b.cone([0, .5, 0], [0, .58, 0], 1.38, 1.34, '#efc14a', { n: 12 }); }
-    scene = { kind: 'trio', el, cast: list.map((s, i) => actor(s, [0, pedestals ? .58 : 0, i === 1 ? .7 : 0], (1 - i) * .3)), ped: pedestals && R.mesh(b), blind: pedestals, land: { mesh: arena('meadow'), m: M4.trs([0, 0, 0], 0, [1, 1, 1]) }, fogCol: hex(AREAS[0].sky[1]), sel: -1, place: S3.onPlace }; mount(el);
+    tweens = []; bits = []; const b = new Builder(); if (pedestals) { b.cone([0, 0, 0], [0, .5, 0], 1.45, 1.3, '#cfc7b8', { n: 28, m: MAT.stone }); b.cone([0, .5, 0], [0, .58, 0], 1.38, 1.34, '#c9a04a', { n: 28, m: MAT.metal }); }
+    scene = { kind: 'trio', el, cast: list.map((s, i) => actor(s, [0, pedestals ? .58 : 0, i === 1 ? .7 : 0], (1 - i) * .3)), ped: pedestals && R.mesh(b), blind: pedestals, land: { mesh: arena('meadow'), m: M4.trs([0, 0, 0], 0, [1, 1, 1]) }, fogCol: hex(AREAS[0].sky[1]), light: DAY, sky: AREAS[0].sky.map(hex), sel: -1, place: S3.onPlace }; mount(el);
   };
   // Turn one face-down card over: it spins, folds away and the creature pops out.
   S3.choose = i => {
@@ -180,7 +202,7 @@ const Stage = (() => {
     raf = 0; if (!scene || !canvas.isConnected) return; raf = requestAnimationFrame(frame);
     const w = scene.el.clientWidth, h = scene.el.clientHeight; if (!w || !h) return;
     const gap = last ? (ms - last) / 1000 : 0; if (gap > 0 && gap < .15) pace += (gap - pace) * .05; // slow machine: draw fewer pixels
-    if (++held > 60 && pace > .026 && sharp > .5) { sharp -= .17; held = 0; pace = .016; }
+    if (++held > 60 && pace > .022 && sharp > .5) { sharp -= .17; held = 0; pace = .016; }
     const q = Math.min(devicePixelRatio || 1, 1.75) * sharp, W = Math.round(w * q), H = Math.round(h * q); if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
     const dt = last ? Math.min(.05, (ms - last) / 1000) : .016; last = ms; now += dt; shake = Math.max(0, shake - dt);
     for (const t of [...tweens]) { const k = (now - t.t) / t.dur; if (k < 0) continue; t.fn(Math.min(1, k)); if (k >= 1) { tweens.splice(tweens.indexOf(t), 1); t.end?.(); } }
@@ -192,7 +214,7 @@ const Stage = (() => {
         const a = scene[k]; if (!a) continue; a.pos[0] = s * sep; items.push(actorItem(a)); marks[k] = [a.pos[0], tops[a.sp] * a.s + (FLOATS.has(a.sp) ? .45 : .12), a.pos[2]];
         const c = scene.cond[k] || {}; if (a.k > .9 && !calm && Math.random() < dt * 9) for (const [on, ty] of [[c.burn, 'ember'], [c.psn, 'psn'], [c.weak, 'spark']]) if (on) bits.push({ p: [a.pos[0] + (Math.random() - .5) * 1.4, .5 + Math.random() * 1.4, a.pos[2] + .7], v: [0, .9, 0], g: -.5, life: .7, t: 0, s: .08, c: hex(FX[ty][0]) });
       }
-      cam.eye = [drift, 2.2 + dist * .2, dist]; cam.at = [0, 1.75, 0]; cam.fog = [dist + 8, dist + 32]; cam.R = 9;
+      cam.eye = [drift, 2.2 + dist * .2, dist]; cam.at = [0, 1.75, 0]; cam.fog = [dist + 14, dist + 58]; cam.R = 9;
     } else if (scene.kind === 'world') scene.step(dt, asp, items, cam, marks, now);
     else if (scene.kind === 'trio') {
       const tall = asp < 1, sep = tall ? 1.75 : Math.min(3.3, asp * 1.75), dist = Math.max((sep + 1.25) / (tan * asp), 8.6); items.push(scene.land);
@@ -201,7 +223,7 @@ const Stage = (() => {
           items.push({ mesh: shape('back'), m: M4.trs([a.pos[0], .66 + up + hop(f) * .7, a.pos[2]], (1 - i) * .12 + ease(f) * 9.42, [s, s, s]), tint: scene.sel >= 0 && scene.sel !== i ? [.35, .45, .4, .55] : null });
         } else items.push(actorItem(a));
         marks[i] = [a.pos[0], .3, a.pos[2] + 1.3 * ps]; });
-      cam.eye = [drift, 2 + dist * .16, dist]; cam.at = [0, scene.ped ? 1.7 : 1.35, 0]; cam.fog = [dist + 8, dist + 32]; cam.R = 9;
+      cam.eye = [drift, 2 + dist * .16, dist]; cam.at = [0, scene.ped ? 1.7 : 1.35, 0]; cam.fog = [dist + 14, dist + 58]; cam.R = 9;
     } else {
       const sp = spots(asp), wide = asp > 1.55, key = wide ? 'w' : 'n'; if (scene.plankKey !== key) { R.free(scene.plank); scene.plank = bridges(sp); scene.plankKey = key; }
       items.push({ mesh: sea, m: M4.trs([0, 0, 0], 0, [1, 1, 1]), noShadow: true }, { mesh: scene.plank, m: M4.trs([0, 0, 0], 0, [1, 1, 1]) });
@@ -217,11 +239,11 @@ const Stage = (() => {
     for (const o of scene.extra || []) if (o.charm) items.push({ mesh: shape(o.star ? 'star' : 'charm'), m: M4.trs(o.p, o.rot, [o.s * 1.3, o.s * 1.3, o.s * 1.3], o.tip), tint: [...o.c, .6] });
     const dome = (a, al, k = 1) => { const r = 1.75 * a.s * k; items.push({ mesh: shape('orb'), m: M4.trs([a.pos[0], 1.2 * a.s, a.pos[2]], now * .3, [r, r, r]), tint: [.62, .85, 1, .75], a: al, noShadow: true }); };
     if (scene.kind === 'battle') { for (const k of ['me', 'foe']) if (scene.cond[k]?.block && scene[k]?.k > .9) dome(scene[k], .17); for (const o of scene.extra) if (o.side && scene[o.side]) dome(scene[o.side], o.a, o.k); }
-    cam.fogCol = scene.fogCol || hex('#a5dbe6'); R.draw(items, { ...cam, cut: scene.cut });
+    cam.fogCol = scene.fogCol || hex('#a5dbe6'); cam.light = scene.light; cam.sky = scene.sky || undefined; R.draw(items, { ...cam, cut: scene.cut });
     const out = {}; for (const k in marks) out[k] = R.project(marks[k]); scene.place?.(out, w, h);
   }
   S3.world = (el, o) => { tweens = []; bits = []; scene = { kind: 'world', el, ...o }; mount(el); };
-  S3.kit = { R, put, D, BIOME, actor, actorItem, shape, burst, disc };
+  S3.kit = { R, put, lawn, peak, LIGHT, D, BIOME, actor, actorItem, shape, burst, disc };
   return S3;
 })();
 
