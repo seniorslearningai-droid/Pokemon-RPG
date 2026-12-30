@@ -82,6 +82,15 @@ const Stage = (() => {
     return arenas[id] = R.mesh(b);
   }
 
+  function dojo(id) { // the gym's battle floor
+    const key = 'gym-' + id; if (arenas[key]) return arenas[key]; const B = BIOME[id], b = new Builder(), C = { meadow: '#dd5438', cavern: '#6a4c3a', shore: '#2f86b5', works: '#e0a42c', hollow: '#4a3278', summit: '#c99a2e' }[id];
+    for (let x = -14; x <= 14; x += 2) for (let z = -8; z <= 12; z += 2) b.box([x, -.1, z], [1.94, .2, 1.94], ((x + z) / 2) % 2 ? '#e9dcc0' : B.g[0]);
+    b.box([0, 3.5, -9.4], [34, 8, .6], '#f4e9d2'); b.box([0, .7, -9], [34, 1.4, .3], C); b.box([0, 7.3, -9], [34, .6, .5], C); disc(b, [2.2, 2.6], 28, () => .03, () => C); disc(b, [6.4, 6.8], 36, () => .03, () => C);
+    for (let i = 0; i < 7; i++) { const x = -13.5 + i * 4.5; b.cone([x, 0, -8.2], [x, 7, -8.2], .45, .38, '#fffaf0', { n: 8 }); if (i < 6) b.slab([x + 2.25, 4.3, -8.9], [[-.9, 1.9], [.9, 1.9], [.9, -1.3], [0, -2.1], [-.9, -1.3]], .08, C, { f: .1 }); }
+    for (const x of [-9.5, 9.5]) for (const z of [-5, 0]) { b.cone([x, 0, z], [x, 1.5, z], .4, .3, '#8b8796', { n: 7 }); b.cone([x, 1.5, z], [x, 2.6, z], .36, 0, '#ff9a3d', { n: 6, g: 1, f: .5 }); }
+    [-7.5, 7.5].forEach((x, i) => put(b, x, 0, -6.6, 1.1, i, D[B.big[i]])); return arenas[key] = R.mesh(b);
+  }
+
   // --- actors, tweens and effects ----------------------------------------------------
   const ease = k => 1 - (1 - k) ** 3, hop = k => Math.sin(k * Math.PI);
   let tweens = [], bits = [], shake = 0;
@@ -92,6 +101,7 @@ const Stage = (() => {
     return { mesh: a.mesh, m: M4.trs([a.pos[0] + a.off[0], a.pos[1] + a.off[1] + fl * a.k, a.pos[2] + a.off[2]], a.yaw + a.turn, [s * (2 - sy), s * sy, s * (2 - sy)], a.tip), tint: a.tint };
   }
   const unit = {}; const shape = k => unit[k] ||= (() => { const b = new Builder(); if (k === 'bit') b.ball([0, 0, 0], [1, 1, 1], '#ffffff', { d: 0 }); if (k === 'orb') b.ball([0, 0, 0], [1, 1, 1], '#ffffff', { d: 2 });
+    if (k === 'star') { const o = []; for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, r = i % 2 ? .22 : .52; o.push([Math.sin(a) * r, Math.cos(a) * r]); } b.slab([0, 0, 0], o, .2, '#ffffff', { g: .5, b: .08 }); }
     if (k === 'charm') { b.cone([0, 0, 0], [0, .5, 0], .36, 0, '#ffffff', { n: 4 }); b.cone([0, 0, 0], [0, -.5, 0], .36, 0, '#e8e0d0', { n: 4 }); b.cone([0, -.05, 0], [0, .05, 0], .4, .4, '#efc14a', { n: 4 }); } 
     if (k === 'back') { b.box([0, 1.5, 0], [2, 2.8, .1], '#fffaf0'); for (const z of [.06, -.06]) { b.box([0, 1.5, z], [1.76, 2.56, .04], '#1f6d6c'); b.slab([0, 1.5, z * 1.5], [[0, 1.05], [-.72, 0], [0, -1.05], [.72, 0]], .05, '#2f8f8a', { b: .05 }); b.slab([0, 1.5, z * 2.2], [[0, .42], [-.29, 0], [0, -.42], [.29, 0]], .05, '#efc14a', { b: .06 }); } }
     return R.mesh(b); })();
@@ -103,13 +113,13 @@ const Stage = (() => {
   const mid = a => [a.pos[0] + a.off[0], a.pos[1] + 1.25 * a.s, a.pos[2] + a.off[2]];
 
   // --- battle ---------------------------------------------------------------------------
-  S3.battle = (el, area) => {
+  S3.battle = (el, area, indoor) => {
     tweens = []; bits = []; shake = 0; const f = area.sky[1];
-    scene = { kind: 'battle', el, me: null, foe: null, extra: [], cond: { me: {}, foe: {} }, land: { mesh: arena(area.id), m: M4.trs([0, 0, 0], 0, [1, 1, 1]) }, fogCol: hex(f), place: S3.onPlace };
+    scene = { kind: 'battle', el, me: null, foe: null, extra: [], cond: { me: {}, foe: {} }, land: { mesh: indoor ? dojo(area.id) : arena(area.id), m: M4.trs([0, 0, 0], 0, [1, 1, 1]) }, fogCol: hex(f), place: S3.onPlace };
     mount(el);
   };
-  S3.put = (side, sp) => {
-    if (!scene) return; const s = side === 'me' ? -1 : 1, a = actor(sp, [s * 3, 0, side === 'me' ? .9 : -.9], side === 'me' ? .95 : -.75); scene[side] = a;
+  S3.put = (side, sp, big = 1) => {
+    if (!scene) return; const s = side === 'me' ? -1 : 1, a = actor(sp, [s * 3, 0, side === 'me' ? .9 : -.9], side === 'me' ? .95 : -.75, big); scene[side] = a;
     tween(420, k => { a.off[1] = 5 * (1 - ease(k)) ** 2; a.k = Math.min(1, .4 + k); a.sq = 1 - hop(Math.max(0, k * 2 - 1)) * .18; }, () => { a.off[1] = 0; a.sq = 1; a.k = 1; burst([a.pos[0], .1, a.pos[2]], 'plain', 10, 2.4, 1); });
   };
   S3.lunge = (side, type, far) => {
@@ -125,8 +135,8 @@ const Stage = (() => {
   S3.glow = (side, type) => { const a = scene?.[side]; if (a) burst([a.pos[0], .4, a.pos[2]], type, 16, 1.6, 2.6); };
   S3.faint = side => { const a = scene?.[side]; if (!a) return; tween(560, k => { a.tip = (side === 'me' ? 1 : -1) * ease(k) * 1.45; a.k = 1 - Math.max(0, k - .6) * 2.5; }, () => { a.k = 0; burst([a.pos[0], .4, a.pos[2]], 'plain', 14, 2.5); }); };
   S3.cond = s => { if (scene?.kind === 'battle') scene.cond = s; };
-  S3.charm = (color, shakes, ok, step) => { // times match the waits in game.js
-    const f = scene?.foe, m = scene?.me; if (!f || !m) return; const from = mid(m), to = mid(f), o = { charm: true, p: [...from], c: hex(color), rot: 0, tip: 0, s: 1 }; scene.extra.push(o);
+  S3.charm = (color, shakes, ok, step, star) => { // times match the waits in game.js
+    const f = scene?.foe, m = scene?.me; if (!f || !m) return; const from = mid(m), to = mid(f), o = { charm: true, star, p: [...from], c: hex(color), rot: 0, tip: 0, s: 1 }; scene.extra.push(o);
     const drop = () => { scene && (scene.extra = scene.extra.filter(x => x !== o)); };
     tween(420, k => { o.p = V.mix(from, to, k); o.p[1] += hop(k) * 2.2; o.rot = k * 14; }, () => { burst(to, 'gold', 16, 3); });
     tween(300, k => { f.k = Math.max(.001, 1 - ease(k)); f.tint = [1, 1, .85, k * .9]; o.p = [to[0], to[1] + (.55 - to[1]) * ease(k), to[2]]; }, null, 430);
@@ -183,7 +193,8 @@ const Stage = (() => {
         const c = scene.cond[k] || {}; if (a.k > .9 && !calm && Math.random() < dt * 9) for (const [on, ty] of [[c.burn, 'ember'], [c.psn, 'psn'], [c.weak, 'spark']]) if (on) bits.push({ p: [a.pos[0] + (Math.random() - .5) * 1.4, .5 + Math.random() * 1.4, a.pos[2] + .7], v: [0, .9, 0], g: -.5, life: .7, t: 0, s: .08, c: hex(FX[ty][0]) });
       }
       cam.eye = [drift, 2.2 + dist * .2, dist]; cam.at = [0, 1.75, 0]; cam.fog = [dist + 8, dist + 32]; cam.R = 9;
-    } else if (scene.kind === 'trio') {
+    } else if (scene.kind === 'world') scene.step(dt, asp, items, cam, marks, now);
+    else if (scene.kind === 'trio') {
       const tall = asp < 1, sep = tall ? 1.75 : Math.min(3.3, asp * 1.75), dist = Math.max((sep + 1.25) / (tan * asp), 8.6); items.push(scene.land);
       scene.cast.forEach((a, i) => { a.pos[0] = (i - 1) * sep; a.pos[2] = i === 1 ? (tall ? 2.6 : .7) : tall ? -1.4 : 0; const ps = tall ? .8 : 1; if (scene.ped) items.push({ mesh: scene.ped, m: M4.trs([a.pos[0], 0, a.pos[2]], 0, [ps, 1, ps]) }); if (scene.blind && !a.open) {
           const f = a.flip || 0, s = (tall ? .8 : 1) * (1 - Math.max(0, f - .6) * 2.4), up = calm ? 0 : Math.sin(now * 1.8 + i * 2) * .05;
@@ -203,12 +214,14 @@ const Stage = (() => {
     }
     if (shake) cam.eye = V.add(cam.eye, [Math.sin(now * 70) * shake * .5, Math.cos(now * 57) * shake * .4, 0]);
     for (const b of bits) { const s = b.s * (b.fixed ? 1 : Math.max(.05, 1 - b.t / b.life)); items.push({ mesh: shape('bit'), m: M4.trs(b.p, now * 5, [s, s, s]), tint: [...b.c, 1], noShadow: true }); }
-    for (const o of scene.extra || []) if (o.charm) items.push({ mesh: shape('charm'), m: M4.trs(o.p, o.rot, [o.s * 1.3, o.s * 1.3, o.s * 1.3], o.tip), tint: [...o.c, .6] });
+    for (const o of scene.extra || []) if (o.charm) items.push({ mesh: shape(o.star ? 'star' : 'charm'), m: M4.trs(o.p, o.rot, [o.s * 1.3, o.s * 1.3, o.s * 1.3], o.tip), tint: [...o.c, .6] });
     const dome = (a, al, k = 1) => { const r = 1.75 * a.s * k; items.push({ mesh: shape('orb'), m: M4.trs([a.pos[0], 1.2 * a.s, a.pos[2]], now * .3, [r, r, r]), tint: [.62, .85, 1, .75], a: al, noShadow: true }); };
     if (scene.kind === 'battle') { for (const k of ['me', 'foe']) if (scene.cond[k]?.block && scene[k]?.k > .9) dome(scene[k], .17); for (const o of scene.extra) if (o.side && scene[o.side]) dome(scene[o.side], o.a, o.k); }
-    cam.fogCol = scene.fogCol || hex('#a5dbe6'); R.draw(items, cam);
+    cam.fogCol = scene.fogCol || hex('#a5dbe6'); R.draw(items, { ...cam, cut: scene.cut });
     const out = {}; for (const k in marks) out[k] = R.project(marks[k]); scene.place?.(out, w, h);
   }
+  S3.world = (el, o) => { tweens = []; bits = []; scene = { kind: 'world', el, ...o }; mount(el); };
+  S3.kit = { R, put, D, BIOME, actor, actorItem, shape, burst, disc };
   return S3;
 })();
 

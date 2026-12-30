@@ -125,3 +125,19 @@ img.art { object-fit: contain; } .cart .art { height: 58px; width: 100%; } .mon-
 .gift { height: 226px; border-radius: 14px; background: #f3e6c4; border: 7px solid var(--gold); display: flex; flex-direction: column; align-items: center; justify-content: center; } .gift i { font-style: normal; font-size: 60px; }
 .pick3:disabled { cursor: default; } .pick3 b:only-child { border-radius: 8px; }
 @media (max-width: 700px) { .face-up { width: 36%; } .gift { height: 168px; } .face-up .mon-top b { font-size: 12px; } }
+
+/* walking around */
+.world { position: relative; height: 100vh; height: 100dvh; overflow: hidden; } .ground { position: absolute; inset: 0; background: linear-gradient(var(--s1), var(--s2) 40%); touch-action: none; cursor: pointer; animation: appear .3s; } @keyframes appear { from { filter: brightness(0); } } .world.fade .ground { filter: brightness(0); transition: filter .24s; }
+.world .top { position: absolute; top: 0; left: 0; right: 0; padding: 9px 14px; background: #17494de6; z-index: 3; }
+.quest { position: absolute; top: 64px; left: 12px; width: 290px; max-width: calc(100% - 24px); background: var(--paper); border-radius: 12px; padding: 8px 13px; z-index: 2; font-size: 14.5px; } .quest summary { font-weight: 700; font-size: 17px; cursor: pointer; } .quest li { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; } .quest li.ok { color: #2c7a3a; } .quest p { margin: 5px 0 2px; padding-top: 5px; border-top: 1px solid var(--edge); font-weight: 600; }
+#tags span { position: absolute; left: 0; top: 0; background: var(--ink); color: #fff; border-radius: 7px; padding: 1px 10px; font-size: 14px; font-weight: 600; white-space: nowrap; pointer-events: none; }
+#use { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); font-size: 19px; padding: 13px 24px; z-index: 3; max-width: 92%; } #use[hidden] { display: none; } #use:hover:not(:disabled) { transform: translateX(-50%) translateY(-2px); } kbd { font: inherit; font-size: 14px; background: #0003; border-radius: 5px; padding: 1px 8px; margin-left: 6px; }
+#stick { position: fixed; width: 110px; height: 110px; margin: -55px; border-radius: 50%; background: #fff5; border: 3px solid #fffb; pointer-events: none; z-index: 4; } #stick i { position: absolute; inset: 30px; border-radius: 50%; background: var(--paper); }
+@media (max-width: 700px) { .world .top { gap: 4px 10px; padding: 7px 9px; } .world .badges i { font-size: 14px; margin: 0; } .world .top .btn { padding: 5px 10px; font-size: 14px; } .quest { top: 98px; left: 8px; width: 250px; } kbd { display: none; } }
+
+/* stars */
+.star { display: inline-block; width: 19px; height: 19px; margin: 0 3px -4px 0; background: var(--c); clip-path: polygon(50% 0, 62% 35%, 100% 38%, 71% 61%, 81% 98%, 50% 77%, 19% 98%, 29% 61%, 0 38%, 38% 35%); }
+.throw .star { box-shadow: inset 0 0 0 20px color-mix(in srgb, var(--c), #000 12%); } .purse > span { margin-right: 5px; white-space: nowrap; }
+.quest #stars { border: 0; margin: 0; padding: 0; color: #8a5a00; } #charms:has(> :nth-child(4)) { display: grid; grid-template-columns: 1fr 1fr; }
+.throw { gap: 5px; } .right:has(#charms > :nth-child(4)) { width: 206px; } #charms:has(> :nth-child(4)) .throw { padding: 3px 7px; font-size: 13px; }
+@media (max-width: 700px) { .right:has(#charms > :nth-child(4)) { width: 100%; flex: 1 0 100%; } #charms:has(> :nth-child(4)) { display: flex; gap: 4px; } #charms:has(> :nth-child(4)) .throw { flex: 1; flex-direction: column; gap: 0; padding: 3px 1px; font-size: 12px; } #charms .throw i { margin-right: 0; } }

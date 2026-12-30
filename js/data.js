@@ -136,6 +136,11 @@ const CHARMS = {
   paper:  { name: 'Paper Charm',  mult: 1,   price: 25,  c: '#d9614c' },
   silver: { name: 'Silver Charm', mult: 1.5, price: 60,  c: '#7f98b5' },
   gold:   { name: 'Gold Charm',   mult: 2.2, price: 130, c: '#d9a521' },
+  // Stars are never sold, only found. n = how many hide in each area, back = battles until a new one appears, see = how close you must be to spot it.
+  dim:    { name: 'Dim Star',     mult: 1.3, star: 1, c: '#e8a25c', n: 4, back: 2,  see: 30 },
+  bright: { name: 'Bright Star',  mult: 2,   star: 2, c: '#ffd93b', n: 3, back: 4,  see: 22 },
+  comet:  { name: 'Comet Star',   mult: 3.2, star: 3, c: '#58c8ff', n: 2, back: 8,  see: 12 },
+  wonder: { name: 'Wonder Star',  mult: 9,   star: 4, c: '#ff7bd5', n: 1, back: 16, see: 7, sure: true },
 };
 
 // Challenge events: catch, catchType, trainer, block, super, swap, fast, flawless, status.

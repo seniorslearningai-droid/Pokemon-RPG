@@ -10,9 +10,10 @@ let S = null, B = null, busy = false, acts = {}, binderTab = 'team', draft = nul
 
 // --- saving -----------------------------------------------------------------
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch { toast('Could not save on this device'); } };
-const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)); } catch { return null; } };
+const noCharms = () => Object.fromEntries(Object.keys(CHARMS).map(k => [k, 0]));
+const load = () => { try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s) s.charms = { ...noCharms(), ...s.charms }; return s; } catch { return null; } };
 function newGame(name, starter) {
-  S = { name, next: 1, mons: [], team: [], coins: 60, charms: { paper: 6, silver: 0, gold: 0 },
+  S = { name, next: 1, mons: [], team: [], coins: 60, charms: { ...noCharms(), paper: 6 },
     items: { tonic: 2, notes: 1 }, eq: ['tonic', 'tonic', 'notes'], unlocked: 0, area: 0, badges: [], prog: {}, seen: {}, caught: {}, sound: true, tips: {}, starter };
   addMon(starter, 5); save();
 }
@@ -76,7 +77,7 @@ function sfx(k) {
 const btn = (act, label, cls = '', arg = '', off = false) => `<button class="btn ${cls}" data-act="${act}" data-arg="${arg}" ${off ? 'disabled' : ''}>${label}</button>`;
 const typeTag = ty => `<span class="tag" style="--c:${TYPES[ty].d}">${TYPES[ty].icon} ${TYPES[ty].name}</span>`;
 const stars = n => n ? `<span class="stars" title="Bond ${n}">${'★'.repeat(n)}</span>` : '';
-const charmIcon = k => `<i class="charm" style="--c:${CHARMS[k].c}"></i>`;
+const charmIcon = k => `<i class="${CHARMS[k].star ? 'star' : 'charm'}" style="--c:${CHARMS[k].c}"></i>`;
 function monCard(mon, { cls = '', act = '', hp, spin } = {}) {
   const sp = SPECIES[mon.sp], ty = TYPES[sp.type], mx = maxHp(mon);
   const tag = act ? 'button' : 'div';
@@ -166,13 +167,13 @@ function starter3() {
   $('#go').onsubmit = ev => { ev.preventDefault(); if (!sel) return; newGame($('#nm').value.trim() || 'Robin', sel); sfx('caught'); home(); help(); };
 }
 function help() {
-  modal(`<h2>How to play</h2><ul class="help">
+  modal(`<h2>How to play</h2><ul class="help">${World ? '<li><b>Walk</b> with the arrow keys or WASD, or tap where you want to go. On a phone, drag to steer. Press E or the red button to talk and enter places.</li><li><b>Tall grass</b> hides wild creatures. <b>Trainers</b> with a gold gem want a duel. A red gem marks a <b>boss</b>.</li><li><b>Stars</b> catch creatures. Walk into one to pick it up. Dim Stars lie near the paths; Bright, Comet and Wonder Stars are harder to find and catch far better. A Wonder Star never misses.</li>' : ''}
     <li><b>Your deck is your team.</b> Up to 3 creatures each add their own move cards. Trainer cards join in too.</li>
     <li><b>You get 3 energy a turn.</b> Spend it on cards, then end your turn. The foe’s next move is always shown.</li>
     <li><b>Play a teammate’s card to swap them in.</b> The first swap each turn is free, later swaps cost 1 extra.</li>
     <li><b>Elements matter.</b> ▲ means a strong hit, ▼ a weak one. Whoever is in front takes the foe’s hit.</li>
     <li><b>To catch a wild creature,</b> tire it out, then throw a charm (1 energy).</li>
-    <li><b>Finish an area’s 3 challenges</b> to face its leader and open the next area.</li></ul>
+    <li><b>Finish an area’s 3 challenges</b> to open its gym. Beat the leader inside to cross to the next area.</li></ul>
     <div class="row">${btn('close', 'Got it', 'main')}</div>`);
 }
 acts.close = closeModal; acts.help = help;
@@ -180,10 +181,15 @@ acts.close = closeModal; acts.help = help;
 // --- map ---------------------------------------------------------------------------
 function topbar() {
   return `<header class="top"><b class="who">${esc(S.name)}</b><span class="badges">${AREAS.map(a => `<i class="${S.badges.includes(a.id) ? 'got' : ''}" title="${a.leader.badge}">${a.leader.icon}</i>`).join('')}</span>
-    <span class="purse">🪙 ${S.coins}</span><span class="purse">${Object.keys(CHARMS).map(k => `${charmIcon(k)}${S.charms[k]}`).join(' ')}</span>
-    <nav>${btn('binder', 'Cards')}${btn('shop', 'Shop')}${btn('help', 'Help')}${btn('mute', S.sound ? 'Sound on' : 'Sound off')}</nav></header>`;
+    <span class="purse">🪙 ${S.coins}</span><span class="purse">${Object.keys(CHARMS).filter(k => S.charms[k] || k === 'paper').map(k => `<span title="${CHARMS[k].name}">${charmIcon(k)}${S.charms[k]}</span>`).join(' ')}</span>
+    <nav>${place === 'world' ? btn('map', 'Map') : ''}${btn('binder', 'Cards')}${place === 'world' ? '' : btn('shop', 'Shop')}${btn('help', 'Help')}${btn('mute', S.sound ? 'Sound on' : 'Sound off')}${btn('restart', 'Restart')}</nav></header>`;
 }
-acts.mute = () => { S.sound = !S.sound; save(); home(); };
+// The old save stays until a new partner is picked, so closing the page by mistake loses nothing.
+acts.restart = async () => {
+  if (await ask(`<h2>Start over?</h2><p>You will pick a new first partner and begin again. Your ${S.mons.length} creature${S.mons.length > 1 ? 's' : ''}, badges, coins and stars will be gone for good.</p>`, [['no', 'Keep playing', 'main'], ['yes', 'Start over']]) !== 'yes') return;
+  place = World ? 'world' : 'map'; starter();
+};
+acts.mute = () => { S.sound = !S.sound; save(); app.querySelector('[data-act=mute]').textContent = S.sound ? 'Sound on' : 'Sound off'; };
 function mapSvg() {
   const pts = AREAS.map(a => [a.x * 10, a.y * 4]);
   let d = `M${pts[0]}`; for (let i = 1; i < pts.length; i++) { const [x0, y0] = pts[i - 1], [x, y] = pts[i], mx = (x0 + x) / 2; d += ` C${mx} ${y0} ${mx} ${y} ${x} ${y}`; }
@@ -197,14 +203,76 @@ function mapSvg() {
     <path d="M530 70 L530 30 L548 30 L548 50 L570 36 L570 50 L592 36 L592 70Z" fill="#646a7e"/><path d="M400 370 q12 -10 24 0 t24 0 M480 380 q12 -10 24 0 t24 0" stroke="#fff9" stroke-width="4" fill="none"/>
     <path d="${d}" fill="none" stroke="#fff8e6" stroke-width="12" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#c98f5a" stroke-width="4" stroke-dasharray="2 14" stroke-linecap="round"/></svg>`;
 }
-function home() {
+// "home" is wherever you were last: out walking, or looking at the map.
+let place = World ? 'world' : 'map';
+const home = () => place === 'world' ? walk() : mapScreen();
+acts.map = () => { place = 'map'; mapScreen(); };
+acts.walk = () => { place = 'world'; walk(); };
+
+const LINES = ['My cards have been itching for this.', 'You look like someone who shuffles properly.', 'One duel. Loser waters the tall grass.', 'I practised this pose all morning. Ready?', 'Your partner has kind eyes. Mine has better cards.'];
+function questPanel() {
+  const a = AREAS[S.area], won = S.badges.includes(a.id), left = a.challenges.filter((_, i) => !chDone(a, i)).length;
+  const goal = won ? (S.area < 5 ? `${a.leader.badge} earned. Cross the bridge to ${AREAS[S.area + 1].name}.` : S.caught.origarch ? 'You are the Champion.' : 'You are the Champion. Something stirs in the clearing…') : left ? 'Finish the challenges to open the gym.' : S.gym?.[a.id] ? `Beat ${a.leader.name} in the gym!` : 'The gym is open. Go inside!';
+  return `<details class="quest" ${innerWidth > 700 ? 'open' : ''}><summary>${a.name} <b>${won ? '✓' : `${3 - left}/3`}</b></summary><ul>${a.challenges.map((c, i) => `<li class="${chDone(a, i) ? 'ok' : ''}"><span>${c.text}</span><b>${chDone(a, i) ? '✓' : `${chVal(a, i)}/${c.n}`}</b></li>`).join('')}</ul><p>${goal}</p><p id="stars"></p></details>`;
+}
+// Stars hide in new places each time they come back.
+function starList(Z) {
+  const list = (S.stars ||= {})[Z.a.id] ||= Object.keys(CHARMS).filter(k => CHARMS[k].star).flatMap(k => Array.from({ length: CHARMS[k].n }, () => ({ k, gone: 1 }))), n = S.fought || 0;
+  for (const t of list) if (t.gone && n >= (t.back || 0)) { const [x, z] = Z.starSpot(t.k, list.filter(o => !o.gone)); Object.assign(t, { x, z, gone: 0 }); }
+  return list;
+}
+function foundStar(t) {
+  const c = CHARMS[t.k]; t.gone = 1; t.back = (S.fought || 0) + c.back; S.charms[t.k]++; save(); sfx(c.star > 2 ? 'caught' : 'flip');
+  toast(`${c.name} found! ${c.sure ? 'It never misses: any wild creature is yours.' : `Catches ${c.mult}× better than a Paper Charm.`}`);
+  app.querySelector('.top').outerHTML = topbar(); const s = $('#stars'); if (s) s.textContent = starsLeft();
+}
+const starsLeft = () => { const n = (S.stars?.[AREAS[S.area].id] || []).filter(t => !t.gone).length; return n ? `★ ${n} star${n > 1 ? 's' : ''} hidden here` : 'No stars left. More appear as you battle.'; };
+function walk(at) {
+  B = null; busy = false; settleChallenges(doneList()); const a = AREAS[S.area]; S.beat ||= {}; S.gym ||= {}; S.giants ||= {}; save();
+  app.className = 'world'; app.innerHTML = `<div class="ground" id="ground" style="--s1:${a.sky[0]};--s2:${a.sky[1]}"></div>${topbar()}${questPanel()}<div id="tags"></div><div id="stick" hidden><i></i></div><button class="btn main" id="use" data-act="use" hidden></button>`;
+  const tags = new Map(), box = $('#tags'), use = $('#use'), st = $('#stick'), giant = GIANTS[a.id];
+  const legendary = a.id === 'summit' && S.badges.includes('summit') && !S.caught.origarch;
+  let stars = [];
+  const Z = World.enter($('#ground'), S.area, {
+    stars: () => stars, star: foundStar, free: () => modalEl.hidden && !busy, lead: () => team()[0].sp, locked: () => S.unlocked <= S.area, rustle: () => { sfx('shake'); acts.explore(); }, use: meet,
+    near: n => { use.hidden = !n; if (n) use.innerHTML = `${n.verb} <kbd>E</kbd>`; },
+    stick: p => { st.hidden = !p; if (p) { st.style.left = p[0] + 'px'; st.style.top = p[1] + 'px'; st.firstChild.style.transform = `translate(${p[2]}px, ${p[3]}px)`; } },
+    state: n => n.kind === 'giant' ? legendary ? { sp: 'origarch', name: 'Origarch', verb: 'Approach Origarch', mark: '#e9c7ff' } : !giant || S.giants[a.id] ? { gone: true } : { sp: giant.sp, name: `${giant.name}, Lv ${giant.lvl}`, verb: `Face ${giant.name}`, mark: '#dd5438' }
+      : n.kind === 'boss' ? { mark: S.badges.includes(a.id) ? null : S.gym[a.id] ? '#dd5438' : null } : n.kind === 'guard' ? { mark: S.gym[a.id] ? null : '#efc14a' } : n.who ? { mark: S.beat[n.who] ? null : '#efc14a' } : n.kind === 'gym' ? { mark: allDone(a) && !S.badges.includes(a.id) ? '#dd5438' : null } : {},
+    place: (m, w, h) => { for (const [k, t] of tags) if (!m[k]) { t.remove(); tags.delete(k); } for (const k in m) { let t = tags.get(k); if (!t) { t = document.createElement('span'); t.textContent = Z.ents[k].name; box.append(t); tags.set(k, t); } t.style.transform = `translate(-50%, -100%) translate(${m[k][0] / 100 * w}px, ${m[k][1] / 100 * h}px)`; } },
+  }, at);
+  if (Z.inside) $('#stars').remove(); else { stars = starList(Z); save(); $('#stars').textContent = starsLeft(); }
+}
+acts.use = () => World?.use();
+const travel = (i, at) => { S.area = i; S.pos = null; app.classList.add('fade'); sfx('flip'); setTimeout(() => walk(at), FAST ? 0 : 260); };
+async function meet(n) {
+  const a = AREAS[S.area], L = a.leader, won = S.badges.includes(a.id), tell = tx => ask(`<h2>${n.name}</h2><p class="say">${tx}</p>`, [['ok', 'Got it', 'main']]);
+  if (n.kind === 'shop') return acts.shop();
+  if (n.kind === 'sign') return ask(`<h2>${a.name}</h2><p>${a.blurb}</p><ul class="help">${a.challenges.map((c, i) => `<li>${chDone(a, i) ? '✓' : '○'} ${c.text} (${chVal(a, i)}/${c.n})</li>`).join('')}</ul><p>Wild creatures, level ${a.lv.join(' to ')}, hide in the tall grass, and catching stars are hidden all around: look far from the paths, and behind things. Finish all three challenges and the gym will open its doors.</p>`, [['ok', 'Back to it', 'main']]);
+  if (n.kind === 'gym') { if (!won && !allDone(a)) return tell(`The doors are shut. A note reads: “Come back when all three challenges are done. ${L.name}.”`); app.classList.add('fade'); sfx('flip'); return setTimeout(() => walk('gym'), FAST ? 0 : 260); }
+  if (n.kind === 'exit') { app.classList.add('fade'); sfx('flip'); return setTimeout(() => walk('door'), FAST ? 0 : 260); }
+  if (n.kind === 'next') return S.unlocked > S.area ? travel(S.area + 1, 'start') : tell(`The bridge is closed. Win the ${L.badge} from ${L.name} to cross.`);
+  if (n.kind === 'prev') return travel(S.area - 1, 'east');
+  if (n.kind === 'boss') return won || S.gym[a.id] ? acts.leader() : tell(`Nobody reaches me without passing ${a.trainers[2]} first.`);
+  if (n.kind === 'giant') {
+    if (a.id === 'summit') { if (await ask('<h2>Origarch</h2><p>The first fold watches you without fear. This one can be befriended, if your charms are strong enough.</p>', [['go', 'Step closer', 'main'], ['no', 'Not yet']]) === 'go') acts.legend(); return; }
+    const g = GIANTS[a.id], top = Math.max(...team().map(x => x.lvl));
+    if (await ask(`<h2>${g.name}</h2><p>A giant level ${g.lvl} ${SPECIES[g.sp].name} guards this clearing. It has twice the usual health and cannot be caught.${top < g.lvl - 2 ? ' <b>Your team looks too small for this one.</b>' : ''}</p><p>Reward: 2 Gold Charms and a pile of coins.</p>`, [['go', 'Face the giant', 'main'], ['no', 'Back away']]) === 'go') startBattle('giant', [{ sp: g.sp, lvl: g.lvl, star: 0 }], `${g.name} rises!`, g.name, () => { S.giants[a.id] = 1; S.charms.gold += 2; S.coins += 80 + S.area * 40; toast(`${g.name} is beaten! +2 Gold Charms, +${80 + S.area * 40} coins`); });
+    return;
+  }
+  const line = LINES[(n.name.length + S.area) % LINES.length], done = n.kind === 'guard' ? S.gym[a.id] : S.beat[n.who];
+  if (await ask(`<h2>${n.name}</h2><p class="say">“${n.kind === 'guard' && !done ? `Beat me and you may face ${L.name}.` : done ? 'Back for another round?' : line}”</p>`, [['go', 'Duel!', 'main'], ['no', 'Not now']]) === 'go') acts.duel(n.who, () => { if (n.kind === 'guard') S.gym[a.id] = 1; else S.beat[n.who] = 1; });
+}
+addEventListener('pagehide', () => { if (S && app.className === 'world') save(); });
+
+function mapScreen() {
   B = null; busy = false; const before = doneList(); settleChallenges(before); save();
   const a = AREAS[S.area], won = S.badges.includes(a.id), ready = allDone(a), crowned = S.badges.includes('summit');
   app.className = 'home'; app.innerHTML = topbar() + `
   <section class="map ${Stage.ok ? 'g3' : ''}">${Stage.ok ? '' : mapSvg()}${AREAS.map((x, i) => `<button class="node ${i === S.area ? 'on' : ''} ${S.badges.includes(x.id) ? 'done' : ''}" style="left:${x.x}%;top:${x.y}%" data-act="area" data-arg="${i}" ${i > S.unlocked ? 'disabled' : ''}><i>${i > S.unlocked ? '🔒' : x.leader.icon}</i><span>${x.name}</span></button>`).join('')}</section>
   <section class="panel"><div class="place"><h2>${a.name}</h2><p>${a.blurb} Wild creatures are level ${a.lv.join(' to ')}.</p>
-    <div class="acts">${btn('explore', 'Explore the wild', 'main')}${btn('duel', 'Trainer duel')}${btn('leader', won ? `Rematch ${a.leader.name}` : `Face ${a.leader.name}`, ready && !won ? 'main hot' : '', '', !ready)}
-    ${crowned && a.id === 'summit' && !S.caught.origarch ? btn('legend', 'Follow the paper trail', 'main hot') : ''}</div></div>
+    <div class="acts">${World ? btn('walk', S.pos ? 'Back to walking' : `Walk around ${a.name}`, 'main') : ''}${World ? '' : btn('explore', 'Explore the wild', 'main')}${World ? '' : btn('duel', 'Trainer duel') + btn('leader', won ? `Rematch ${a.leader.name}` : `Face ${a.leader.name}`, ready && !won ? 'main hot' : '', '', !ready)}
+    ${!World && crowned && a.id === 'summit' && !S.caught.origarch ? btn('legend', 'Follow the paper trail', 'main hot') : ''}</div></div>
   <div class="chal"><h3>${won ? `${a.leader.badge} earned` : 'Challenges'}</h3><ul>${a.challenges.map((c, i) => `<li class="${chDone(a, i) ? 'ok' : ''}"><span>${c.text}</span><b>${chDone(a, i) ? '✓' : `${chVal(a, i)}/${c.n}`}</b><i style="width:${100 * chVal(a, i) / c.n}%"></i></li>`).join('')}</ul></div>
   <div class="myteam"><h3>Your team</h3><div>${team().map(x => monCard(x, { cls: 'small', act: 'detail' })).join('')}</div></div></section>`;
   if (Stage.ok) {
@@ -214,7 +282,7 @@ function home() {
   }
 }
 acts.home = home;
-acts.area = i => { S.area = +i; home(); };
+acts.area = i => { if (+i !== S.area) S.pos = null; S.area = +i; mapScreen(); };
 
 // --- encounters ----------------------------------------------------------------------
 const rollSpawn = a => { const w = a.spawns.flatMap(s => Array([0, 6, 4, 2][SPECIES[s].rarity]).fill(s)); return pick(w); };
@@ -238,9 +306,9 @@ acts.explore = () => {
     closeModal(); startBattle('wild', [{ sp: c.sp, lvl: c.lvl, star: 0 }], `A wild ${SPECIES[c.sp].name} unfolds!`);
   };
 };
-acts.duel = () => {
-  const a = AREAS[S.area], n = S.area > 2 ? 3 : 2, who = pick(a.trainers);
-  startBattle('trainer', Array.from({ length: n }, () => ({ sp: pick(a.spawns.filter(s => s !== 'bubblob')), lvl: lvlIn(a), star: 0 })), `${who} wants to duel!`, who);
+acts.duel = (name, onWin) => {
+  const a = AREAS[S.area], n = S.area > 2 ? 3 : 2, who = name || pick(a.trainers);
+  startBattle('trainer', Array.from({ length: n }, () => ({ sp: pick(a.spawns.filter(s => s !== 'bubblob')), lvl: lvlIn(a), star: 0 })), `${who} wants to duel!`, who, onWin);
 };
 acts.leader = async () => {
   const L = AREAS[S.area].leader;
@@ -250,9 +318,9 @@ acts.leader = async () => {
 acts.legend = () => startBattle('wild', [{ sp: 'origarch', lvl: 48, star: 0 }], 'The first fold. Origarch looks at you.');
 
 // --- battle screen -----------------------------------------------------------------------
-async function startBattle(kind, foes, intro, who) {
+async function startBattle(kind, foes, intro, who, onWin) {
   foes.forEach(f => S.seen[f.sp] = 1); save(); closeModal();
-  B = new Battle({ team: team(), items: S.eq, foes, kind }); B.who = who; const a = AREAS[S.area];
+  B = new Battle({ team: team(), items: S.eq, foes, kind }); S.fought = (S.fought || 0) + 1; B.who = who; B.onWin = onWin; const a = AREAS[S.area];
   app.className = Stage.ok ? 'battle g3' : 'battle'; app.innerHTML = `<section class="field" style="--s1:${a.sky[0]};--s2:${a.sky[1]};--g:${a.ground}">
     <div class="log" role="status" aria-live="polite">${intro}</div>${btn('flee', kind === 'wild' ? 'Run away' : 'Give up', 'flee')}
     <div class="side me"><div class="slot" id="me"></div><div class="stat" id="mestat"></div><div class="bench" id="bench"></div></div>
@@ -262,7 +330,7 @@ async function startBattle(kind, foes, intro, who) {
   if (Stage.ok) {
     const sides = { me: $('.side.me'), foe: $('.side.foe') };
     Stage.onPlace = (m, w, h) => { for (const k in m) { const el = sides[k], half = el.offsetWidth / 2 + 6; el.style.left = Math.max(half, Math.min(w - half, m[k][0] / 100 * w)) + 'px'; el.style.top = Math.max(el.offsetHeight + (w < 700 ? 82 : 46), m[k][1] / 100 * h) + 'px'; } };
-    $('.field').append($('#bench')); Stage.battle($('.field'), a);
+    $('.field').append($('#bench')); Stage.battle($('.field'), a, kind === 'boss' || (place === 'world' && !!S.pos?.in));
   }
   const ev = B.start(); shown = { me: null, foe: null }; paint(ev[0].s); hand(); await wait(500);
   if (!S.tips.battle) { S.tips.battle = 1; save(); log('Click a card to play it. Match your shield to the hit shown above the foe.'); }
@@ -276,7 +344,7 @@ const plate = mon => { const sp = SPECIES[mon.sp], mx = maxHp(mon); return `<div
 function paint(s) {
   for (const [side, i, list, us] of [['me', s.active, B.team, s.team], ['foe', s.foe, B.foes, s.foes]]) {
     const slot = $('#' + side); if (!slot) return;
-    if (shown[side] !== i) { slot.innerHTML = Stage.ok ? plate(list[i].mon) : monCard(list[i].mon, { hp: true, cls: 'enter' }); shown[side] = i; if (Stage.ok) Stage.put(side, list[i].mon.sp); }
+    if (shown[side] !== i) { slot.innerHTML = Stage.ok ? plate(list[i].mon) : monCard(list[i].mon, { hp: true, cls: 'enter' }); shown[side] = i; if (Stage.ok) Stage.put(side, list[i].mon.sp, side === 'me' ? 1 : B.kind === 'giant' ? 1.5 : B.kind === 'boss' && i === list.length - 1 ? 1.25 : 1); }
     const u = us[i], pc = 100 * u.hp / u.max, bar = slot.querySelector('.bar i');
     bar.style.width = pc + '%'; bar.className = pc < 25 ? 'low' : pc < 55 ? 'mid' : ''; slot.querySelector('.hpnum').textContent = `${u.hp}/${u.max}`;
     $(`#${side}stat`).innerHTML = statHtml(u, side === 'me' ? s.block : s.foeBlock, side === 'me' ? s.boost : 0);
@@ -349,7 +417,7 @@ async function run(events) {
 }
 async function charmAnim(x, foe) {
   if (Stage.ok) {
-    log(`You throw a ${CHARMS[x.charm].name}…`); const step = 420 + 380 * x.shakes + 480; Stage.charm(CHARMS[x.charm].c, x.shakes, x.ok, step); await wait(420);
+    log(`You throw a ${CHARMS[x.charm].name}…`); const step = 420 + 380 * x.shakes + 480; Stage.charm(CHARMS[x.charm].c, x.shakes, x.ok, step, !!CHARMS[x.charm].star); await wait(420);
     for (let i = 0; i < x.shakes; i++) { await wait(380); sfx('shake'); } await wait(480);
     if (x.ok) { log(`${foe} trusts you!`); sfx('caught'); await wait(900); } else { log(x.shakes === 2 ? `So close! ${foe} slips free.` : `${foe} shakes it off.`); await wait(350); }
     return paint(x.s);
@@ -401,24 +469,24 @@ async function finish() {
     await growUps(); return home();
   }
   const caught = b.over === 'caught', L = a.leader;
-  const xp = Math.round(b.foes.reduce((s, f) => s + xpNeed(f.mon.lvl) * .72, 0) * (b.kind === 'wild' ? 1 : b.kind === 'trainer' ? .75 : .85)), rows = gainXp(xp);
+  const xp = Math.round(b.foes.reduce((s, f) => s + xpNeed(f.mon.lvl) * .72, 0) * (b.kind === 'wild' ? 1 : b.kind === 'trainer' ? .75 : b.kind === 'giant' ? 2 : .85)), rows = gainXp(xp);
   const coins = caught ? 5 : Math.round((b.kind === 'wild' ? 10 : b.kind === 'trainer' ? 28 : 70) * (1 + S.area * .35)); S.coins += coins;
   let head = `<h2>${b.kind === 'boss' ? `${L.name} bows to you` : 'Victory!'}</h2>`;
   if (caught) {
     const f = b.opp, r = addMon(f.mon.sp, f.mon.lvl); bump('catch'); bump('catchType', 1, f.sp.type);
     head = `<h2>${f.sp.name} joins you!</h2><div class="center">${monCard(r.mon, { cls: 'shine', spin: 1 })}</div><p>${r.dupe ? `You already know one, so your bond grows to ${r.mon.star} of 5 stars. It is stronger now.` : S.team.includes(r.mon.uid) ? 'It joined your team.' : 'It is waiting in Cards. Your team is full, so swap it in there.'}</p>`;
   } else {
-    if (b.kind === 'trainer') bump('trainer'); if (b.turn <= 3) bump('fast'); if (!b.count.fainted) bump('flawless');
+    b.onWin?.(); if (b.kind === 'trainer') bump('trainer'); if (b.turn <= 3) bump('fast'); if (!b.count.fainted) bump('flawless');
     sfx('win');
   }
   if (firstBadge) { S.badges.push(a.id); S.unlocked = Math.max(S.unlocked, Math.min(AREAS.length - 1, S.area + 1)); S.charms.silver += 3; }
   settleChallenges(before); save();
-  const badge = firstBadge ? `<p class="badge">${L.icon}<b>${L.badge}</b><span>${a.id === 'summit' ? 'You are the Champion.' : `${AREAS[S.area + 1].name} is open.`} +3 Silver Charms</span></p>` : '';
+  const badge = firstBadge ? `<p class="badge">${L.icon}<b>${L.badge}</b><span>${a.id === 'summit' ? 'You are the Champion.' : `The bridge to ${AREAS[S.area + 1].name} is open.`} +3 Silver Charms</span></p>` : '';
   await ask(`${head}${badge}<p>+${coins} coins, +${xp} XP</p>${xpRows(rows)}`, [['ok', 'Continue', 'main']]);
   await growUps();
   if (b.kind !== 'wild') await reward();
   if (firstBadge && a.id === 'summit') await ask(`<h2>Champion ${esc(S.name)}</h2><p>From one folded partner to the Crown. ${dexCount()} of ${Object.keys(SPECIES).length} creatures know your name.</p><div class="foes">${team().map(x => monCard(x, { cls: 'small' })).join('')}</div><p>One more thing. A trail of paper scraps leads higher up the summit…</p>`, [['ok', 'Take the Crown', 'main']], 'wide');
-  else if (firstBadge) S.area++;
+  else if (firstBadge && !World) S.area++;
   if (b.foes[0].mon.sp === 'origarch' && caught) await ask('<h2>The first fold</h2><p>Origarch, the creature every other was folded from, walks beside you now. The rest of the Almanac is yours to fill.</p>', [['ok', 'Onward', 'main']]);
   save(); home();
 }
@@ -433,7 +501,7 @@ function gainItem(k) { S.items[k] = (S.items[k] || 0) + 1; if (S.eq.length < MAX
 // --- shop -----------------------------------------------------------------------------------
 acts.shop = () => {
   const line = (k, o, icon, owned) => `<li><span class="sic">${icon}</span><span><b>${o.name}</b><small>${o.mult ? `Catch chance ×${o.mult}` : effText(o).replace(/<br>/g, ', ')}. You own ${owned}.</small></span>${btn('buy', `🪙 ${o.price}`, '', k, S.coins < o.price)}</li>`;
-  modal(`<h2>Shop <span class="purse">🪙 ${S.coins}</span></h2><ul class="shop">${Object.keys(CHARMS).map(k => line(k, CHARMS[k], charmIcon(k), S.charms[k])).join('')}${Object.keys(ITEMS).map(k => line(k, ITEMS[k], ITEMS[k].icon, S.items[k] || 0)).join('')}</ul><div class="row">${btn('home2', 'Done', 'main')}</div>`, 'wide');
+  modal(`<h2>Shop <span class="purse">🪙 ${S.coins}</span></h2><ul class="shop">${Object.keys(CHARMS).filter(k => CHARMS[k].price).map(k => line(k, CHARMS[k], charmIcon(k), S.charms[k])).join('')}${Object.keys(ITEMS).map(k => line(k, ITEMS[k], ITEMS[k].icon, S.items[k] || 0)).join('')}</ul><div class="row">${btn('home2', 'Done', 'main')}</div>`, 'wide');
 };
 acts.home2 = () => { closeModal(); home(); };
 acts.buy = k => {
@@ -453,7 +521,7 @@ acts.binder = tab => {
     body = `<h3>In your deck (${S.eq.length} of ${MAX_ITEMS})</h3><div class="grid">${S.eq.map(k => itemCard(k, 'unequip', '<span class="swap">take out</span>')).join('') || '<p>No trainer cards packed.</p>'}</div><h3>Spare</h3><div class="grid">${spare.map(k => itemCard(k, 'equip', '<span class="swap">pack it</span>')).join('') || '<p>No spares. Win duels or visit the shop for more.</p>'}</div>`;
   }
   if (binderTab === 'dex') body = `<div class="grid dex">${all.map(s => `<div class="${S.caught[s.id] ? '' : S.seen[s.id] ? 'seen' : 'unseen'}"><small>No. ${s.no}</small>${art(s.id)}<b>${S.seen[s.id] ? s.name : '???'}</b></div>`).join('')}</div>`;
-  app.className = 'binder'; app.innerHTML = `<header class="top"><nav>${btn('home', '← Map')}${tabs.map(([k, n]) => btn('binder', n, binderTab === k ? 'main' : '', k)).join('')}</nav></header><section class="pages">${body}</section>`;
+  app.className = 'binder'; app.innerHTML = `<header class="top"><nav>${btn('home', '← Back')}${tabs.map(([k, n]) => btn('binder', n, binderTab === k ? 'main' : '', k)).join('')}</nav></header><section class="pages">${body}</section>`;
 };
 acts.equip = k => { if (S.eq.length >= MAX_ITEMS) return toast(`Your deck holds ${MAX_ITEMS} trainer cards. Take one out first.`); S.eq.push(k); save(); acts.binder(); };
 acts.unequip = k => { S.eq.splice(S.eq.indexOf(k), 1); save(); acts.binder(); };
@@ -473,7 +541,7 @@ acts.detail = async uid => {
       if (who !== 'x') S.team = S.team.map(u => u === +who ? x.uid : u);
     }
   }
-  save(); if (v !== 'x') app.className === 'home' ? home() : acts.binder();
+  save(); if (v !== 'x') app.className === 'home' ? mapScreen() : acts.binder();
 };
 
 // --- input ------------------------------------------------------------------------------------

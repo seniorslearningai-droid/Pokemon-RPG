@@ -1,14 +1,21 @@
 # Wildfold
 
-An original 3D creature card RPG that runs in the browser. Choose a first partner, explore six areas, catch and battle creatures with cards, finish each area's challenges, beat its leader and climb to the Crown.
+An original 3D creature card RPG that runs in the browser. Turn over your first partner, walk around six island areas, catch and battle creatures with cards, finish each area's challenges, then beat the leader inside its gym and climb to the Crown.
 
-**To play:** open `index.html` in a browser. There is nothing to install. Your progress saves on that device and browser.
+**To play:** visit https://seniorslearningai-droid.github.io/Pokemon-RPG/ or open `index.html` in a browser. There is nothing to install. Your progress saves on that device and browser.
 
-## How it works
+## Exploring
+- Walk with the arrow keys or WASD, or tap where you want to go. On a phone, drag to steer. `E` talks and enters.
+- Wild creatures hide in tall grass and are dealt as three face-down cards. Trainers duel you, and a giant boss guards a clearing in the first five areas.
+- Finish all three challenges to open the gym. Beat the gym trainer, then the leader, and the bridge to the next area opens.
+- Stars catch creatures. Dim Stars lie near the paths; Bright, Comet and Wonder Stars are harder to find and catch better. A Wonder Star never misses. New ones appear as you battle.
+- Coins buy charms and trainer cards at the stall. Restart begins a new game.
+
+## Battles
 - Your deck is built from your team: up to 3 creatures each add their own move cards, plus up to 6 trainer cards.
 - You get 3 energy a turn. The foe's next move is always shown.
 - Playing a teammate's card swaps them in (first swap each turn is free).
-- Tire out a wild creature, then throw a charm to catch it. Catching one you already have raises its bond stars.
+- Tire out a wild creature, then throw a charm or star to catch it. Catching one you already have raises its bond stars.
 - Keys: `1` to `9` play a card, `E` ends the turn.
 
 ## Files
@@ -16,6 +23,7 @@ An original 3D creature card RPG that runs in the browser. Choose a first partne
 - `js/gl.js`: a small 3D engine (WebGL2, no libraries)
 - `js/models.js`: the 49 creatures in 3D
 - `js/stage.js`: battle arenas, island map and effects
+- `js/world.js`: the walkable areas, gyms, people and stars
 - `js/art.js`: flat paper artwork, used if a browser has no 3D support
 - `js/battle.js`: battle rules
 - `js/game.js`: screens, saving and rewards

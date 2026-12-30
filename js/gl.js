@@ -102,8 +102,11 @@ void main() { vec3 q = p; float s = e.x;
 const FS = `#version 300 es
 precision highp float; precision highp sampler2DShadow;
 in vec3 vn, vc, vw; in float vg; in vec4 vl; out vec4 o;
-uniform vec3 S, E, F; uniform vec4 tint; uniform vec2 fog; uniform float A, shOn; uniform sampler2DShadow sh;
-void main() { vec3 N = normalize(vn), V = normalize(E - vw); float d = max(dot(N, S), 0.), k = 1.;
+uniform vec3 S, E, F; uniform vec4 tint, cut; uniform vec2 fog; uniform float A, shOn; uniform sampler2DShadow sh;
+void main() {
+  if (cut.w > 0. && vw.y > .9) { vec3 h = cut.xyz - E, r = vw - E; float H = length(h), z = dot(r, h / H); // see through whatever stands between the camera and cut.xyz
+    if (z < H - 1. && z > 0.) { float q = length(r - h / H * z) * H / z / cut.w; if (q < .75 || (q < 1. && mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.) < 1.)) discard; } }
+  vec3 N = normalize(vn), V = normalize(E - vw); float d = max(dot(N, S), 0.), k = 1.;
   if (shOn > .5) { vec3 q = vl.xyz * .5 + .5; if (q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1. && q.z < 1.) { k = 0.; float b = .0012 + .003 * (1. - d);
     for (int i = -1; i < 2; i++) for (int j = -1; j < 2; j++) k += texture(sh, vec3(q.xy + vec2(i, j) / 1400., q.z - b)); k /= 9.; } }
   vec3 amb = mix(vec3(.50, .45, .50), vec3(.66, .70, .80), N.y * .5 + .5);
@@ -118,7 +121,7 @@ class Renderer {
     this.c = canvas; const sh = (t, s) => { const x = g.createShader(t); g.shaderSource(x, s); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS)) throw Error(g.getShaderInfoLog(x)); return x; };
     const p = this.p = g.createProgram(); g.attachShader(p, sh(g.VERTEX_SHADER, VS)); g.attachShader(p, sh(g.FRAGMENT_SHADER, FS)); g.linkProgram(p);
     if (!g.getProgramParameter(p, g.LINK_STATUS)) throw Error(g.getProgramInfoLog(p));
-    g.useProgram(p); this.u = {}; for (const k of ['VP', 'M', 'L', 'T', 'S', 'E', 'F', 'tint', 'fog', 'A', 'shOn', 'sh']) this.u[k] = g.getUniformLocation(p, k);
+    g.useProgram(p); this.u = {}; for (const k of ['VP', 'M', 'L', 'T', 'S', 'E', 'F', 'tint', 'fog', 'cut', 'A', 'shOn', 'sh']) this.u[k] = g.getUniformLocation(p, k);
     this.tex = g.createTexture(); g.bindTexture(g.TEXTURE_2D, this.tex); g.texImage2D(g.TEXTURE_2D, 0, g.DEPTH_COMPONENT24, 1536, 1536, 0, g.DEPTH_COMPONENT, g.UNSIGNED_INT, null);
     for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_COMPARE_MODE, g.COMPARE_REF_TO_TEXTURE]]) g.texParameteri(g.TEXTURE_2D, k, v);
     this.fb = g.createFramebuffer(); g.bindFramebuffer(g.FRAMEBUFFER, this.fb); g.framebufferTexture2D(g.FRAMEBUFFER, g.DEPTH_ATTACHMENT, g.TEXTURE_2D, this.tex, 0); g.drawBuffers([g.NONE]); g.bindFramebuffer(g.FRAMEBUFFER, null);
@@ -131,16 +134,16 @@ class Renderer {
   }
   free(m) { if (m) { this.g.deleteBuffer(m.buf); this.g.deleteVertexArray(m.vao); } }
   // items: {mesh, m, tint, a, noShadow}
-  draw(items, { eye, at, fov = .7, t = 0, fog = [1e4, 2e4], fogCol = [1, 1, 1], R = 9, shadow = true }) {
+  draw(items, { eye, at, fov = .7, t = 0, fog = [1e4, 2e4], fogCol = [1, 1, 1], R = 9, shadow = true, cut = [0, 0, 0, 0] }) {
     const g = this.g, u = this.u, w = this.c.width, h = this.c.height; g.useProgram(this.p);
     const L = M4.mul(M4.ortho(R, .1, 70), M4.look(V.add(at, V.mul(this.sun, 32)), at)), VP = this.VP = M4.mul(M4.persp(fov, w / h, .1, 160), M4.look(eye, at));
-    g.uniformMatrix4fv(u.L, false, L); g.uniform1f(u.T, t); g.uniform3fv(u.S, this.sun); g.uniform3fv(u.E, eye); g.uniform3fv(u.F, fogCol); g.uniform2fv(u.fog, fog); g.uniform1i(u.sh, 0); g.uniform1f(u.shOn, 0);
+    g.uniformMatrix4fv(u.L, false, L); g.uniform1f(u.T, t); g.uniform3fv(u.S, this.sun); g.uniform3fv(u.E, eye); g.uniform3fv(u.F, fogCol); g.uniform2fv(u.fog, fog); g.uniform1i(u.sh, 0); g.uniform1f(u.shOn, 0); g.uniform4f(u.cut, 0, 0, 0, 0);
     const pass = sh => { for (const i of items) { if (!i.mesh || (sh && i.noShadow)) continue; g.uniformMatrix4fv(u.M, false, i.m); g.uniform4fv(u.tint, i.tint || [0, 0, 0, 0]); g.uniform1f(u.A, i.a ?? 1); g.bindVertexArray(i.mesh.vao); g.drawArrays(g.TRIANGLES, 0, i.mesh.n); } };
     if (shadow) {
       g.bindTexture(g.TEXTURE_2D, null); g.bindFramebuffer(g.FRAMEBUFFER, this.fb); g.viewport(0, 0, 1536, 1536); g.clear(g.DEPTH_BUFFER_BIT); g.uniformMatrix4fv(u.VP, false, L); pass(true);
       g.bindFramebuffer(g.FRAMEBUFFER, null); g.uniform1f(u.shOn, 1);
     }
-    g.bindTexture(g.TEXTURE_2D, this.tex); g.viewport(0, 0, w, h); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); g.uniformMatrix4fv(u.VP, false, VP); pass(false);
+    g.bindTexture(g.TEXTURE_2D, this.tex); g.viewport(0, 0, w, h); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); g.uniformMatrix4fv(u.VP, false, VP); g.uniform4fv(u.cut, cut); pass(false);
   }
   project(p) { const m = this.VP; if (!m) return null; const f = r => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r], w = f(3); return [(f(0) / w * .5 + .5) * 100, (.5 - f(1) / w * .5) * 100]; }
 }

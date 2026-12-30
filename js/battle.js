@@ -1,7 +1,7 @@
 // Battle rules. No drawing in here, so battles can also be simulated (see tests/sim.js).
 
 const HAND = 5, ENERGY = 3;
-const FOE_POWER = { wild: 1.15, trainer: 1.45, boss: 1.5 };
+const FOE_POWER = { wild: 1.15, trainer: 1.45, boss: 1.5, giant: 1.5 };
 const scale = l => 1 + 0.08 * (l - 1);
 const starMul = m => 1 + 0.06 * (m.star || 0);
 const maxHp = m => Math.round(SPECIES[m.sp].hp * 1.05 * scale(m.lvl) * starMul(m));
@@ -13,6 +13,7 @@ class Battle {
     this.team = team.map(m => this.unit(m));
     this.foes = foes.map(m => this.unit(m));
     if (kind === 'boss') this.foes.forEach(f => { f.max = f.hp = Math.round(f.max * 1.15); });
+    if (kind === 'giant') this.foes.forEach(f => { f.max = f.hp = f.max * 2; });
     this.active = 0; this.foe = 0; this.turn = 0;
     this.block = 0; this.foeBlock = 0; this.boost = 0;
     this.energy = 0; this.swapped = false; this.over = null;
@@ -67,6 +68,7 @@ class Battle {
     return true;
   }
   catchChance(charm) {
+    if (CHARMS[charm].sure) return 1;
     if (this.kind !== 'wild') return 0;
     const f = this.opp, base = [0, 0.62, 0.46, 0.34, 0.16][f.sp.rarity];
     const hurt = 1 - f.hp / f.max, status = f.burn || f.psn || f.weak ? 0.1 : 0;
