@@ -167,7 +167,7 @@ void main() {
     a *= mix(vec3(.93, 1., 1.05), vec3(1.12, 1., .84), smoothstep(.3, .7, t2.b)); N = normalize(N - vec3(t2.g - .5, 0., t2.b - .5) * .7 - vec3(t3.g - .5, 0., t3.b - .5) * .8); a *= mix(1., .55, smoothstep(-.3, -.6, vw.y));
   } else if (m == 3.) { // water
     vec4 t1 = texture(nz, vw.xz * .06 + T * vec2(.012, .008)), t2 = texture(nz, vw.xz * .17 - T * vec2(.016, .021)); N = normalize(vec3(-(t1.g + t2.g - 1.) * .7, 1., -(t1.b + t2.b - 1.) * .7)); a *= mix(.5, .95, t1.r);
-  } else if (m == 4.) { wrap = .35; thru = .5; spec = .05; if (!gl_FrontFacing && dot(N, V) < 0.) N = normalize(N + V * .4); }
+  } else if (m == 4.) { wrap = .35; thru = .5; spec = .012; if (!gl_FrontFacing && dot(N, V) < 0.) N = normalize(N + V * .4); }
   else {
     vec3 w = pow(abs(N), vec3(4.)); w /= w.x + w.y + w.z; vec3 q = m == 7. ? vo * vec3(2.2, .22, 2.2) : m == 5. ? vo * .45 : m == 6. ? vo * 1.1 : vo * .5; vec4 t = tex3(q, w), t2 = tex3(q * 3.7, w); float b = .3;
     if (m == 5.) { b = 1.3; a *= mix(.5, 1.5, t.a) * mix(.75, 1.25, t2.a); } else if (m == 7.) { b = .9; a *= mix(.55, 1.4, t.a); }

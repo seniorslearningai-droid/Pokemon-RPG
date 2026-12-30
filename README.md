@@ -5,8 +5,9 @@ An original 3D creature card RPG that runs in the browser. Turn over your first 
 **To play:** visit https://seniorslearningai-droid.github.io/Pokemon-RPG/ or open `index.html` in a browser. There is nothing to install. Your progress saves on that device and browser.
 
 ## Exploring
-- Walk with the arrow keys or WASD, or tap where you want to go. On a phone, drag to steer. `E` talks and enters.
-- Wild creatures hide in tall grass and are dealt as three face-down cards. Trainers duel you, and a giant boss guards a clearing in the first five areas.
+- You play as your lead creature. Walk with the arrow keys or WASD, or tap where you want to go. On a phone, drag to steer. `E` talks and enters.
+- **Explore the wild** opens a jumping level of floating islands, new every time. Run, double-jump (Space, or tap), bounce on mushrooms, turn over the four face-down cards to meet wild creatures, and reach the glowing gate for a prize.
+- Wild creatures also hide in tall grass and are dealt as three face-down cards. Trainers duel you, and a giant boss guards a clearing in the first five areas.
 - Finish all three challenges to open the gym. Beat the gym trainer, then the leader, and the bridge to the next area opens.
 - Stars catch creatures. Dim Stars lie near the paths; Bright, Comet and Wonder Stars are harder to find and catch better. A Wonder Star never misses. New ones appear as you battle.
 - Coins buy charms and trainer cards at the stall. Restart begins a new game.
@@ -15,7 +16,7 @@ An original 3D creature card RPG that runs in the browser. Turn over your first 
 - Your deck is built from your team: up to 3 creatures each add their own move cards, plus up to 6 trainer cards.
 - You get 3 energy a turn. The foe's next move is always shown.
 - Playing a teammate's card swaps them in (first swap each turn is free).
-- Tire out a wild creature, then throw a charm or star to catch it. Catching one you already have raises its bond stars.
+- Tire out a wild creature, then throw a charm or star to catch it. If you beat it instead, a side bar lets you choose which one to offer. Catching one you already have raises its bond stars.
 - Keys: `1` to `9` play a card, `E` ends the turn.
 
 ## Files
@@ -24,7 +25,9 @@ An original 3D creature card RPG that runs in the browser. Turn over your first 
 - `js/models.js`: the 49 creatures in 3D
 - `js/stage.js`: battle arenas, island map and effects
 - `js/world.js`: the walkable areas, gyms, people and stars
+- `js/wilds.js`: the jumping levels
 - `js/art.js`: flat paper artwork, used if a browser has no 3D support
 - `js/battle.js`: battle rules
 - `js/game.js`: screens, saving and rewards
 - `tests/sim.js`: battle balance check, run with `node tests/sim.js`
+- `tests/wilds.js`: checks that hundreds of random jumping levels can be finished, run with `node tests/wilds.js`

@@ -123,6 +123,7 @@ const Stage = (() => {
   }
   const unit = {}; const shape = k => unit[k] ||= (() => { const b = new Builder(); if (k === 'bit') b.ball([0, 0, 0], [1, 1, 1], '#ffffff', { d: 0 }); if (k === 'orb') b.ball([0, 0, 0], [1, 1, 1], '#ffffff', { d: 2 });
     if (k === 'star') { const o = []; for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, r = i % 2 ? .22 : .52; o.push([Math.sin(a) * r, Math.cos(a) * r]); } b.slab([0, 0, 0], o, .2, '#ffffff', { g: .5, b: .08 }); }
+    if (k === 'coin') { b.mat = MAT.metal; b.cone([0, 0, -.05], [0, 0, .05], .27, .27, '#e9b83c', { n: 20 }); b.cone([0, 0, -.065], [0, 0, .065], .17, .17, '#f6d67a', { n: 20 }); }
     if (k === 'charm') { b.cone([0, 0, 0], [0, .5, 0], .36, 0, '#ffffff', { n: 4 }); b.cone([0, 0, 0], [0, -.5, 0], .36, 0, '#e8e0d0', { n: 4 }); b.cone([0, -.05, 0], [0, .05, 0], .4, .4, '#efc14a', { n: 4 }); } 
     if (k === 'back') { b.box([0, 1.5, 0], [2, 2.8, .1], '#fffaf0'); for (const z of [.06, -.06]) { b.box([0, 1.5, z], [1.76, 2.56, .04], '#1f6d6c'); b.slab([0, 1.5, z * 1.5], [[0, 1.05], [-.72, 0], [0, -1.05], [.72, 0]], .05, '#2f8f8a', { b: .05 }); b.slab([0, 1.5, z * 2.2], [[0, .42], [-.29, 0], [0, -.42], [.29, 0]], .05, '#efc14a', { b: .06 }); } }
     return R.mesh(b); })();

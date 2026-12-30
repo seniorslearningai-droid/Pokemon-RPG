@@ -138,6 +138,20 @@ img.art { object-fit: contain; } .cart .art { height: 58px; width: 100%; } .mon-
 /* stars */
 .star { display: inline-block; width: 19px; height: 19px; margin: 0 3px -4px 0; background: var(--c); clip-path: polygon(50% 0, 62% 35%, 100% 38%, 71% 61%, 81% 98%, 50% 77%, 19% 98%, 29% 61%, 0 38%, 38% 35%); }
 .throw .star { box-shadow: inset 0 0 0 20px color-mix(in srgb, var(--c), #000 12%); } .purse > span { margin-right: 5px; white-space: nowrap; }
-.quest #stars { border: 0; margin: 0; padding: 0; color: #8a5a00; } #charms:has(> :nth-child(4)) { display: grid; grid-template-columns: 1fr 1fr; }
-.throw { gap: 5px; } .right:has(#charms > :nth-child(4)) { width: 206px; } #charms:has(> :nth-child(4)) .throw { padding: 3px 7px; font-size: 13px; }
-@media (max-width: 700px) { .right:has(#charms > :nth-child(4)) { width: 100%; flex: 1 0 100%; } #charms:has(> :nth-child(4)) { display: flex; gap: 4px; } #charms:has(> :nth-child(4)) .throw { flex: 1; flex-direction: column; gap: 0; padding: 3px 1px; font-size: 12px; } #charms .throw i { margin-right: 0; } }
+.quest #stars { border: 0; margin: 0; padding: 0; color: #8a5a00; } #charms:has(> :nth-child(3)) { display: grid; grid-template-columns: 1fr 1fr; }
+.throw { gap: 5px; } .right:has(#charms > :nth-child(3)) { width: 206px; } #charms:has(> :nth-child(3)) .throw { padding: 3px 7px; font-size: 13px; }
+@media (max-width: 700px) { .right:has(#charms > :nth-child(3)) { width: 100%; flex: 1 0 100%; } #charms:has(> :nth-child(3)) { display: flex; gap: 4px; } #charms:has(> :nth-child(3)) .throw { flex: 1; flex-direction: column; gap: 0; padding: 3px 1px; font-size: 12px; } #charms .throw i { margin-right: 0; } }
+
+/* platformer levels */
+.roam { position: absolute; right: 14px; bottom: 34px; z-index: 3; } .wild .top { flex-wrap: wrap; }
+.hint { position: absolute; top: 66px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(620px, calc(100% - 24px)); margin: 0; background: var(--paper); border-radius: 12px; padding: 9px 15px; z-index: 2; }
+#jump { position: absolute; right: 18px; bottom: 26px; width: 96px; height: 96px; border-radius: 50%; z-index: 3; font-size: 19px; touch-action: none; display: none; } @media (pointer: coarse), (max-width: 700px) { #jump { display: block; } }
+@media (max-width: 700px) { .roam { right: 8px; bottom: auto; top: 98px; font-size: 14px; padding: 8px 11px; } .world:not(.wild) .quest { max-width: calc(100% - 172px); } .world:not(.wild) .quest[open] { max-width: calc(100% - 16px); top: 146px; } .wild .hint { top: 98px; font-size: 14px; } }
+
+/* choosing a star after beating a wild creature */
+#starbar { position: fixed; right: 14px; top: 50%; translate: 0 -62%; z-index: 6; width: 232px; max-height: 88vh; overflow: auto; display: grid; gap: 7px; padding: 13px; background: var(--paper, #fffaf0); color: var(--ink); border-radius: 12px; box-shadow: 0 8px 26px #0006; animation: slidein .3s ease-out; transition: transform .25s, opacity .25s; }
+#starbar.away { transform: translateX(120%); opacity: 0; pointer-events: none; } @keyframes slidein { from { transform: translateX(120%); } }
+#starbar h3, #starbar p { margin: 0; } #starbar h3 { font-size: 18px; } #starbar p { font-size: 14px; }
+.offer { display: flex; align-items: center; gap: 9px; text-align: left; padding: 8px 10px; color: var(--ink); } .offer span { flex: 1; display: grid; line-height: 1.2; } .offer b { font-size: 15px; } .offer small { font-size: 12.5px; font-weight: 400; } .offer em { font-style: normal; font-weight: 700; }
+@media (max-width: 700px) { #starbar { right: 8px; width: 204px; padding: 10px; gap: 5px; } .offer { padding: 6px 8px; } }
+#app:has(#starbar) :is([data-act="end"], [data-act="flee"]) { visibility: hidden; }

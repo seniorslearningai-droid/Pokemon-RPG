@@ -167,12 +167,12 @@ function starter3() {
   $('#go').onsubmit = ev => { ev.preventDefault(); if (!sel) return; newGame($('#nm').value.trim() || 'Robin', sel); sfx('caught'); home(); help(); };
 }
 function help() {
-  modal(`<h2>How to play</h2><ul class="help">${World ? '<li><b>Walk</b> with the arrow keys or WASD, or tap where you want to go. On a phone, drag to steer. Press E or the red button to talk and enter places.</li><li><b>Tall grass</b> hides wild creatures. <b>Trainers</b> with a gold gem want a duel. A red gem marks a <b>boss</b>.</li><li><b>Stars</b> catch creatures. Walk into one to pick it up. Dim Stars lie near the paths; Bright, Comet and Wonder Stars are harder to find and catch far better. A Wonder Star never misses.</li>' : ''}
+  modal(`<h2>How to play</h2><ul class="help">${World ? '<li><b>Walk</b> with the arrow keys or WASD, or tap where you want to go. On a phone, drag to steer. Press E or the red button to talk and enter places.</li><li><b>Explore the wild</b> is a jumping level. Find the face-down cards, turn them over to meet wild creatures, and reach the glowing gate for a star. Jump with Space, twice to go higher.</li><li><b>Tall grass</b> hides wild creatures. <b>Trainers</b> with a gold gem want a duel. A red gem marks a <b>boss</b>.</li><li><b>Stars</b> catch creatures. Walk into one to pick it up. Dim Stars lie near the paths; Bright, Comet and Wonder Stars are harder to find and catch far better. A Wonder Star never misses.</li>' : ''}
     <li><b>Your deck is your team.</b> Up to 3 creatures each add their own move cards. Trainer cards join in too.</li>
     <li><b>You get 3 energy a turn.</b> Spend it on cards, then end your turn. The foe’s next move is always shown.</li>
     <li><b>Play a teammate’s card to swap them in.</b> The first swap each turn is free, later swaps cost 1 extra.</li>
     <li><b>Elements matter.</b> ▲ means a strong hit, ▼ a weak one. Whoever is in front takes the foe’s hit.</li>
-    <li><b>To catch a wild creature,</b> tire it out, then throw a charm (1 energy).</li>
+    <li><b>To catch a wild creature,</b> tire it out and throw a charm (1 energy), or beat it and pick a star from the side bar.</li>
     <li><b>Finish an area’s 3 challenges</b> to open its gym. Beat the leader inside to cross to the next area.</li></ul>
     <div class="row">${btn('close', 'Got it', 'main')}</div>`);
 }
@@ -205,7 +205,7 @@ function mapSvg() {
 }
 // "home" is wherever you were last: out walking, or looking at the map.
 let place = World ? 'world' : 'map';
-const home = () => place === 'world' ? walk() : mapScreen();
+const home = () => place === 'wild' && Wilds?.level ? wild() : place === 'map' ? mapScreen() : walk();
 acts.map = () => { place = 'map'; mapScreen(); };
 acts.walk = () => { place = 'world'; walk(); };
 
@@ -229,12 +229,12 @@ function foundStar(t) {
 const starsLeft = () => { const n = (S.stars?.[AREAS[S.area].id] || []).filter(t => !t.gone).length; return n ? `★ ${n} star${n > 1 ? 's' : ''} hidden here` : 'No stars left. More appear as you battle.'; };
 function walk(at) {
   B = null; busy = false; settleChallenges(doneList()); const a = AREAS[S.area]; S.beat ||= {}; S.gym ||= {}; S.giants ||= {}; save();
-  app.className = 'world'; app.innerHTML = `<div class="ground" id="ground" style="--s1:${a.sky[0]};--s2:${a.sky[1]}"></div>${topbar()}${questPanel()}<div id="tags"></div><div id="stick" hidden><i></i></div><button class="btn main" id="use" data-act="use" hidden></button>`;
+  app.className = 'world'; app.innerHTML = `<div class="ground" id="ground" style="--s1:${a.sky[0]};--s2:${a.sky[1]}"></div>${topbar()}${questPanel()}${at === 'gym' || (!at && S.pos?.in) ? '' : btn('explore', 'Explore the wild', 'main roam')}<div id="tags"></div><div id="stick" hidden><i></i></div><button class="btn main" id="use" data-act="use" hidden></button>`;
   const tags = new Map(), box = $('#tags'), use = $('#use'), st = $('#stick'), giant = GIANTS[a.id];
   const legendary = a.id === 'summit' && S.badges.includes('summit') && !S.caught.origarch;
   let stars = [];
   const Z = World.enter($('#ground'), S.area, {
-    stars: () => stars, star: foundStar, free: () => modalEl.hidden && !busy, lead: () => team()[0].sp, locked: () => S.unlocked <= S.area, rustle: () => { sfx('shake'); acts.explore(); }, use: meet,
+    stars: () => stars, star: foundStar, free: () => modalEl.hidden && !busy, lead: () => team()[0].sp, locked: () => S.unlocked <= S.area, rustle: () => { sfx('shake'); tallGrass(); }, use: meet,
     near: n => { use.hidden = !n; if (n) use.innerHTML = `${n.verb} <kbd>E</kbd>`; },
     stick: p => { st.hidden = !p; if (p) { st.style.left = p[0] + 'px'; st.style.top = p[1] + 'px'; st.firstChild.style.transform = `translate(${p[2]}px, ${p[3]}px)`; } },
     state: n => n.kind === 'giant' ? legendary ? { sp: 'origarch', name: 'Origarch', verb: 'Approach Origarch', mark: '#e9c7ff' } : !giant || S.giants[a.id] ? { gone: true } : { sp: giant.sp, name: `${giant.name}, Lv ${giant.lvl}`, verb: `Face ${giant.name}`, mark: '#dd5438' }
@@ -271,7 +271,7 @@ function mapScreen() {
   app.className = 'home'; app.innerHTML = topbar() + `
   <section class="map ${Stage.ok ? 'g3' : ''}">${Stage.ok ? '' : mapSvg()}${AREAS.map((x, i) => `<button class="node ${i === S.area ? 'on' : ''} ${S.badges.includes(x.id) ? 'done' : ''}" style="left:${x.x}%;top:${x.y}%" data-act="area" data-arg="${i}" ${i > S.unlocked ? 'disabled' : ''}><i>${i > S.unlocked ? '🔒' : x.leader.icon}</i><span>${x.name}</span></button>`).join('')}</section>
   <section class="panel"><div class="place"><h2>${a.name}</h2><p>${a.blurb} Wild creatures are level ${a.lv.join(' to ')}.</p>
-    <div class="acts">${World ? btn('walk', S.pos ? 'Back to walking' : `Walk around ${a.name}`, 'main') : ''}${World ? '' : btn('explore', 'Explore the wild', 'main')}${World ? '' : btn('duel', 'Trainer duel') + btn('leader', won ? `Rematch ${a.leader.name}` : `Face ${a.leader.name}`, ready && !won ? 'main hot' : '', '', !ready)}
+    <div class="acts">${World ? btn('walk', S.pos ? 'Back to walking' : `Walk around ${a.name}`, 'main') : ''}${btn('explore', 'Explore the wild', World ? '' : 'main')}${World ? '' : btn('duel', 'Trainer duel') + btn('leader', won ? `Rematch ${a.leader.name}` : `Face ${a.leader.name}`, ready && !won ? 'main hot' : '', '', !ready)}
     ${!World && crowned && a.id === 'summit' && !S.caught.origarch ? btn('legend', 'Follow the paper trail', 'main hot') : ''}</div></div>
   <div class="chal"><h3>${won ? `${a.leader.badge} earned` : 'Challenges'}</h3><ul>${a.challenges.map((c, i) => `<li class="${chDone(a, i) ? 'ok' : ''}"><span>${c.text}</span><b>${chDone(a, i) ? '✓' : `${chVal(a, i)}/${c.n}`}</b><i style="width:${100 * chVal(a, i) / c.n}%"></i></li>`).join('')}</ul></div>
   <div class="myteam"><h3>Your team</h3><div>${team().map(x => monCard(x, { cls: 'small', act: 'detail' })).join('')}</div></div></section>`;
@@ -287,7 +287,34 @@ acts.area = i => { if (+i !== S.area) S.pos = null; S.area = +i; mapScreen(); };
 // --- encounters ----------------------------------------------------------------------
 const rollSpawn = a => { const w = a.spawns.flatMap(s => Array([0, 6, 4, 2][SPECIES[s].rarity]).fill(s)); return pick(w); };
 const lvlIn = a => a.lv[0] + Math.floor(Math.random() * (a.lv[1] - a.lv[0] + 1));
+// "Explore the wild" is a platformer level: find the face-down cards, turn them over and catch who is there.
 acts.explore = () => {
+  if (!Wilds) return tallGrass(); const a = AREAS[S.area], used = new Set();
+  Wilds.make(S.area, Array.from({ length: 4 }, () => { let sp; for (let i = 0; i < 12; i++) { sp = rollSpawn(a); if (!used.has(sp)) break; } used.add(sp); return { sp, lvl: lvlIn(a) }; }));
+  place = 'wild'; closeModal(); app.classList.add('fade'); sfx('flip'); setTimeout(wild, FAST ? 0 : 240);
+};
+function wildBar() {
+  const L = Wilds.level; return `<header class="top"><b class="who">${AREAS[L.area].name} wilds</b><span class="purse">🪙 ${S.coins}</span><span class="purse">${Object.keys(CHARMS).filter(k => S.charms[k] || k === 'paper').map(k => `<span title="${CHARMS[k].name}">${charmIcon(k)}${S.charms[k]}</span>`).join(' ')}</span><span class="purse">Cards found ${L.cards.filter(c => c.done).length}/${L.cards.length}</span><nav>${btn('leave', 'Leave')}</nav></header>`;
+}
+function wild() {
+  B = null; busy = false; const L = Wilds.level, a = AREAS[L.area], bar = () => { app.querySelector('.top').outerHTML = wildBar(); }; settleChallenges(doneList()); save();
+  app.className = 'world wild'; app.innerHTML = `<div class="ground" id="ground" style="--s1:${a.sky[0]};--s2:${a.sky[1]}"></div>${wildBar()}${S.tips.wild ? '' : '<p class="hint" id="hint"><b>Run</b> with the arrow keys or WASD, or drag. <b>Jump</b> with Space or a tap, and again in mid-air to go higher. Turn over the cards, then reach the glowing gate.</p>'}<div id="stick" hidden><i></i></div><button class="btn main" id="jump" aria-label="Jump">Jump</button>`;
+  const st = $('#stick'); $('#jump').onpointerdown = e => { e.preventDefault(); Wilds.jump(); }; if (!S.tips.wild) setTimeout(() => $('#hint')?.remove(), 12000);
+  Wilds.enter($('#ground'), L, {
+    free: () => modalEl.hidden, lead: () => team()[0].sp, sound: sfx, note: toast,
+    stick: p => { st.hidden = !p; if (p) { st.style.left = p[0] + 'px'; st.style.top = p[1] + 'px'; st.firstChild.style.transform = `translate(${p[2]}px, ${p[3]}px)`; } },
+    coin: () => { S.coins += 2 + S.area; sfx('block'); bar(); }, star: k => { S.charms[k]++; sfx('caught'); toast(`${CHARMS[k].name} found! Catches ${CHARMS[k].mult}× better than a Paper Charm.`); bar(); save(); },
+    meet: c => { c.done = true; S.tips.wild = 1; startBattle('wild', [{ sp: c.sp, lvl: c.lvl, star: 0 }], `A wild ${SPECIES[c.sp].name} unfolds!`); },
+    goal: async () => {
+      const coins = 20 + S.area * 12, q = Math.random(), k = q < .08 ? 'wonder' : q < .35 ? 'comet' : 'bright'; S.coins += coins; S.charms[k]++; S.tips.wild = 1; save(); const left = L.cards.filter(c => !c.done).length; await wait(700);
+      const v = await ask(`<h2>You made it!</h2><p>The gate gives you ${coins} coins and a ${CHARMS[k].name}.${left ? ` ${left} card${left > 1 ? 's are' : ' is'} still face down back there.` : ' You turned over every card!'}</p>`, [['again', 'Explore another level', 'main'], ['no', 'Back to walking']]);
+      if (v === 'again') acts.explore(); else acts.leave();
+    },
+  });
+}
+acts.leave = () => { place = 'world'; save(); Wilds.leave(); walk(); };
+// Tall grass still deals three cards on the spot.
+const tallGrass = () => {
   const a = AREAS[S.area]; const used = new Set();
   const cards = [0, 1, 2].map(() => {
     if (Math.random() < .12 && !used.has('gift')) { used.add('gift'); return { gift: true }; }
@@ -373,7 +400,7 @@ function hand() {
   if (!B || !$('#hand')) return;
   $('#hand').innerHTML = B.hand.map((c, i) => cardHtml(c, i, B.hand.length)).join('');
   $('#piles').textContent = `Deck ${B.draw.length}, used ${B.discard.length}`;
-  $('#charms').innerHTML = B.kind !== 'wild' ? '' : Object.keys(CHARMS).filter(k => S.charms[k] || k === 'paper').map(k => btn('throw', `${charmIcon(k)}<span>×${S.charms[k]}</span><b>${Math.round(100 * B.catchChance(k))}%</b>`, 'throw', k, !S.charms[k] || B.energy < 1)).join('');
+  $('#charms').innerHTML = B.kind !== 'wild' || B.over ? '' : Object.keys(CHARMS).filter(k => S.charms[k] || k === 'paper').map(k => btn('throw', `${charmIcon(k)}<span>×${S.charms[k]}</span><b>${Math.round(100 * B.catchChance(k))}%</b>`, 'throw', k, !S.charms[k] || B.energy < 1)).join('');
   $('#charms').querySelectorAll('button').forEach(b => b.title = `${CHARMS[b.dataset.arg].name}: catch chance`);
   intentUi();
 }
@@ -460,24 +487,40 @@ async function growUps() {
   }
 }
 const xpRows = rows => `<ul class="xp">${rows.map(({ mon, from }) => `<li><span class="face">${art(mon.sp)}</span><b>${SPECIES[mon.sp].name}</b><span>Lv ${mon.lvl}${mon.lvl > from ? ' <em class="up">▲ up!</em>' : ''}</span><span class="bar"><i class="xpb" style="width:${100 * mon.xp / xpNeed(mon.lvl)}%"></i></span></li>`).join('')}</ul>`;
+// After beating a wild creature, a side bar lets you choose which charm or star to offer it.
+async function befriend(b) {
+  const owned = () => Object.keys(CHARMS).filter(k => S.charms[k]), f = b.opp; if (!owned().length) { toast('No charms or stars left, so it slips away.'); return; }
+  if (Stage.ok) Stage.put('foe', f.mon.sp, 1); else $('#foe .mon')?.classList.remove('faint'); log(`${f.sp.name} is worn out. Offer it a star?`);
+  const bar = document.createElement('aside'); bar.id = 'starbar'; bar.setAttribute('aria-label', 'Choose a star'); app.append(bar);
+  let note = 'Choose what to throw.';
+  while (b.over === 'win' && owned().length) {
+    bar.innerHTML = `<h3>Catch ${f.sp.name}?</h3><p>${note}</p>${owned().map(k => btn('offer', `${charmIcon(k)}<span><b>${CHARMS[k].name}</b><small>${S.charms[k]} left</small></span><em>${Math.round(100 * b.catchChance(k))}%</em>`, 'offer', k)).join('')}${btn('offer', 'Let it go', '', '')}`;
+    bar.classList.remove('away'); bar.querySelector('button').focus({ preventScroll: true });
+    const k = await new Promise(done => { acts.offer = done; }); acts.offer = () => {}; bar.classList.add('away'); if (!k || B !== b) break;
+    S.charms[k]--; save(); for (const x of b.offer(k)) await charmAnim(x, f.sp.name); note = 'It slipped free. Try another?';
+  }
+  bar.remove();
+}
 async function finish() {
   const b = B, a = AREAS[S.area], before = doneList(), firstBadge = b.kind === 'boss' && !S.badges.includes(a.id); await wait(350);
+  if (b.over === 'win' && b.kind === 'wild') { await befriend(b); if (B !== b) return; }
   countBattle();
   if (b.over === 'lose') {
     sfx('lose'); const rows = gainXp(Math.round(b.foes.filter(f => f.hp <= 0).reduce((s, f) => s + xpNeed(f.mon.lvl) * .5, 6))); settleChallenges(before); save();
-    await ask(`<h2>Time to rest</h2><p>Your team is worn out, but they learned something. Everyone is healed. Try a better element match, or explore to level up.</p>${xpRows(rows)}`, [['ok', 'Back to the map', 'main']]);
-    await growUps(); return home();
+    await ask(`<h2>Time to rest</h2><p>Your team is worn out, but they learned something. Everyone is healed. Try a better element match, or explore to level up.</p>${xpRows(rows)}`, [['ok', 'Head back', 'main']]);
+    await growUps(); if (place === 'wild') return acts.leave(); return home();
   }
   const caught = b.over === 'caught', L = a.leader;
   const xp = Math.round(b.foes.reduce((s, f) => s + xpNeed(f.mon.lvl) * .72, 0) * (b.kind === 'wild' ? 1 : b.kind === 'trainer' ? .75 : b.kind === 'giant' ? 2 : .85)), rows = gainXp(xp);
-  const coins = caught ? 5 : Math.round((b.kind === 'wild' ? 10 : b.kind === 'trainer' ? 28 : 70) * (1 + S.area * .35)); S.coins += coins;
+  const coins = caught && !b.beaten ? 5 : Math.round((b.kind === 'wild' ? 10 : b.kind === 'trainer' ? 28 : 70) * (1 + S.area * .35)); S.coins += coins;
   let head = `<h2>${b.kind === 'boss' ? `${L.name} bows to you` : 'Victory!'}</h2>`;
   if (caught) {
     const f = b.opp, r = addMon(f.mon.sp, f.mon.lvl); bump('catch'); bump('catchType', 1, f.sp.type);
     head = `<h2>${f.sp.name} joins you!</h2><div class="center">${monCard(r.mon, { cls: 'shine', spin: 1 })}</div><p>${r.dupe ? `You already know one, so your bond grows to ${r.mon.star} of 5 stars. It is stronger now.` : S.team.includes(r.mon.uid) ? 'It joined your team.' : 'It is waiting in Cards. Your team is full, so swap it in there.'}</p>`;
-  } else {
+  }
+  if (!caught || b.beaten) {
     b.onWin?.(); if (b.kind === 'trainer') bump('trainer'); if (b.turn <= 3) bump('fast'); if (!b.count.fainted) bump('flawless');
-    sfx('win');
+    if (!caught) sfx('win');
   }
   if (firstBadge) { S.badges.push(a.id); S.unlocked = Math.max(S.unlocked, Math.min(AREAS.length - 1, S.area + 1)); S.charms.silver += 3; }
   settleChallenges(before); save();

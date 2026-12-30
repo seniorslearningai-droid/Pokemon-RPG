@@ -30,7 +30,6 @@ const World = (() => {
     if (hat === 'bun') b.ball([0, 1.92, -.1], [.15, .15, .15], hair, { d: 1 }); if (hat === 'helm') { b.ball([0, 1.68, 0], [.36, .25, .34], '#e8b92e', { d: 1 }); b.ball([0, 1.74, .3], [.08, .08, .06], '#fff6c0', { g: 1, d: 1 }); }
     if (hat === 'crown') for (let i = 0; i < 6; i++) { const a = i * 1.047; b.cone([Math.cos(a) * .22, 1.78, Math.sin(a) * .22], [Math.cos(a) * .27, 2.04, Math.sin(a) * .27], .09, 0, '#efc14a', { n: 4 }); }
     if (cape) b.slab([0, .78, -.26], [[-.2, .42], [.2, .42], [.46, -.5], [0, -.42], [-.46, -.5]], .05, cape, { f: .5, b: .03, r: [8, 0, 0] });
-    if (key === 'hero') { b.tube([[-.24, 1.14, .1], [.05, .92, .27], [.32, .68, .14]], .035, '#8a5a34', { n: 4 }); b.box([.36, .62, -.02], [.14, .24, .28], '#a8703f'); }
     const g = new Builder(); g.cone([0, 0, 0], [0, -.36, 0], .1, .085, '#3f3a55', { n: 7 }); g.ball([.05, -.39, 0], [.15, .07, .1], '#4a3428', { d: 1 });
     return folk[key] = { body: R.mesh(b), leg: R.mesh(g) };
   }
@@ -118,6 +117,11 @@ const World = (() => {
   }
   const zone = (i, inside) => zones[i + (inside ? 'g' : '')] ||= inside ? hall(i) : build(i);
 
+  const human = (items, f, x, y, z, yaw, walk, v, k = 1, tall = 1) => { const up = Math.abs(Math.sin(walk)) * .07 * v; items.push({ mesh: f.body, m: M4.trs([x, y + up, z], yaw, [k * (2 - tall), k * tall, k * (2 - tall)], Math.sin(walk) * .035 * v) }); for (const s of [-1, 1]) { const ox = Math.cos(yaw) * s * .15 * k, oz = -Math.sin(yaw) * s * .15 * k; items.push({ mesh: f.leg, m: M4.trs([x + ox, y + up + .46 * k, z + oz], yaw - Math.PI / 2, [k, k, k], Math.sin(walk + (s > 0 ? 3.14 : 0)) * .65 * v) }); } };
+
+  // A creature's run: a bouncy gait that rocks into each step.
+  const trot = (a, P) => { const w = (P.walk || 0) * 1.1, s = Math.abs(Math.sin(w)); a.off[1] = s * .2 * P.v; a.sq = 1 + (s - .5) * .08 * P.v; a.turn = Math.cos(w) * .07 * P.v; };
+
   // --- walking ---------------------------------------------------------------------------
   const CUT = [0, 1, 0, 1.7]; let Z, P, F, cam, keys = new Set(), stick = null, goal = null, near = null, tags = [], api = {}, stuck = 0, tall = 0, next = 6, sea, el;
   const paused = () => !api.free(), ang = (a, b) => { let d = (b - a) % 6.283; if (d > 3.1416) d -= 6.283; if (d < -3.1416) d += 6.283; return d; };
@@ -151,13 +155,11 @@ const World = (() => {
     C.eye = [cam[0], cam[1], cam[2]]; C.at = [cam[3], 1.1, cam[4] - 1.6]; C.fov = .82; C.R = 15; CUT[0] = P.x; CUT[2] = P.z; C.fog = Z.inside ? [40, 80] : [26, 58]; Z.view = { eye: C.eye, at: C.at, asp };
     const see = Z.inside ? 99 : 40; for (const c of Z.chunks) { const d = Math.hypot(c.x - P.x, c.z - P.z + 6); if (d < see && c.z < P.z + 16) items.push({ mesh: c.mesh, m: ID, noShadow: c.low || d > 24 }); }
     if (Z.sea) items.push({ mesh: sea, m: ID, noShadow: true }); if (Z.bar && api.locked()) items.push({ mesh: Z.bar, m: ID });
-    const human = (f, x, y, z, yaw, walk, v, k = 1) => { const up = Math.abs(Math.sin(walk)) * .07 * v; items.push({ mesh: f.body, m: M4.trs([x, y + up, z], yaw, [k, k, k], Math.sin(walk) * .035 * v) }); for (const s of [-1, 1]) { const ox = Math.cos(yaw) * s * .15 * k, oz = -Math.sin(yaw) * s * .15 * k; items.push({ mesh: f.leg, m: M4.trs([x + ox, y + up + .46 * k, z + oz], yaw - Math.PI / 2, [k, k, k], Math.sin(walk + (s > 0 ? 3.14 : 0)) * .65 * v) }); } };
-    human(person('hero', { coat: '#1f7f7c', trim: '#f0d58a', hair: '#5b3524', skin: '#dba377', hat: 'hood', cape: '#dd5438' }), ...pos, P.yaw, P.walk, P.v);
-    // your lead creature trots along behind
-    if (F) { const dx = P.x - F.pos[0], dz = P.z - F.pos[2], l = Math.hypot(dx, dz); if (l > 1.7) { const g = Math.min(l - 1.7, dt * (l > 5 ? 20 : 7)); F.pos[0] += dx / l * g; F.pos[2] += dz / l * g; F.yaw += ang(F.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 8); F.off[1] = Math.abs(Math.sin(now * 11)) * .16 * Math.min(1, g * 20); } else F.off[1] *= .8; items.push(actorItem(F)); }
+    // you are your lead creature
+    if (F) { F.pos = pos; F.yaw = P.yaw; trot(F, P); items.push(actorItem(F)); }
     let best = null, bd = 99; Z.ents.forEach((n, k) => {
       const st = api.state(n); n.gone = st.gone; if (n.gone) return; const d = Math.hypot(n.x - P.x, n.z - P.z), h = n.tall || 2.3;
-      if (n.folk) { const face = d < 5 ? Math.atan2(P.x - n.x, P.z - n.z) : n.yaw; n.now = (n.now ?? n.yaw) + ang(n.now ?? n.yaw, face) * Math.min(1, dt * 5); human(n.folk, n.x, n.y || 0, n.z, n.now, now * .1, 0, n.size || 1); }
+      if (n.folk) { const face = d < 5 ? Math.atan2(P.x - n.x, P.z - n.z) : n.yaw; n.now = (n.now ?? n.yaw) + ang(n.now ?? n.yaw, face) * Math.min(1, dt * 5); human(items, n.folk, n.x, n.y || 0, n.z, n.now, now * .1, 0, n.size || 1); }
       if (n.kind === 'giant') { if (!n.actor || n.actor.sp !== st.sp) { n.actor = actor(st.sp, [n.x, 0, n.z], n.x > 0 ? -.5 : .5, 1.75); } n.name = st.name; n.verb = st.verb; if (d < 26) items.push(actorItem(n.actor)); }
       if (st.mark && d < 24) { const y = (n.kind === 'giant' ? 5.4 : h + .75) + Math.sin(now * 3 + k) * .12; items.push({ mesh: shape('charm'), m: M4.trs([n.x, y, n.z], now * 1.5, [.6, .75, .6]), tint: [...hex(st.mark), .75], noShadow: true }); }
       if (d < (n.kind === 'giant' ? 13 : 9.5)) marks[k] = [n.x, (n.kind === 'giant' ? 4.8 : h) + (n.y || 0), n.z]; if (d < (n.reach || 2.3) && d < bd) { bd = d; best = n; }
@@ -182,11 +184,12 @@ const World = (() => {
   addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => { keys.clear(); stick = null; });
 
   return {
+    kit: { trot, ang },
     enter(node, i, hooks, at) {
       el = node; api = hooks; keys.clear(); stick = null; goal = null; near = null; cam = null; const p = S.pos, inside = at === 'gym' || (!at && !!p?.in); Z = zone(i, inside);
       if (!sea) { const b = new Builder(); disc(b, [0, 8, 16, 24, 32, 40, 50, 64, 90], 44, () => -.75, (r, q) => q.rnd() < .25 ? '#36879c' : '#2c7a90', { f: .9, m: MAT.water }); sea = R.mesh(b); }
       const from = at === 'east' ? Z.east : at === 'door' ? Z.door : !at && p ? [p.x, p.z, P?.yaw ?? 0] : Z.start; P = { x: from[0], z: from[1], yaw: from[2], walk: 0, v: 0 }; if (!Z.ok(P.x, P.z)) [P.x, P.z] = Z.start;
-      const lead = api.lead(); F = lead && actor(lead, [P.x - Math.sin(P.yaw) * 1.7, 0, P.z - Math.cos(P.yaw) * 1.7 + .01], P.yaw, .58); pointers();
+      const lead = api.lead(); F = lead && actor(lead, [P.x, 0, P.z], P.yaw, .74); pointers();
       Stage.world(el, { step, cut: CUT, light: LIGHT[Z.inside ? 'hall' : Z.a.id], sky: !Z.inside && Z.a.sky.map(hex), fogCol: hex(Z.sky[1]), place: api.place }); return Z;
     },
     use: () => near && api.use(near), get zone() { return Z; }, get me() { return P; }, go: (x, z) => { goal = [x, z]; },

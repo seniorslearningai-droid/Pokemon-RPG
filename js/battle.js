@@ -71,6 +71,7 @@ class Battle {
     if (CHARMS[charm].sure) return 1;
     if (this.kind !== 'wild') return 0;
     const f = this.opp, base = [0, 0.62, 0.46, 0.34, 0.16][f.sp.rarity];
+    if (this.over) return Math.min(0.96, base * CHARMS[charm].mult); // already beaten: better stars really count
     const hurt = 1 - f.hp / f.max, status = f.burn || f.psn || f.weak ? 0.1 : 0;
     return Math.min(0.96, (base * (0.45 + 1.15 * hurt) + status) * CHARMS[charm].mult);
   }
@@ -154,6 +155,14 @@ class Battle {
     const shakes = ok ? 3 : Math.floor(this.rng() * 3);
     if (ok) this.over = 'caught';
     this.emit('charm', { charm, ok, shakes });
+    return this.flush();
+  }
+  // A beaten wild creature can still be befriended, one throw at a time.
+  offer(charm) {
+    if (this.over !== 'win' || this.kind !== 'wild') return null;
+    const ok = this.rng() < this.catchChance(charm);
+    if (ok) { this.over = 'caught'; this.beaten = true; }
+    this.emit('charm', { charm, ok, shakes: ok ? 3 : Math.floor(this.rng() * 3) });
     return this.flush();
   }
   tick(u, foe) {
