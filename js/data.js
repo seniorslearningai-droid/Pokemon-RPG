@@ -172,14 +172,14 @@ const AREAS = [
     challenges: [
       { ev: 'catchType', type: 'spark', n: 1, text: 'Catch a Spark creature' },
       { ev: 'have', what: 'evolved', n: 1, text: 'Have a grown-up creature on your team' },
-      { ev: 'super', n: 8, text: 'Land 8 strong ▲ hits (try Stone)' }] },
+      { ev: 'super', n: 6, text: 'Land 6 strong ▲ hits (try Stone)' }] },
   { id: 'hollow', name: 'Whisper Hollow', x: 76, y: 64, lv: [25, 28], sky: ['#3a2b5c', '#a884b8'], ground: '#4d4468',
     blurb: 'The fog knows your name. It is probably fine.',
     spawns: ['umbrolly', 'dreamcap', 'maskit', 'acornip'], trainers: ['Medium Ivy', 'Dreamer Sol', 'Lanternist Nim'],
     leader: { name: 'Seer Morwen', badge: 'Lantern Badge', icon: '🏮', team: [['somnishroom', 30], ['masquerare', 31], ['gloombrella', 32]], say: 'I have already seen how this ends. Have you?' },
     challenges: [
       { ev: 'catchType', type: 'shade', n: 1, text: 'Catch a Shade creature' },
-      { ev: 'status', n: 8, text: 'Burn, poison or weaken foes 8 times (Ember, Shade, Spark)' },
+      { ev: 'status', n: 6, text: 'Burn, poison or weaken foes 6 times (Ember, Shade, Spark)' },
       { ev: 'flawless', n: 2, text: 'Win 2 battles with nobody fainting' }] },
   { id: 'summit', name: 'Crown Summit', x: 90, y: 24, lv: [32, 35], sky: ['#8fb8ee', '#fdf3f3'], ground: '#dfe8f2',
     blurb: 'Above the clouds, only champions and dragons.',

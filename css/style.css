@@ -97,3 +97,23 @@ button.mon { transition: transform .15s; } button.mon:hover { transform: transla
   .sheet { padding: 18px 14px; } .back { width: 30%; min-width: 96px; height: 168px; border-width: 5px; padding: 2px; } .tracks { gap: 6px; } .back b { font-size: 14px; } .back span { font-size: 12px; } .detail { flex-direction: column; } .detail .mon { align-self: center; } .card.flat { width: 98px; margin: 4px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition: none !important; } }
+
+/* 3D scenes */
+.gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+img.art { object-fit: contain; } .cart .art { height: 58px; width: 100%; } .mon-art { overflow: hidden; } .mon-art .art { transform: scale(1.12); } .spin { cursor: grab; touch-action: none; object-fit: contain; } .spin:active { cursor: grabbing; }
+.backdrop { position: absolute; inset: 0; background: linear-gradient(#8fd0f0, #e9f6d8 62%); overflow: hidden; }
+.title.g3 { position: relative; height: 100vh; height: 100dvh; justify-content: flex-start; padding-top: 5vh; color: var(--ink); background: none; } .title.g3 > :not(.backdrop) { position: relative; } .title.g3 h1 { color: #fff; -webkit-text-stroke: 12px var(--ink); paint-order: stroke fill; } .title.g3 p { background: var(--paper); border-radius: 8px; padding: 3px 14px; } .title.g3 .row { margin-top: auto; margin-bottom: 4vh; }
+.starter.g3 { position: relative; height: 100vh; height: 100dvh; padding: 0; background: none; display: block; color: var(--ink); overflow: hidden; } .starter.g3 .backdrop { bottom: 128px; }
+.over { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); width: max-content; max-width: 94%; background: var(--paper); border-radius: 12px; padding: 10px 22px 6px; z-index: 1; } .over h1 { font-size: clamp(24px, 3.6vw, 38px); }
+.starter.g3 .pick3 { position: absolute; width: min(30vw, 250px); height: min(46vh, 340px); transform: translate(-50%, calc(-100% + 6px)); border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; border-radius: 18px; } .pick3 b { background: var(--ink); color: #fff; border-radius: 8px 8px 0 0; padding: 3px 14px; font-size: 18px; } .pick3 span { background: var(--paper); border-radius: 0 0 8px 8px; padding: 1px 12px; font-size: 14px; } .pick3.on b { background: var(--coral); }
+.starter.g3 #go { position: absolute; left: 0; right: 0; bottom: 0; height: 128px; background: var(--paper); align-content: center; padding: 8px 14px; } .starter.g3 #go p { flex: 0 0 100%; margin: 0; } .starter.g3 #go input { border: 2px solid var(--edge); }
+.pick3 { margin: 0; }
+.map.g3 { background: linear-gradient(#a5dbe6, #4fabc6 40%); } .map.g3 .node { transform: translate(-50%, -26px); } .map.g3 .node i { width: 38px; height: 38px; font-size: 18px; } .map.g3 .node span { margin-top: 5px; } .map.g3 .node:hover:not(:disabled) i { scale: 1.12; }
+.battle.g3 .field { background: linear-gradient(var(--s1), var(--s2) 60%); overflow: hidden; } .battle.g3 .side { position: absolute; transform: translate(-50%, -100%); z-index: 2; } .battle.g3 .side.me { margin: 0; } .battle.g3 .stat { min-height: 0; margin-top: 4px; } .battle.g3 .slot { width: 190px; }
+.plate { background: var(--paper); border-radius: 10px; padding: 4px; box-shadow: 0 3px 0 #0003; text-align: center; animation: rise .25s; } .plate .mon-top { border-radius: 7px 7px 0 0; } .plate .hpnum { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; } .plate .bar { background: #d8cdb2; height: 10px; }
+.battle.g3 .pop { top: calc(100% + 70px); } .battle.g3 .bench { position: absolute; left: 12px; right: auto; bottom: 12px; z-index: 2; } .battle.g3 .pips { position: static; margin-top: 5px; min-height: 0; } .battle.g3 .intent { margin-bottom: 5px; }
+@media (max-width: 700px) {
+  .battle.g3 .slot { width: 43vw; } .battle.g3 .mon-top b { font-size: 12.5px; } .battle.g3 .intent { max-width: 43vw; min-height: 46px; } .battle.g3 .bench { position: absolute; left: 8px; bottom: 8px; flex-direction: row; } .battle.g3 .mini { width: 36px; } .battle.g3 .log { top: 8px; left: 8px; transform: none; max-width: calc(100% - 120px); text-align: left; }
+  .starter.g3 .backdrop { bottom: 176px; } .starter.g3 #go { height: 176px; } .starter.g3 .pick3 { width: 32vw; margin-top: -0px; } .pick3 b { font-size: 15px; padding: 2px 9px; } .map.g3 .node i { width: 30px; height: 30px; font-size: 14px; } .title.g3 h1 { font-size: 19vw; }
+}
+@media (max-width: 700px) { .panel > * { min-width: 0; } .myteam .mon.small { width: calc((100% - 16px) / 3); } }

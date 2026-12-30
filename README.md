@@ -1,6 +1,6 @@
 # Wildfold
 
-An original creature card RPG that runs in the browser. Choose a first partner, explore six areas, catch and battle creatures with cards, finish each area's challenges, beat its leader and climb to the Crown.
+An original 3D creature card RPG that runs in the browser. Choose a first partner, explore six areas, catch and battle creatures with cards, finish each area's challenges, beat its leader and climb to the Crown.
 
 **To play:** open `index.html` in a browser. There is nothing to install. Your progress saves on that device and browser.
 
@@ -13,7 +13,10 @@ An original creature card RPG that runs in the browser. Choose a first partner, 
 
 ## Files
 - `js/data.js`: creatures, cards, elements, areas and challenges
-- `js/art.js`: the creature artwork, drawn in code
+- `js/gl.js`: a small 3D engine (WebGL2, no libraries)
+- `js/models.js`: the 49 creatures in 3D
+- `js/stage.js`: battle arenas, island map and effects
+- `js/art.js`: flat paper artwork, used if a browser has no 3D support
 - `js/battle.js`: battle rules
 - `js/game.js`: screens, saving and rewards
 - `tests/sim.js`: battle balance check, run with `node tests/sim.js`

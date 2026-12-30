@@ -120,8 +120,9 @@ class Battle {
       this.discard.push(...movesFor(r.mon).map(id => this.card(id, i)));
       this.emit('revive', { who: i });
     }
-    if (foe.hp > 0) for (const k of ['burn', 'psn', 'weak']) if (d[k]) {
-      foe[k] += d[k]; this.count.status++; this.emit('status', { k, n: d[k], foe: true });
+    for (const k of ['burn', 'psn', 'weak']) if (d[k]) {
+      this.count.status++; if (foe.hp <= 0) continue; // still counts toward challenges
+      foe[k] += d[k]; this.emit('status', { k, n: d[k], foe: true });
     }
     if (d.draw) this.drawCards(d.draw);
     this.checkFoe();

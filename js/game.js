@@ -77,17 +77,18 @@ const btn = (act, label, cls = '', arg = '', off = false) => `<button class="btn
 const typeTag = ty => `<span class="tag" style="--c:${TYPES[ty].d}">${TYPES[ty].icon} ${TYPES[ty].name}</span>`;
 const stars = n => n ? `<span class="stars" title="Bond ${n}">${'★'.repeat(n)}</span>` : '';
 const charmIcon = k => `<i class="charm" style="--c:${CHARMS[k].c}"></i>`;
-function monCard(mon, { cls = '', act = '', hp } = {}) {
+function monCard(mon, { cls = '', act = '', hp, spin } = {}) {
   const sp = SPECIES[mon.sp], ty = TYPES[sp.type], mx = maxHp(mon);
   const tag = act ? 'button' : 'div';
   return `<${tag} class="mon ${cls} r${sp.rarity}" style="--c:${ty.c};--d:${ty.d}" ${act ? `data-act="${act}" data-arg="${mon.uid || mon.sp}"` : ''}>
     <span class="mon-top"><b>${sp.name}</b><span>Lv ${mon.lvl}</span></span>
-    <span class="mon-art">${art(mon.sp)}</span>
+    <span class="mon-art" ${spin ? `data-spin="${mon.sp}"` : ''}>${art(mon.sp)}</span>
     ${hp ? `<span class="bar"><i style="width:100%"></i></span><span class="mon-low"><span class="hpnum">${mx}/${mx}</span><span>${ty.icon}</span></span>`
       : `<span class="mon-low"><span>♥ ${mx}</span><span>${ty.icon} ${ty.name}</span></span>`}${stars(mon.star)}</${tag}>`;
 }
 function modal(html, cls = '') {
   modalEl.innerHTML = `<div class="sheet ${cls}" role="dialog" aria-modal="true">${html}</div>`; modalEl.hidden = false;
+  if (Stage.ok) modalEl.querySelectorAll('[data-spin]').forEach(el => Stage.spin(el, el.dataset.spin));
   modalEl.querySelector('button:not(:disabled), input')?.focus({ preventScroll: true });
 }
 const closeModal = () => { modalEl.hidden = true; modalEl.innerHTML = ''; };
@@ -117,10 +118,11 @@ function effText(d, val) { // val(kind, base) gives the live number when known
 // --- title and starter ---------------------------------------------------------------
 function title() {
   const old = load();
-  app.className = 'title'; app.innerHTML = `
+  app.className = Stage.ok ? 'title g3' : 'title'; app.innerHTML = `
     <div class="title-cards" aria-hidden="true">${['narlet', 'cindram', 'acornip'].map((s, i) => `<div class="tc t${i}">${monCard({ sp: s, lvl: 5, star: 0 })}</div>`).join('')}</div>
     <h1>Wildfold</h1><p>Unfold a partner. Befriend the wild. Climb to the Crown.</p>
     <div class="row">${old ? btn('resume', `Continue as ${esc(old.name)}`, 'main') : ''}${btn('begin', old ? 'New game' : 'Start your journey', old ? '' : 'main')}</div>`;
+  if (Stage.ok) { $('.title-cards').className = 'backdrop'; $('.backdrop').innerHTML = ''; Stage.onPlace = null; Stage.trio($('.backdrop'), ['narlet', 'cindram', 'acornip'], false); }
 }
 acts.resume = () => { S = load(); home(); };
 acts.begin = async () => {
@@ -133,7 +135,8 @@ const STARTERS = {
   narlet: 'Small horn, big plans. Shields and strikes in the same breath.',
 };
 function starter() {
-  let sel = null; app.className = 'starter';
+  let sel = null; if (Stage.ok) return starter3();
+  app.className = 'starter';
   const draw = () => {
     const nm = $('#nm')?.value || '';
     app.innerHTML = `<h1>Choose your first partner</h1><p>They stay with you for the whole journey, and grow twice along the way.</p>
@@ -143,6 +146,17 @@ function starter() {
     $('#go').onsubmit = ev => { ev.preventDefault(); if (!sel) return; newGame($('#nm').value.trim() || 'Robin', sel); sfx('caught'); home(); help(); };
   };
   acts.choose = s => { sel = s; draw(); }; draw();
+}
+function starter3() {
+  const ids = Object.keys(STARTERS); let sel = null; app.className = 'starter g3';
+  app.innerHTML = `<div class="backdrop" id="line"></div><div class="over"><h1>Choose your first partner</h1><p>They stay with you for the whole journey, and grow twice along the way.</p></div>
+    ${ids.map((s, i) => `<button class="pick3" data-act="choose" data-arg="${i}" aria-pressed="false"><b>${SPECIES[s].name}</b><span>${TYPES[SPECIES[s].type].icon} ${TYPES[SPECIES[s].type].name}</span></button>`).join('')}
+    <form id="go"><p id="about">Tap a partner to meet them.</p><label>Your name <input id="nm" maxlength="14" autocomplete="off" placeholder="Robin"></label><button class="btn main" disabled>Pick a partner</button></form>`;
+  const bs = [...app.querySelectorAll('.pick3')];
+  Stage.onPlace = m => bs.forEach((b, i) => { b.style.left = m[i][0] + '%'; b.style.top = m[i][1] + '%'; });
+  Stage.trio($('#line'), ids, true);
+  acts.choose = i => { sel = ids[i]; Stage.choose(+i); sfx('flip'); bs.forEach((b, j) => { b.classList.toggle('on', j === +i); b.setAttribute('aria-pressed', j === +i); }); $('#about').textContent = STARTERS[sel]; const go = $('#go .btn'); go.disabled = false; go.textContent = `Set off with ${SPECIES[sel].name}`; };
+  $('#go').onsubmit = ev => { ev.preventDefault(); if (!sel) return; newGame($('#nm').value.trim() || 'Robin', sel); sfx('caught'); home(); help(); };
 }
 function help() {
   modal(`<h2>How to play</h2><ul class="help">
@@ -180,12 +194,17 @@ function home() {
   B = null; busy = false; const before = doneList(); settleChallenges(before); save();
   const a = AREAS[S.area], won = S.badges.includes(a.id), ready = allDone(a), crowned = S.badges.includes('summit');
   app.className = 'home'; app.innerHTML = topbar() + `
-  <section class="map">${mapSvg()}${AREAS.map((x, i) => `<button class="node ${i === S.area ? 'on' : ''} ${S.badges.includes(x.id) ? 'done' : ''}" style="left:${x.x}%;top:${x.y}%" data-act="area" data-arg="${i}" ${i > S.unlocked ? 'disabled' : ''}><i>${i > S.unlocked ? '🔒' : x.leader.icon}</i><span>${x.name}</span></button>`).join('')}</section>
+  <section class="map ${Stage.ok ? 'g3' : ''}">${Stage.ok ? '' : mapSvg()}${AREAS.map((x, i) => `<button class="node ${i === S.area ? 'on' : ''} ${S.badges.includes(x.id) ? 'done' : ''}" style="left:${x.x}%;top:${x.y}%" data-act="area" data-arg="${i}" ${i > S.unlocked ? 'disabled' : ''}><i>${i > S.unlocked ? '🔒' : x.leader.icon}</i><span>${x.name}</span></button>`).join('')}</section>
   <section class="panel"><div class="place"><h2>${a.name}</h2><p>${a.blurb} Wild creatures are level ${a.lv.join(' to ')}.</p>
     <div class="acts">${btn('explore', 'Explore the wild', 'main')}${btn('duel', 'Trainer duel')}${btn('leader', won ? `Rematch ${a.leader.name}` : `Face ${a.leader.name}`, ready && !won ? 'main hot' : '', '', !ready)}
     ${crowned && a.id === 'summit' && !S.caught.origarch ? btn('legend', 'Follow the paper trail', 'main hot') : ''}</div></div>
   <div class="chal"><h3>${won ? `${a.leader.badge} earned` : 'Challenges'}</h3><ul>${a.challenges.map((c, i) => `<li class="${chDone(a, i) ? 'ok' : ''}"><span>${c.text}</span><b>${chDone(a, i) ? '✓' : `${chVal(a, i)}/${c.n}`}</b><i style="width:${100 * chVal(a, i) / c.n}%"></i></li>`).join('')}</ul></div>
   <div class="myteam"><h3>Your team</h3><div>${team().map(x => monCard(x, { cls: 'small', act: 'detail' })).join('')}</div></div></section>`;
+  if (Stage.ok) {
+    const nodes = [...app.querySelectorAll('.node')];
+    Stage.onPlace = m => nodes.forEach((n, i) => { n.style.left = m[i][0] + '%'; n.style.top = m[i][1] + '%'; });
+    Stage.map($('.map'), { open: S.unlocked, cur: S.area, lead: team()[0].sp });
+  }
 }
 acts.home = home;
 acts.area = i => { S.area = +i; home(); };
@@ -226,12 +245,17 @@ acts.legend = () => startBattle('wild', [{ sp: 'origarch', lvl: 48, star: 0 }], 
 async function startBattle(kind, foes, intro, who) {
   foes.forEach(f => S.seen[f.sp] = 1); save(); closeModal();
   B = new Battle({ team: team(), items: S.eq, foes, kind }); B.who = who; const a = AREAS[S.area];
-  app.className = 'battle'; app.innerHTML = `<section class="field" style="--s1:${a.sky[0]};--s2:${a.sky[1]};--g:${a.ground}">
+  app.className = Stage.ok ? 'battle g3' : 'battle'; app.innerHTML = `<section class="field" style="--s1:${a.sky[0]};--s2:${a.sky[1]};--g:${a.ground}">
     <div class="log" role="status" aria-live="polite">${intro}</div>${btn('flee', kind === 'wild' ? 'Run away' : 'Give up', 'flee')}
     <div class="side me"><div class="slot" id="me"></div><div class="stat" id="mestat"></div><div class="bench" id="bench"></div></div>
     <div class="side foe"><div class="intent" id="intent"></div><div class="slot" id="foe"></div><div class="stat" id="foestat"></div><div class="pips" id="pips"></div></div></section>
     <section class="tray"><div class="left"><div class="orb" id="orb"></div><small id="piles"></small></div><div class="hand" id="hand"></div>
     <div class="right">${btn('end', 'End turn', 'main')}<div id="charms"></div></div></section>`;
+  if (Stage.ok) {
+    const sides = { me: $('.side.me'), foe: $('.side.foe') };
+    Stage.onPlace = (m, w, h) => { for (const k in m) { const el = sides[k], half = el.offsetWidth / 2 + 6; el.style.left = Math.max(half, Math.min(w - half, m[k][0] / 100 * w)) + 'px'; el.style.top = Math.max(el.offsetHeight + (w < 700 ? 82 : 46), m[k][1] / 100 * h) + 'px'; } };
+    $('.field').append($('#bench')); Stage.battle($('.field'), a);
+  }
   const ev = B.start(); shown = { me: null, foe: null }; paint(ev[0].s); hand(); await wait(500);
   if (!S.tips.battle) { S.tips.battle = 1; save(); log('Click a card to play it. Match your shield to the hit shown above the foe.'); }
 }
@@ -240,14 +264,16 @@ const log = tx => { const el = $('.log'); if (el) el.textContent = tx; };
 const STAT = { burn: ['🔥', 'Burn: takes damage each turn'], psn: ['☠️', 'Poison: takes damage each turn'], weak: ['💫', 'Weakened: hits for half'] };
 const statHtml = (u, block, boost) => (block ? `<span class="shield" title="Shield">🛡️ ${block}</span>` : '') + (boost ? `<span title="Extra power this battle">💪 +${boost}</span>` : '')
   + Object.keys(STAT).filter(k => u[k]).map(k => `<span title="${STAT[k][1]}">${STAT[k][0]} ${u[k]}</span>`).join('');
+const plate = mon => { const sp = SPECIES[mon.sp], mx = maxHp(mon); return `<div class="plate" style="--c:${TYPES[sp.type].c};--d:${TYPES[sp.type].d}"><span class="mon-top"><b>${TYPES[sp.type].icon} ${sp.name}</b><span>Lv ${mon.lvl}</span></span><span class="bar"><i style="width:100%"></i></span><span class="hpnum">${mx}/${mx}</span></div>`; };
 function paint(s) {
   for (const [side, i, list, us] of [['me', s.active, B.team, s.team], ['foe', s.foe, B.foes, s.foes]]) {
     const slot = $('#' + side); if (!slot) return;
-    if (shown[side] !== i) { slot.innerHTML = monCard(list[i].mon, { hp: true, cls: 'enter' }); shown[side] = i; }
+    if (shown[side] !== i) { slot.innerHTML = Stage.ok ? plate(list[i].mon) : monCard(list[i].mon, { hp: true, cls: 'enter' }); shown[side] = i; if (Stage.ok) Stage.put(side, list[i].mon.sp); }
     const u = us[i], pc = 100 * u.hp / u.max, bar = slot.querySelector('.bar i');
     bar.style.width = pc + '%'; bar.className = pc < 25 ? 'low' : pc < 55 ? 'mid' : ''; slot.querySelector('.hpnum').textContent = `${u.hp}/${u.max}`;
     $(`#${side}stat`).innerHTML = statHtml(u, side === 'me' ? s.block : s.foeBlock, side === 'me' ? s.boost : 0);
   }
+  if (Stage.ok) Stage.cond({ me: { ...s.team[s.active], block: s.block }, foe: { ...s.foes[s.foe], block: s.foeBlock } });
   $('#bench').innerHTML = B.team.map((u, i) => i === s.active ? '' : `<div class="mini ${s.team[i].hp <= 0 ? 'out' : ''}" title="${u.sp.name} ${s.team[i].hp}/${s.team[i].max}" style="--c:${TYPES[u.sp.type].c}">${art(u.mon.sp)}<span class="bar"><i style="width:${100 * s.team[i].hp / s.team[i].max}%"></i></span></div>`).join('');
   $('#pips').innerHTML = B.foes.length > 1 ? s.foes.map(f => `<i class="${f.hp > 0 ? '' : 'out'}"></i>`).join('') : '';
   $('#orb').innerHTML = `<b>${s.energy}</b><span>energy</span>`;
@@ -278,7 +304,10 @@ function hand() {
 function pop(side, text, cls = '') {
   const el = $('#' + side); if (!el) return; const d = document.createElement('div'); d.className = 'pop ' + cls; d.innerHTML = text; el.append(d); setTimeout(() => d.remove(), 900);
 }
-function anim(side, cls, ms = 380) { const el = $(`#${side} .mon`); if (!el) return; el.classList.remove('enter', cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), ms); }
+function anim(side, cls, ms = 380, type, big) {
+  if (Stage.ok) return cls === 'faint' ? Stage.faint(side) : Stage.lunge(side, type, big);
+  const el = $(`#${side} .mon`); if (!el) return; el.classList.remove('enter', cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), ms);
+}
 async function run(events) {
   if (!events) return; const b = B; busy = true; app.classList.add('busy');
   for (const x of events) {
@@ -286,19 +315,19 @@ async function run(events) {
     if (x.t !== 'charm') paint(x.s);
     switch (x.t) {
       case 'swap': log(`${me} jumps in!`); sfx('flip'); await wait(260); break;
-      case 'play': { const d = B.def(x.card); log(x.card.owner < 0 ? `You use ${d.name}.` : `${me} uses ${d.name}!`); sfx('play'); if (d.pow) anim('me', 'lunge'); await wait(170); break; }
+      case 'play': { const d = B.def(x.card); log(x.card.owner < 0 ? `You use ${d.name}.` : `${me} uses ${d.name}!`); sfx('play'); if (d.pow) anim('me', 'lunge', 380, B.team[x.s.active].sp.type, d.cost > 1 || d.burn); await wait(170); break; }
       case 'hitFoe': case 'hitMe': {
-        const side = x.t === 'hitFoe' ? 'foe' : 'me'; anim(side, 'hurt'); sfx(x.n ? x.eff > 1 ? 'big' : 'hit' : 'block');
+        const side = x.t === 'hitFoe' ? 'foe' : 'me'; Stage.ok ? Stage.hurt(side, x.type, x.eff > 1, x.n > 0) : anim(side, 'hurt'); sfx(x.n ? x.eff > 1 ? 'big' : 'hit' : 'block');
         pop(side, x.n ? `−${x.n}` : 'Blocked', x.eff > 1 && x.n ? 'crit' : ''); if (x.eff > 1 && x.n) log('A strong hit!'); await wait(380); break; }
-      case 'block': pop('me', `🛡️ +${x.n}`, 'good'); sfx('block'); await wait(200); break;
-      case 'foeBlock': pop('foe', `🛡️ +${x.n}`, 'good'); sfx('block'); await wait(260); break;
-      case 'heal': pop('me', `+${x.n}`, 'good'); sfx('heal'); await wait(260); break;
-      case 'boost': pop('me', `Power +${x.n}`, 'good'); await wait(200); break;
+      case 'block': if (Stage.ok) Stage.guard('me'); pop('me', `🛡️ +${x.n}`, 'good'); sfx('block'); await wait(200); break;
+      case 'foeBlock': if (Stage.ok) Stage.guard('foe'); pop('foe', `🛡️ +${x.n}`, 'good'); sfx('block'); await wait(260); break;
+      case 'heal': if (Stage.ok) Stage.glow('me', 'heal'); pop('me', `+${x.n}`, 'good'); sfx('heal'); await wait(260); break;
+      case 'boost': if (Stage.ok) Stage.glow('me', 'gold'); pop('me', `Power +${x.n}`, 'good'); await wait(200); break;
       case 'revive': log(`${B.team[x.who].sp.name} is back on their feet!`); sfx('heal'); await wait(400); break;
       case 'status': pop(x.foe ? 'foe' : 'me', `${STAT[x.k][0]} +${x.n}`); await wait(260); break;
-      case 'tick': pop(x.foe ? 'foe' : 'me', `${STAT[x.k][0]} −${x.n}`); sfx('hit'); await wait(380); break;
+      case 'tick': if (Stage.ok) Stage.hurt(x.foe ? 'foe' : 'me', x.k === 'burn' ? 'ember' : 'psn', false, true); pop(x.foe ? 'foe' : 'me', `${STAT[x.k][0]} −${x.n}`); sfx('hit'); await wait(380); break;
       case 'foeTurn': $('#hand').innerHTML = ''; await wait(160); break;
-      case 'foeMove': log(`${foe} uses ${x.label}!`); anim('foe', 'lungeL'); await wait(300); break;
+      case 'foeMove': log(`${foe} uses ${x.label}!`); if (Stage.ok ? B.foes[x.s.foe].hp >= 0 && x.label !== 'Wobble' : true) anim('foe', 'lungeL', 380, B.foes[x.s.foe].sp.type, Object.values(MOVES).some(q => q.name === x.label && q.slot === 'strong')); await wait(300); break;
       case 'foeFaint': log(`${foe} folds!`); anim('foe', 'faint', 900); sfx('big'); await wait(560); break;
       case 'meFaint': log(`${me} is worn out!`); anim('me', 'faint', 900); sfx('lose'); await wait(620); break;
       case 'foeIn': log(`${B.who} sends out ${foe}!`); await wait(420); break;
@@ -311,6 +340,12 @@ async function run(events) {
   if (B.over) await finish();
 }
 async function charmAnim(x, foe) {
+  if (Stage.ok) {
+    log(`You throw a ${CHARMS[x.charm].name}…`); const step = 420 + 380 * x.shakes + 480; Stage.charm(CHARMS[x.charm].c, x.shakes, x.ok, step); await wait(420);
+    for (let i = 0; i < x.shakes; i++) { await wait(380); sfx('shake'); } await wait(480);
+    if (x.ok) { log(`${foe} trusts you!`); sfx('caught'); await wait(900); } else { log(x.shakes === 2 ? `So close! ${foe} slips free.` : `${foe} shakes it off.`); await wait(350); }
+    return paint(x.s);
+  }
   const slot = $('#foe'), card = slot.querySelector('.mon'), c = document.createElement('div');
   c.className = 'thrown'; c.style.setProperty('--c', CHARMS[x.charm].c); slot.append(c); log(`You throw a ${CHARMS[x.charm].name}…`);
   await wait(420); card.classList.add('shrunk');
@@ -345,7 +380,7 @@ async function growUps() {
     const sp = SPECIES[mon.sp]; if (!sp.evoTo || mon.lvl < sp.evoLvl) continue;
     const from = mon.sp; mon.sp = sp.evoTo; S.seen[mon.sp] = S.caught[mon.sp] = 1; save();
     if (!S.team.includes(mon.uid)) { toast(`${sp.name} grew into ${SPECIES[mon.sp].name}!`); continue; }
-    sfx('caught'); await ask(`<h2>${sp.name} is refolding…</h2><div class="grow"><div class="old">${art(from)}</div><div class="new">${monCard(mon)}</div></div><p>It grew into <b>${SPECIES[mon.sp].name}</b>!</p>`, [['ok', 'Wonderful', 'main']]);
+    sfx('caught'); await ask(`<h2>${sp.name} is refolding…</h2><div class="grow"><div class="old">${art(from)}</div><div class="new">${monCard(mon, { spin: 1 })}</div></div><p>It grew into <b>${SPECIES[mon.sp].name}</b>!</p>`, [['ok', 'Wonderful', 'main']]);
   }
 }
 const xpRows = rows => `<ul class="xp">${rows.map(({ mon, from }) => `<li><span class="face">${art(mon.sp)}</span><b>${SPECIES[mon.sp].name}</b><span>Lv ${mon.lvl}${mon.lvl > from ? ' <em class="up">▲ up!</em>' : ''}</span><span class="bar"><i class="xpb" style="width:${100 * mon.xp / xpNeed(mon.lvl)}%"></i></span></li>`).join('')}</ul>`;
@@ -363,7 +398,7 @@ async function finish() {
   let head = `<h2>${b.kind === 'boss' ? `${L.name} bows to you` : 'Victory!'}</h2>`;
   if (caught) {
     const f = b.opp, r = addMon(f.mon.sp, f.mon.lvl); bump('catch'); bump('catchType', 1, f.sp.type);
-    head = `<h2>${f.sp.name} joins you!</h2><div class="center">${monCard(r.mon, { cls: 'shine' })}</div><p>${r.dupe ? `You already know one, so your bond grows to ${r.mon.star} of 5 stars. It is stronger now.` : S.team.includes(r.mon.uid) ? 'It joined your team.' : 'It is waiting in Cards. Your team is full, so swap it in there.'}</p>`;
+    head = `<h2>${f.sp.name} joins you!</h2><div class="center">${monCard(r.mon, { cls: 'shine', spin: 1 })}</div><p>${r.dupe ? `You already know one, so your bond grows to ${r.mon.star} of 5 stars. It is stronger now.` : S.team.includes(r.mon.uid) ? 'It joined your team.' : 'It is waiting in Cards. Your team is full, so swap it in there.'}</p>`;
   } else {
     if (b.kind === 'trainer') bump('trainer'); if (b.turn <= 3) bump('fast'); if (!b.count.fainted) bump('flawless');
     sfx('win');
@@ -419,7 +454,7 @@ acts.detail = async uid => {
   const [st, wk] = CHART[sp.type], names = l => l.map(k => TYPES[k].name).join(', ') || 'nothing';
   const next = [x.lvl < STRONG_LVL && x.sp !== 'bubblob' && `New card at level ${STRONG_LVL}`, x.lvl >= STRONG_LVL && x.lvl < ULT_LVL && x.sp !== 'bubblob' && `New card at level ${ULT_LVL}`, sp.evoTo && `Grows up at level ${sp.evoLvl}`].filter(Boolean).join('. ');
   const b = []; if (inT && S.team[0] !== x.uid) b.push(['lead', 'Make leader', 'main']); if (!inT) b.push(['add', S.team.length < 3 ? 'Add to team' : 'Swap onto team', 'main']); if (inT && S.team.length > 1) b.push(['drop', 'Rest']); b.push(['x', 'Close']);
-  const v = await ask(`<div class="detail">${monCard(x)}<div><p>${typeTag(sp.type)} ${RARITY[sp.rarity]}</p><p>Strong against ${names(st)}. Weak against ${names(wk)}.</p><p>XP ${x.xp}/${xpNeed(x.lvl)}. ${next}${next ? '.' : ''}</p>
+  const v = await ask(`<div class="detail">${monCard(x, { spin: 1 })}<div><p>${typeTag(sp.type)} ${RARITY[sp.rarity]}</p><p>Strong against ${names(st)}. Weak against ${names(wk)}.</p><p>XP ${x.xp}/${xpNeed(x.lvl)}. ${next}${next ? '.' : ''}</p>
     <ul class="moves">${Object.keys(cnt).map(k => `<li><i>${MOVES[k].cost}</i><b>${MOVES[k].name}</b> ×${cnt[k]}<small>${effText(MOVES[k]).replace(/<br>/g, ', ')}</small></li>`).join('')}</ul></div></div>`, b, 'wide');
   if (v === 'lead') S.team = [x.uid, ...S.team.filter(u => u !== x.uid)];
   if (v === 'drop') S.team = S.team.filter(u => u !== x.uid);
