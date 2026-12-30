@@ -155,3 +155,6 @@ img.art { object-fit: contain; } .cart .art { height: 58px; width: 100%; } .mon-
 .offer { display: flex; align-items: center; gap: 9px; text-align: left; padding: 8px 10px; color: var(--ink); } .offer span { flex: 1; display: grid; line-height: 1.2; } .offer b { font-size: 15px; } .offer small { font-size: 12.5px; font-weight: 400; } .offer em { font-style: normal; font-weight: 700; }
 @media (max-width: 700px) { #starbar { right: 8px; width: 204px; padding: 10px; gap: 5px; } .offer { padding: 6px 8px; } }
 #app:has(#starbar) :is([data-act="end"], [data-act="flee"]) { visibility: hidden; }
+[data-act="full"] svg { display: none; width: 15px; height: 15px; vertical-align: -2px; }
+@media (max-width: 700px) { .top [data-act="full"] svg { display: inline-block; } .top [data-act="full"] span { display: none; } }
+@media (max-width: 700px) { .world .top nav { gap: 4px; } .world .top .btn { padding: 6px 8px; font-size: 13px; } }

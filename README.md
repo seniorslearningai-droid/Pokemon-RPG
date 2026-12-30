@@ -17,7 +17,7 @@ An original 3D creature card RPG that runs in the browser. Turn over your first 
 - You get 3 energy a turn. The foe's next move is always shown.
 - Playing a teammate's card swaps them in (first swap each turn is free).
 - Tire out a wild creature, then throw a charm or star to catch it. If you beat it instead, a side bar lets you choose which one to offer. Catching one you already have raises its bond stars.
-- Keys: `1` to `9` play a card, `E` ends the turn.
+- Keys: `1` to `9` play a card, `E` ends the turn. `F` switches full screen on or off anywhere.
 
 ## Files
 - `js/data.js`: creatures, cards, elements, areas and challenges

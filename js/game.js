@@ -77,6 +77,10 @@ function sfx(k) {
 const btn = (act, label, cls = '', arg = '', off = false) => `<button class="btn ${cls}" data-act="${act}" data-arg="${arg}" ${off ? 'disabled' : ''}>${label}</button>`;
 const typeTag = ty => `<span class="tag" style="--c:${TYPES[ty].d}">${TYPES[ty].icon} ${TYPES[ty].name}</span>`;
 const stars = n => n ? `<span class="stars" title="Bond ${n}">${'★'.repeat(n)}</span>` : '';
+// Full screen: hidden where the browser has no support for it, such as on an iPhone.
+const canFull = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled), isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+const fullText = () => { const on = isFull(), tx = on ? 'Exit full screen' : 'Full screen'; return `<svg viewBox="0 0 16 16" role="img" aria-label="${tx}"><path d="${on ? 'M6 1v5H1M10 1v5h5M6 15v-5H1M10 15v-5h5' : 'M1 6V1h5M10 1h5v5M1 10v5h5M10 15h5v-5'}" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>${tx}</span>`; };
+const fullBtn = () => canFull ? btn('full', fullText()) : '';
 const charmIcon = k => `<i class="${CHARMS[k].star ? 'star' : 'charm'}" style="--c:${CHARMS[k].c}"></i>`;
 function monCard(mon, { cls = '', act = '', hp, spin } = {}) {
   const sp = SPECIES[mon.sp], ty = TYPES[sp.type], mx = maxHp(mon);
@@ -122,7 +126,7 @@ function title() {
   app.className = Stage.ok ? 'title g3' : 'title'; app.innerHTML = `
     <div class="title-cards" aria-hidden="true">${['narlet', 'cindram', 'acornip'].map((s, i) => `<div class="tc t${i}">${monCard({ sp: s, lvl: 5, star: 0 })}</div>`).join('')}</div>
     <h1>Wildfold</h1><p>Unfold a partner. Befriend the wild. Climb to the Crown.</p>
-    <div class="row">${old ? btn('resume', `Continue as ${esc(old.name)}`, 'main') : ''}${btn('begin', old ? 'New game' : 'Start your journey', old ? '' : 'main')}</div>`;
+    <div class="row">${old ? btn('resume', `Continue as ${esc(old.name)}`, 'main') : ''}${btn('begin', old ? 'New game' : 'Start your journey', old ? '' : 'main')}${fullBtn()}</div>`;
   if (Stage.ok) { $('.title-cards').className = 'backdrop'; $('.backdrop').innerHTML = ''; Stage.onPlace = null; Stage.trio($('.backdrop'), ['narlet', 'cindram', 'acornip'], false); }
 }
 acts.resume = () => { S = load(); home(); };
@@ -173,7 +177,7 @@ function help() {
     <li><b>Play a teammate’s card to swap them in.</b> The first swap each turn is free, later swaps cost 1 extra.</li>
     <li><b>Elements matter.</b> ▲ means a strong hit, ▼ a weak one. Whoever is in front takes the foe’s hit.</li>
     <li><b>To catch a wild creature,</b> tire it out and throw a charm (1 energy), or beat it and pick a star from the side bar.</li>
-    <li><b>Finish an area’s 3 challenges</b> to open its gym. Beat the leader inside to cross to the next area.</li></ul>
+    <li><b>Finish an area’s 3 challenges</b> to open its gym. Beat the leader inside to cross to the next area.</li>${canFull ? '<li><b>Full screen:</b> use the button at the top, or press F at any time. Esc goes back.</li>' : ''}</ul>
     <div class="row">${btn('close', 'Got it', 'main')}</div>`);
 }
 acts.close = closeModal; acts.help = help;
@@ -182,13 +186,18 @@ acts.close = closeModal; acts.help = help;
 function topbar() {
   return `<header class="top"><b class="who">${esc(S.name)}</b><span class="badges">${AREAS.map(a => `<i class="${S.badges.includes(a.id) ? 'got' : ''}" title="${a.leader.badge}">${a.leader.icon}</i>`).join('')}</span>
     <span class="purse">🪙 ${S.coins}</span><span class="purse">${Object.keys(CHARMS).filter(k => S.charms[k] || k === 'paper').map(k => `<span title="${CHARMS[k].name}">${charmIcon(k)}${S.charms[k]}</span>`).join(' ')}</span>
-    <nav>${place === 'world' ? btn('map', 'Map') : ''}${btn('binder', 'Cards')}${place === 'world' ? '' : btn('shop', 'Shop')}${btn('help', 'Help')}${btn('mute', S.sound ? 'Sound on' : 'Sound off')}${btn('restart', 'Restart')}</nav></header>`;
+    <nav>${place === 'world' ? btn('map', 'Map') : ''}${btn('binder', 'Cards')}${place === 'world' ? '' : btn('shop', 'Shop')}${btn('help', 'Help')}${btn('mute', S.sound ? 'Sound on' : 'Sound off')}${fullBtn()}${btn('restart', 'Restart')}</nav></header>`;
 }
 // The old save stays until a new partner is picked, so closing the page by mistake loses nothing.
 acts.restart = async () => {
   if (await ask(`<h2>Start over?</h2><p>You will pick a new first partner and begin again. Your ${S.mons.length} creature${S.mons.length > 1 ? 's' : ''}, badges, coins and stars will be gone for good.</p>`, [['no', 'Keep playing', 'main'], ['yes', 'Start over']]) !== 'yes') return;
   place = World ? 'world' : 'map'; starter();
 };
+acts.full = async () => {
+  const d = document, r = d.documentElement; if (!canFull) return;
+  try { await (isFull() ? (d.exitFullscreen || d.webkitExitFullscreen).call(d) : (r.requestFullscreen || r.webkitRequestFullscreen).call(r)); } catch { toast('This browser would not switch to full screen.'); }
+};
+for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => document.querySelectorAll('[data-act=full]').forEach(b => { b.innerHTML = fullText(); }));
 acts.mute = () => { S.sound = !S.sound; save(); app.querySelector('[data-act=mute]').textContent = S.sound ? 'Sound on' : 'Sound off'; };
 function mapSvg() {
   const pts = AREAS.map(a => [a.x * 10, a.y * 4]);
@@ -294,7 +303,7 @@ acts.explore = () => {
   place = 'wild'; closeModal(); app.classList.add('fade'); sfx('flip'); setTimeout(wild, FAST ? 0 : 240);
 };
 function wildBar() {
-  const L = Wilds.level; return `<header class="top"><b class="who">${AREAS[L.area].name} wilds</b><span class="purse">🪙 ${S.coins}</span><span class="purse">${Object.keys(CHARMS).filter(k => S.charms[k] || k === 'paper').map(k => `<span title="${CHARMS[k].name}">${charmIcon(k)}${S.charms[k]}</span>`).join(' ')}</span><span class="purse">Cards found ${L.cards.filter(c => c.done).length}/${L.cards.length}</span><nav>${btn('leave', 'Leave')}</nav></header>`;
+  const L = Wilds.level; return `<header class="top"><b class="who">${AREAS[L.area].name} wilds</b><span class="purse">🪙 ${S.coins}</span><span class="purse">${Object.keys(CHARMS).filter(k => S.charms[k] || k === 'paper').map(k => `<span title="${CHARMS[k].name}">${charmIcon(k)}${S.charms[k]}</span>`).join(' ')}</span><span class="purse">Cards found ${L.cards.filter(c => c.done).length}/${L.cards.length}</span><nav>${fullBtn()}${btn('leave', 'Leave')}</nav></header>`;
 }
 function wild() {
   B = null; busy = false; const L = Wilds.level, a = AREAS[L.area], bar = () => { app.querySelector('.top').outerHTML = wildBar(); }; settleChallenges(doneList()); save();
@@ -594,6 +603,7 @@ document.addEventListener('click', ev => {
 });
 document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape' && !modalEl.hidden && modalEl.querySelector('[data-act=close]')) return closeModal();
+  if (ev.key.toLowerCase() === 'f' && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !/INPUT/.test(ev.target.tagName)) return acts.full();
   if (!B || busy || !modalEl.hidden || ev.ctrlKey || ev.metaKey || ev.altKey) return;
   if (/^[1-9]$/.test(ev.key) && B.hand[ev.key - 1]) acts.play(B.hand[ev.key - 1].uid);
   if (ev.key.toLowerCase() === 'e') acts.end();
