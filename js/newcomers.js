@@ -2,6 +2,14 @@
 const ring3 = (y, R, r, c, o = {}) => G.tube(Array.from({ length: 15 }, (_, i) => { const a = i * Math.PI / 7; return P3(60 + Math.cos(a) * R, y, (o.z || 0) + Math.sin(a) * R * (o.sq || 1)); }), r, c, { k: 1, n: 5, ...o });
 
 Object.assign(M3, {
+  dolmen() { // Cairnhound's last form: a mountain hound with a standing-stone gate on its back
+    const a = '#6f6a72', b = '#514c56', c = '#918b93', g = '#5fe0c8', moss = '#6f9a52', o = { d: 0 };
+    mir(() => { for (const z of [18, -20]) { ball(35, 82, z, 12, 15, 13, b, o); ball(34, 101, z + 1, 12, 10, 13, a, o); for (const i of [-1, 0, 1]) cone(34 + i * 6, 105, z + 11, 34 + i * 6, 110, z + 17, 3, 0, '#e6e0d4', { n: 4 }); } cone(34, 70, 14, 14, 52, 10, 9, 0, c, { n: 5 }); });
+    ball(60, 76, -2, 34, 24, 35, a, { d: 1 }); ball(60, 84, 20, 20, 17, 14, c, { d: 1 }); ball(44, 64, -22, 15, 11, 15, c, o); ball(77, 64, 4, 14, 11, 14, b, o); tube([[60, 72, -34], [60, 58, -46], [60, 42, -46]], [8, 5], b); jewel(60, 42, -46, 7, 18, c);
+    mir(() => { box3(38, 38, -14, 12, 44, 13, c, { r: [0, 0, 4] }); ball(38, 58, -12, 9, 5, 9, moss, { d: 1 }); jewel(38, 45, -7, 2.6, 10, g); }); box3(60, 12, -14, 66, 12, 17, a); ball(50, 5, -14, 17, 4, 9, moss, { d: 1 }); ball(78, 6, -14, 9, 3.4, 8, moss, { d: 1 }); for (const x of [44, 60, 76]) box3(x, 12, -5, 3, 6, 1.6, g, { g: .9 });
+    mir(() => { cone(45, 40, 28, 28, 14, 22, 11, 0, b, { n: 4 }); ball(43, 66, 38, 9, 11, 9, a, o); }); ball(60, 52, 32, 28, 23, 21, a, { d: 1 }); ball(60, 62, 48, 16, 11, 13, c, { d: 1 }); ball(60, 56, 60, 6, 4.2, 3.4, INK, { d: 1 });
+    jewel(60, 42, 50, 4.5, 13, g, 0, 12); mir(() => cone(50, 72, 56, 50, 63, 60, 3, 0, '#fff3d6', { n: 5 })); FACE = [60, 52, 32, 30, 25, 21]; eyes3(14, 48, 4.4, '#332f38'); FACE = [60, 62, 48, 17, 13, 13]; grin(68, 5);
+  },
   lion(s) { // dandelion lion: a yellow flower mane that turns into a seed puff
     const b = s ? '#c99a4e' : '#e6bf72', d = s ? '#8f6a35' : '#b98d48', z = 20 + s * 4, R = s ? 23 : 20;
     legs4(15 + s * 3, 14 + s * 2, 88, 6.5 + s, d); ball(60, 80, -4, 23 + s * 5, 19 + s * 3, 27 + s * 5, b);
@@ -95,12 +103,13 @@ Object.assign(M3, {
     eyes3(11, y - 2, 4.6, s ? '#3e2c74' : 0); if (!s) { slab(60, 34, 4, [[-13, -3], [-9, 5], [-3, 2], [1, 8], [6, 3], [13, -3]], 14, e2, { b: 1 }); cheeks(16, y + 6); }
   },
 });
-Object.assign(WHO, { lion: ['dandecub', 'manelion'], honeyhare: ['bunbee', 'honeyhare'], mole: ['glimmole', 'molantern'], bell: ['flitbell', 'belfrybat'], teapot: ['sippet', 'kettortoise'], starfin: ['pointelle'], dillo: ['rollabolt', 'dynadillo'], fox: ['embrush', 'kilnfox'], wisp: ['waxwisp', 'wicklord'], crow: ['strawcaw'], bear: ['brrcub', 'avalanbear'], hatch: ['hatchling', 'dracrest'] });
+Object.assign(WHO, { dolmen: ['dolmastiff'], lion: ['dandecub', 'manelion'], honeyhare: ['bunbee', 'honeyhare'], mole: ['glimmole', 'molantern'], bell: ['flitbell', 'belfrybat'], teapot: ['sippet', 'kettortoise'], starfin: ['pointelle'], dillo: ['rollabolt', 'dynadillo'], fox: ['embrush', 'kilnfox'], wisp: ['waxwisp', 'wicklord'], crow: ['strawcaw'], bear: ['brrcub', 'avalanbear'], hatch: ['hatchling', 'dracrest'] });
 for (const id of ['flitbell', 'belfrybat', 'pointelle']) FLOATS.add(id);
 
 // Flat versions for browsers without 3D. b = body, h = head at (60, y).
 const flatBody = (b, c) => e(60, 84, 28, 25, b) + e(60, 90, 17, 17, c), flatLegs = c => m(e(44, 106, 8, 5, c)), burstOf = (n, r, f) => Array.from({ length: n }, (_, i) => f(60 + Math.cos(i / n * 6.283) * r, 52 + Math.sin(i / n * 6.283) * r)).join('');
 Object.assign(ART, ...[
+  ['dolmastiff', null, () => m(`<rect x="32" y="16" width="13" height="50" fill="#918b93"/>`) + '<rect x="24" y="4" width="72" height="13" fill="#6f6a72"/>' + e(48, 3, 17, 4, '#6f9a52') + m(e(34, 98, 13, 13, '#514c56')) + e(60, 82, 36, 25, '#6f6a72') + m(t('42,48 28,20 56,38', '#514c56')) + e(60, 58, 28, 24, '#6f6a72') + e(60, 70, 17, 11, '#918b93') + eyes(14, 54, 4.4, '#332f38') + e(60, 64, 6, 4, INK) + smile(74, 5) + gem(60, 44, 5, 10, '#5fe0c8', '#3fb8a2')],
   ['dandecub', 'manelion', st => flatLegs('#8f6a35') + flatBody(st ? '#c99a4e' : '#e6bf72', '#fbf0d6') + burstOf(14, st ? 32 : 26, (x, y) => e(x, y, 8, 8, st ? '#fffdf4' : '#ffd23e')) + e(60, 52, 23, 21, st ? '#c99a4e' : '#e6bf72') + eyes(9, 50) + t('56,57 64,57 60,62', '#7a4b3a') + smile(64, 4)],
   ['bunbee', 'honeyhare', st => m(e(28, 72, 18, 10, '#dff1f5', -20) + l(`M50 40 L${st ? 36 : 44} 6`, st ? '#f0b13c' : '#ffd36b', 11)) + flatLegs('#ffd36b') + e(60, 86, 23, 22, st ? '#f0b13c' : '#ffd36b') + l('M39 80 H81 M39 92 H81', '#5b4030', 6) + e(60, 54, 22, 19, st ? '#f0b13c' : '#ffd36b') + (st ? t('46,38 46,24 53,32 60,20 67,32 74,24 74,38', '#efc14a') : '') + eyes(10, 53, 5) + smile(62, 4) + blush(15, 61)],
   ['glimmole', 'molantern', st => e(60, 76, st ? 35 : 30, 34, st ? '#5a4a4c' : '#7d6660') + e(60, 92, 20, 15, '#b99c8c') + m(e(28, 88, 9, 11, '#e9c6b2')) + p('M34 54 Q60 24 86 54Z', '#e0a13a') + e(60, 72, 8, 6, '#ee8f9b') + eyes(14, 63, 3.4) + l('M60 36 L62 20 L84 20', '#6d4a30') + e(84, 30, 8, 9, '#ffe07a')],
