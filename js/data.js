@@ -1,0 +1,192 @@
+// All game content lives here: elements, creatures, move cards, trainer cards and areas.
+
+const TYPES = {
+  plain: { name: 'Plain', icon: '🐾', c: '#a89c84', d: '#6d6250' },
+  ember: { name: 'Ember', icon: '🔥', c: '#ee7440', d: '#a03c14' },
+  tide:  { name: 'Tide',  icon: '💧', c: '#4596cf', d: '#1d5788' },
+  leaf:  { name: 'Leaf',  icon: '🍃', c: '#64ab50', d: '#2e6a28' },
+  spark: { name: 'Spark', icon: '⚡', c: '#e8b92e', d: '#86650a' },
+  stone: { name: 'Stone', icon: '🪨', c: '#b08c62', d: '#694c2c' },
+  gale:  { name: 'Gale',  icon: '🌀', c: '#72b8b4', d: '#2f6c6c' },
+  mind:  { name: 'Mind',  icon: '🔮', c: '#dd6f9c', d: '#8e2f5a' },
+  shade: { name: 'Shade', icon: '🌙', c: '#7d68ac', d: '#443272' },
+  wyrm:  { name: 'Wyrm',  icon: '🐉', c: '#5767c4', d: '#2b3784' },
+};
+
+// attacker -> [strong against], [weak against]
+const CHART = {
+  plain:   [[], ['stone', 'shade']],
+  ember:     [['leaf'], ['tide', 'stone', 'wyrm', 'ember']],
+  tide:    [['ember', 'stone'], ['leaf', 'wyrm', 'tide']],
+  leaf:    [['tide', 'stone'], ['ember', 'gale', 'wyrm', 'leaf']],
+  spark: [['tide', 'gale'], ['leaf', 'stone', 'wyrm', 'spark']],
+  stone:     [['ember', 'gale', 'spark'], ['leaf', 'tide']],
+  gale:   [['leaf'], ['stone', 'spark']],
+  mind:  [['shade'], ['mind']],
+  shade:    [['mind', 'shade'], ['plain']],
+  wyrm:   [['wyrm'], ['mind']],
+};
+function effect(atk, def) {
+  const [s, w] = CHART[atk];
+  return s.includes(def) ? 1.5 : w.includes(def) ? 0.65 : 1;
+}
+
+// id: [name, element, hp, atk, def, rarity 1-4, grows at level, grows into]
+const RAW = {
+  acornip:    ['Acornip', 'leaf', 50, 49, 50, 3, 12, 'oakhog'],
+  oakhog:     ['Oakhog', 'leaf', 60, 57, 58, 3, 24, 'grovetusk'],
+  grovetusk:  ['Grovetusk', 'leaf', 74, 66, 68, 3],
+  cindram:    ['Cindram', 'ember', 46, 53, 46, 3, 12, 'smoulram'],
+  smoulram:   ['Smoulram', 'ember', 56, 61, 53, 3, 24, 'pyrram'],
+  pyrram:     ['Pyrram', 'ember', 70, 72, 61, 3],
+  narlet:     ['Narlet', 'tide', 49, 47, 55, 3, 12, 'narvane'],
+  narvane:    ['Narvane', 'tide', 60, 54, 64, 3, 24, 'narwarden'],
+  narwarden:  ['Narwarden', 'tide', 73, 64, 75, 3],
+  flufflit:   ['Flufflit', 'leaf', 40, 43, 42, 1, 8, 'velvane'],
+  velvane:    ['Velvane', 'leaf', 58, 57, 52, 2],
+  hootle:     ['Hootle', 'gale', 42, 44, 42, 1, 13, 'stormhoot'],
+  stormhoot:  ['Stormhoot', 'gale', 58, 58, 53, 2],
+  dozemouse:  ['Dozemouse', 'plain', 40, 47, 40, 1, 13, 'grandoze'],
+  grandoze:   ['Grandoze', 'plain', 62, 58, 52, 2],
+  turnipper:  ['Turnipper', 'leaf', 46, 48, 48, 1, 15, 'rootlord'],
+  rootlord:   ['Rootlord', 'leaf', 60, 59, 58, 2],
+  cobblet:    ['Cobblet', 'stone', 44, 48, 58, 1, 18, 'cairnhound'],
+  cairnhound: ['Cairnhound', 'stone', 60, 61, 68, 2],
+  kitelet:    ['Kitelet', 'gale', 42, 47, 42, 1, 16, 'galekite'],
+  galekite:   ['Galekite', 'gale', 58, 62, 54, 2],
+  geosnail:   ['Geosnail', 'stone', 42, 50, 50, 1, 17, 'geodame'],
+  geodame:    ['Geodame', 'stone', 58, 62, 62, 2],
+  stalagoat:  ['Stalagoat', 'stone', 60, 54, 66, 3],
+  bubblob:    ['Bubblob', 'tide', 34, 26, 40, 1, 18, 'leviajel'],
+  leviajel:   ['Leviajel', 'tide', 78, 74, 62, 3],
+  crabuckle:  ['Crabuckle', 'tide', 46, 49, 54, 1, 18, 'crabastion'],
+  crabastion: ['Crabastion', 'tide', 62, 60, 68, 2],
+  quillip:    ['Quillip', 'tide', 42, 53, 46, 2, 20, 'quillord'],
+  quillord:   ['Quillord', 'tide', 60, 67, 58, 3],
+  puffloon:   ['Puffloon', 'gale', 56, 50, 54, 2],
+  boltick:    ['Boltick', 'spark', 42, 53, 52, 1, 22, 'ampbeetle'],
+  ampbeetle:  ['Ampbeetle', 'spark', 58, 66, 66, 2],
+  bulbird:    ['Bulbird', 'spark', 43, 55, 42, 2, 22, 'chandelark'],
+  chandelark: ['Chandelark', 'spark', 60, 70, 54, 3],
+  magmug:     ['Magmug', 'ember', 48, 50, 50, 1, 22, 'cauldroar'],
+  cauldroar:  ['Cauldroar', 'ember', 68, 65, 62, 2],
+  patchcat:   ['Patchcat', 'plain', 60, 58, 54, 3],
+  umbrolly:   ['Umbrolly', 'shade', 42, 56, 42, 1, 27, 'gloombrella'],
+  gloombrella:['Gloombrella', 'shade', 64, 72, 57, 3],
+  dreamcap:   ['Dreamcap', 'mind', 56, 52, 52, 1, 27, 'somnishroom'],
+  somnishroom:['Somnishroom', 'mind', 72, 64, 62, 2],
+  maskit:     ['Maskit', 'mind', 42, 59, 40, 2, 28, 'masquerare'],
+  masquerare: ['Masquerare', 'mind', 58, 74, 52, 3],
+  noodrake:   ['Noodrake', 'wyrm', 48, 54, 50, 2, 34, 'nimbusnake'],
+  nimbusnake: ['Nimbusnake', 'wyrm', 62, 64, 60, 3, 40, 'skywyrm'],
+  skywyrm:    ['Skywyrm', 'wyrm', 82, 78, 72, 3],
+  yakumulus:  ['Yakumulus', 'plain', 94, 62, 62, 3],
+  origarch:   ['Origarch', 'mind', 88, 84, 72, 4],
+};
+const SPECIES = {};
+for (const id in RAW) {
+  const [name, type, hp, atk, def, rarity, evoLvl, evoTo] = RAW[id];
+  SPECIES[id] = { id, no: Object.keys(SPECIES).length + 1, name, type, hp, atk, def, rarity, evoLvl, evoTo };
+}
+const RARITY = ['', 'Common', 'Uncommon', 'Rare', 'Legendary'];
+
+// Move cards. pow = damage, blk = shield, burn / psn / weak = status stacks,
+// draw, boost = extra power for the rest of the battle, heal = damage healed.
+const MOVES = {};
+function moveSet(type, rows) {
+  const slots = ['basic', 'guard', 'util', 'strong', 'ult'];
+  rows.forEach((r, i) => { MOVES[type + '_' + slots[i]] = { type, slot: slots[i], name: r[0], cost: r[1], ...r[2] }; });
+}
+moveSet('plain', [['Bonk', 1, { pow: 6 }], ['Curl Up', 1, { blk: 7 }], ['Scamper', 0, { pow: 5 }], ['Big Shove', 2, { pow: 15 }], ['Stampede', 3, { pow: 27 }]]);
+moveSet('ember', [['Cinder Flick', 1, { pow: 6 }], ['Smoke Coat', 1, { blk: 7 }], ['Slow Burn', 1, { pow: 3, burn: 3 }], ['Bonfire Rush', 2, { pow: 15 }], ['Wildfire', 3, { pow: 22, burn: 3 }]]);
+moveSet('tide', [['Splashback', 1, { pow: 6 }], ['Foam Wall', 1, { blk: 7 }], ['Bubble Bump', 1, { pow: 4, blk: 5 }], ['Riptide', 2, { pow: 13, blk: 4 }], ['Tidal Crown', 3, { pow: 27 }]]);
+moveSet('leaf', [['Twig Snap', 1, { pow: 6 }], ['Bark Skin', 1, { blk: 5, heal: 3 }], ['Sap Sip', 1, { pow: 5, heal: 4 }], ['Bramble Swing', 2, { pow: 15 }], ['Forest’s Roar', 3, { pow: 24, heal: 6 }]]);
+moveSet('spark', [['Static Zap', 1, { pow: 6 }], ['Ground Wire', 1, { blk: 7 }], ['Short Circuit', 1, { pow: 3, weak: 1 }], ['Live Wire', 2, { pow: 15 }], ['Blackout', 3, { pow: 24, weak: 1 }]]);
+moveSet('stone', [['Pebble Toss', 1, { pow: 6 }], ['Dig In', 1, { blk: 8 }], ['Stand Firm', 2, { blk: 17 }], ['Boulder Roll', 2, { pow: 15 }], ['Landslide', 3, { pow: 27 }]]);
+moveSet('gale', [['Puff', 1, { pow: 6 }], ['Windbreak', 1, { blk: 7 }], ['Tailwind', 1, { blk: 3, draw: 2 }], ['Cyclone Cut', 2, { pow: 13, draw: 1 }], ['Hurricane', 3, { pow: 27 }]]);
+moveSet('mind', [['Head Buzz', 1, { pow: 6 }], ['Clear Mind', 1, { blk: 7 }], ['Daydream', 1, { blk: 2, boost: 2 }], ['Brainstorm', 2, { pow: 15 }], ['Lucid Nightmare', 3, { pow: 24, weak: 1 }]]);
+moveSet('shade', [['Chill Touch', 1, { pow: 6 }], ['Fade Out', 1, { blk: 7 }], ['Creeping Dread', 1, { psn: 3 }], ['Dusk Fang', 2, { pow: 15 }], ['Midnight Bell', 3, { pow: 22, psn: 3 }]]);
+moveSet('wyrm', [['Tail Whirl', 1, { pow: 6 }], ['Scale Up', 1, { blk: 7 }], ['Sky Dance', 1, { boost: 2, draw: 1 }], ['Rending Claw', 2, { pow: 15 }], ['Wyrmstorm', 3, { pow: 27 }]]);
+
+const STRONG_LVL = 5, ULT_LVL = 15;
+function movesFor(mon) {
+  const t = SPECIES[mon.sp].type;
+  const m = [t + '_basic', t + '_basic', t + '_basic', t + '_guard', t + '_guard', t + '_util'];
+  if (mon.sp === 'bubblob') { return ['wobble', 'wobble', 'tide_basic', 'tide_basic', 'tide_guard']; }
+  if (mon.lvl >= STRONG_LVL) m.push(t + '_strong');
+  if (mon.lvl >= ULT_LVL) m.push(t + '_ult');
+  return m;
+}
+MOVES.wobble = { type: 'tide', slot: 'util', name: 'Wobble', cost: 0, draw: 1 };
+
+// Trainer cards: shuffled into your deck, each works once per battle.
+const ITEMS = {
+  tonic:  { name: 'Berry Tonic', icon: '🧪', cost: 1, healPct: 0.35, price: 60 },
+  notes:   { name: 'Field Notes', icon: '📓', cost: 0, draw: 2, price: 80 },
+  shield:  { name: 'Iron Shield', icon: '🛡️', cost: 1, blk: 15, price: 80 },
+  drum: { name: 'War Drum', icon: '🥁', cost: 1, boost: 3, price: 110 },
+  energy:  { name: 'Sunstone', icon: '✨', cost: 0, energy: 2, price: 130 },
+  smoke:   { name: 'Smoke Jar', icon: '💨', cost: 0, weak: 2, price: 100 },
+  revive:  { name: 'Phoenix Tea', icon: '💖', cost: 2, revive: 0.5, price: 150 },
+};
+const MAX_ITEMS = 6;
+
+// Charms are what you use to befriend (catch) a wild creature.
+const CHARMS = {
+  paper:  { name: 'Paper Charm',  mult: 1,   price: 25,  c: '#d9614c' },
+  silver: { name: 'Silver Charm', mult: 1.5, price: 60,  c: '#7f98b5' },
+  gold:   { name: 'Gold Charm',   mult: 2.2, price: 130, c: '#d9a521' },
+};
+
+// Challenge events: catch, catchType, trainer, block, super, swap, fast, flawless, status.
+// "have" challenges look at your save instead of counting.
+const AREAS = [
+  { id: 'meadow', name: 'Sunny Meadow', x: 11, y: 70, lv: [3, 5], sky: ['#a9dcf5', '#e9f6d8'], ground: '#8cc665',
+    blurb: 'Tall grass, soft wind and first friends.',
+    spawns: ['flufflit', 'hootle', 'dozemouse', 'turnipper'], trainers: ['Beekeeper Milo', 'Scout Tess', 'Picnicker Juno'],
+    leader: { name: 'Ranger Wren', badge: 'Feather Badge', icon: '🪶', team: [['dozemouse', 6], ['hootle', 7]], say: 'The meadow tells me you listen before you leap. Show me!' },
+    challenges: [
+      { ev: 'catch', n: 2, text: 'Catch 2 wild creatures' },
+      { ev: 'trainer', n: 1, text: 'Win a trainer duel' },
+      { ev: 'block', n: 30, text: 'Block 30 damage with shields' }] },
+  { id: 'cavern', name: 'Pebble Cavern', x: 26, y: 34, lv: [8, 10], sky: ['#54465f', '#a98a72'], ground: '#7d644e',
+    blurb: 'Hard heads and harder rocks. Leaf and Tide shine here.',
+    spawns: ['cobblet', 'kitelet', 'geosnail', 'stalagoat'], trainers: ['Climber Bram', 'Miner Opal', 'Caver Finn'],
+    leader: { name: 'Foreman Slate', badge: 'Bedrock Badge', icon: '🪨', team: [['geosnail', 11], ['cobblet', 12], ['stalagoat', 13]], say: 'You want through? Then crack me like a boulder.' },
+    challenges: [
+      { ev: 'catchType', type: 'stone', n: 1, text: 'Catch a Stone creature' },
+      { ev: 'trainer', n: 2, text: 'Win 2 trainer duels' },
+      { ev: 'super', n: 5, text: 'Land 5 strong ▲ hits (try Leaf or Tide)' }] },
+  { id: 'shore', name: 'Misty Shore', x: 45, y: 66, lv: [13, 16], sky: ['#7fd0e8', '#fbe8c4'], ground: '#e8cf96',
+    blurb: 'Something in the shallows is wobbling with great ambition.',
+    spawns: ['bubblob', 'crabuckle', 'quillip', 'puffloon', 'narlet'], trainers: ['Swimmer Kai', 'Sailor Dot', 'Surfer Lani'],
+    leader: { name: 'Captain Marina', badge: 'Tide Badge', icon: '🌊', team: [['puffloon', 17], ['crabastion', 18], ['quillord', 20]], say: 'The tide takes the slow ones first. Ready?' },
+    challenges: [
+      { ev: 'catch', n: 2, text: 'Catch 2 wild creatures' },
+      { ev: 'swap', n: 10, text: 'Swap creatures 10 times in battle' },
+      { ev: 'fast', n: 1, text: 'Win a battle in 3 turns or fewer' }] },
+  { id: 'works', name: 'Thunder Works', x: 60, y: 27, lv: [19, 22], sky: ['#4b5578', '#e8a85c'], ground: '#6d6f7d',
+    blurb: 'An old power plant that never quite switched off.',
+    spawns: ['bulbird', 'boltick', 'magmug', 'cindram', 'patchcat'], trainers: ['Engineer Watt', 'Rocker Zed', 'Welder Pim'],
+    leader: { name: 'Chief Volta', badge: 'Spark Badge', icon: '⚡', team: [['ampbeetle', 24], ['cauldroar', 24], ['chandelark', 25]], say: 'I run on nine thousand volts and no sleep. Let’s go!' },
+    challenges: [
+      { ev: 'catchType', type: 'spark', n: 1, text: 'Catch a Spark creature' },
+      { ev: 'have', what: 'evolved', n: 1, text: 'Have a grown-up creature on your team' },
+      { ev: 'super', n: 8, text: 'Land 8 strong ▲ hits (try Stone)' }] },
+  { id: 'hollow', name: 'Whisper Hollow', x: 76, y: 64, lv: [25, 28], sky: ['#3a2b5c', '#a884b8'], ground: '#4d4468',
+    blurb: 'The fog knows your name. It is probably fine.',
+    spawns: ['umbrolly', 'dreamcap', 'maskit', 'acornip'], trainers: ['Medium Ivy', 'Dreamer Sol', 'Lanternist Nim'],
+    leader: { name: 'Seer Morwen', badge: 'Lantern Badge', icon: '🏮', team: [['somnishroom', 30], ['masquerare', 31], ['gloombrella', 32]], say: 'I have already seen how this ends. Have you?' },
+    challenges: [
+      { ev: 'catchType', type: 'shade', n: 1, text: 'Catch a Shade creature' },
+      { ev: 'status', n: 8, text: 'Burn, poison or weaken foes 8 times (Ember, Shade, Spark)' },
+      { ev: 'flawless', n: 2, text: 'Win 2 battles with nobody fainting' }] },
+  { id: 'summit', name: 'Crown Summit', x: 90, y: 24, lv: [32, 35], sky: ['#8fb8ee', '#fdf3f3'], ground: '#dfe8f2',
+    blurb: 'Above the clouds, only champions and dragons.',
+    spawns: ['noodrake', 'yakumulus', 'cairnhound', 'galekite', 'velvane'], trainers: ['Ace Rhea', 'Ace Corin', 'Wyrm Tamer Yu'],
+    leader: { name: 'Champion Aurel', badge: 'Crown', icon: '👑', team: [['leviajel', 37], ['pyrram', 37], ['yakumulus', 38], ['skywyrm', 40]], say: 'Every road ends here. Every legend starts here. Show me yours.' },
+    challenges: [
+      { ev: 'catchType', type: 'wyrm', n: 1, text: 'Catch a Wyrm creature' },
+      { ev: 'have', what: 'dex', n: 15, text: 'Record 15 creatures in your Almanac' },
+      { ev: 'trainer', n: 2, text: 'Win 2 ace trainer duels' }] },
+];

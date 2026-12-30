@@ -1,0 +1,447 @@
+// Screens, saving and game flow.
+const $ = s => document.querySelector(s);
+const app = $('#app'), modalEl = $('#modal');
+const SAVE = 'wildfold-save-1';
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const wait = ms => new Promise(r => setTimeout(r, FAST ? 0 : ms));
+let FAST = false; // tests can switch this on to skip animation pauses
+let S = null, B = null, busy = false, acts = {}, binderTab = 'team', draft = null;
+
+// --- saving -----------------------------------------------------------------
+const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch { toast('Could not save on this device'); } };
+const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)); } catch { return null; } };
+function newGame(name, starter) {
+  S = { name, next: 1, mons: [], team: [], coins: 60, charms: { paper: 6, silver: 0, gold: 0 },
+    items: { tonic: 2, notes: 1 }, eq: ['tonic', 'tonic', 'notes'], unlocked: 0, area: 0, badges: [], prog: {}, seen: {}, caught: {}, sound: true, tips: {}, starter };
+  addMon(starter, 5); save();
+}
+const monOf = uid => S.mons.find(x => x.uid === uid);
+const team = () => S.team.map(monOf);
+function addMon(sp, lvl) {
+  S.seen[sp] = S.caught[sp] = 1;
+  const old = S.mons.find(x => x.sp === sp);
+  if (old) { old.star = Math.min(5, old.star + 1); if (lvl > old.lvl) { old.lvl = lvl; old.xp = 0; } return { mon: old, dupe: true }; }
+  const mon = { uid: S.next++, sp, lvl, xp: 0, star: 0 };
+  S.mons.push(mon); if (S.team.length < 3) S.team.push(mon.uid);
+  return { mon };
+}
+const dexCount = () => Object.keys(S.caught).length;
+
+// --- challenges --------------------------------------------------------------
+const prog = a => S.prog[a.id] ||= a.challenges.map(() => 0);
+function chVal(a, i) {
+  const c = a.challenges[i];
+  if (c.ev !== 'have' || prog(a)[i] >= c.n) return Math.min(c.n, prog(a)[i]);
+  const v = c.what === 'dex' ? dexCount() : team().some(x => Object.values(SPECIES).some(s => s.evoTo === x.sp)) ? 1 : 0;
+  return Math.min(c.n, v);
+}
+const chDone = (a, i) => chVal(a, i) >= a.challenges[i].n;
+const allDone = a => a.challenges.every((_, i) => chDone(a, i));
+function bump(ev, n = 1, type) {
+  const a = AREAS[S.area]; if (!n || S.badges.includes(a.id)) return;
+  a.challenges.forEach((c, i) => {
+    if (c.ev !== ev || (c.type && c.type !== type) || chDone(a, i)) return;
+    prog(a)[i] = Math.min(c.n, prog(a)[i] + n);
+  });
+}
+function settleChallenges(before) { // pays out anything finished since `before`
+  const a = AREAS[S.area];
+  a.challenges.forEach((c, i) => {
+    if (!before[i] && chDone(a, i)) {
+      prog(a)[i] = c.n; const coins = 25 + S.area * 10; S.coins += coins; S.charms.paper += 2;
+      toast(`Challenge complete: ${c.text}. +${coins} coins, +2 Paper Charms`); sfx('win');
+    }
+  });
+}
+const doneList = () => AREAS[S.area].challenges.map((_, i) => chDone(AREAS[S.area], i) && prog(AREAS[S.area])[i] >= AREAS[S.area].challenges[i].n);
+
+// --- sound --------------------------------------------------------------------
+let ac;
+function sfx(k) {
+  if (!S || !S.sound || FAST) return;
+  const T = { play: [[330, .06]], hit: [[150, .1, 'square']], big: [[110, .16, 'sawtooth'], [80, .14, 'sawtooth']], block: [[420, .05, 'triangle'], [300, .08, 'triangle']],
+    heal: [[520, .08], [660, .1]], win: [[523, .1], [659, .1], [784, .2]], lose: [[300, .15], [240, .15], [180, .3]], flip: [[600, .04], [800, .04]], shake: [[220, .06, 'triangle']], caught: [[440, .09], [554, .09], [659, .09], [880, .24]] }[k];
+  try {
+    ac ||= new (window.AudioContext || window.webkitAudioContext)(); let at = ac.currentTime;
+    for (const [f, d, w] of T) {
+      const o = ac.createOscillator(), g = ac.createGain(); o.type = w || 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(.07, at); g.gain.exponentialRampToValueAtTime(.001, at + d);
+      o.connect(g).connect(ac.destination); o.start(at); o.stop(at + d); at += d * .85;
+    }
+  } catch { /* sound is optional */ }
+}
+
+// --- shared pieces ---------------------------------------------------------------
+const btn = (act, label, cls = '', arg = '', off = false) => `<button class="btn ${cls}" data-act="${act}" data-arg="${arg}" ${off ? 'disabled' : ''}>${label}</button>`;
+const typeTag = ty => `<span class="tag" style="--c:${TYPES[ty].d}">${TYPES[ty].icon} ${TYPES[ty].name}</span>`;
+const stars = n => n ? `<span class="stars" title="Bond ${n}">${'★'.repeat(n)}</span>` : '';
+const charmIcon = k => `<i class="charm" style="--c:${CHARMS[k].c}"></i>`;
+function monCard(mon, { cls = '', act = '', hp } = {}) {
+  const sp = SPECIES[mon.sp], ty = TYPES[sp.type], mx = maxHp(mon);
+  const tag = act ? 'button' : 'div';
+  return `<${tag} class="mon ${cls} r${sp.rarity}" style="--c:${ty.c};--d:${ty.d}" ${act ? `data-act="${act}" data-arg="${mon.uid || mon.sp}"` : ''}>
+    <span class="mon-top"><b>${sp.name}</b><span>Lv ${mon.lvl}</span></span>
+    <span class="mon-art">${art(mon.sp)}</span>
+    ${hp ? `<span class="bar"><i style="width:100%"></i></span><span class="mon-low"><span class="hpnum">${mx}/${mx}</span><span>${ty.icon}</span></span>`
+      : `<span class="mon-low"><span>♥ ${mx}</span><span>${ty.icon} ${ty.name}</span></span>`}${stars(mon.star)}</${tag}>`;
+}
+function modal(html, cls = '') {
+  modalEl.innerHTML = `<div class="sheet ${cls}" role="dialog" aria-modal="true">${html}</div>`; modalEl.hidden = false;
+  modalEl.querySelector('button:not(:disabled), input')?.focus({ preventScroll: true });
+}
+const closeModal = () => { modalEl.hidden = true; modalEl.innerHTML = ''; };
+const ask = (html, buttons, cls) => new Promise(res => {
+  modal(html + `<div class="row">${buttons.map(([v, label, c]) => btn('answer', label, c || '', v)).join('')}</div>`, cls);
+  acts.answer = v => { closeModal(); res(v); };
+});
+function toast(msg) {
+  const d = document.createElement('div'); d.textContent = msg; $('#toasts').append(d); setTimeout(() => d.remove(), 4200);
+}
+function effText(d, val) { // val(kind, base) gives the live number when known
+  const v = val || ((k, n) => n), a = [];
+  if (d.pow) a.push(`Hit ${v('pow', d.pow)}`);
+  if (d.blk) a.push(`Shield ${v('blk', d.blk)}`);
+  if (d.heal) a.push(`Heal ${v('heal', d.heal)}`);
+  if (d.healPct) a.push(`Heal ${d.healPct * 100}%`);
+  if (d.burn) a.push(`Burn ${d.burn}`);
+  if (d.psn) a.push(`Poison ${d.psn}`);
+  if (d.weak) a.push(`Weaken ${d.weak}`);
+  if (d.boost) a.push(`Power +${d.boost}`);
+  if (d.energy) a.push(`Energy +${d.energy}`);
+  if (d.draw) a.push(`Draw ${d.draw}`);
+  if (d.revive) a.push(`Wake a fainted friend`);
+  return a.join('<br>');
+}
+
+// --- title and starter ---------------------------------------------------------------
+function title() {
+  const old = load();
+  app.className = 'title'; app.innerHTML = `
+    <div class="title-cards" aria-hidden="true">${['narlet', 'cindram', 'acornip'].map((s, i) => `<div class="tc t${i}">${monCard({ sp: s, lvl: 5, star: 0 })}</div>`).join('')}</div>
+    <h1>Wildfold</h1><p>Unfold a partner. Befriend the wild. Climb to the Crown.</p>
+    <div class="row">${old ? btn('resume', `Continue as ${esc(old.name)}`, 'main') : ''}${btn('begin', old ? 'New game' : 'Start your journey', old ? '' : 'main')}</div>`;
+}
+acts.resume = () => { S = load(); home(); };
+acts.begin = async () => {
+  if (load() && await ask('<h2>Start over?</h2><p>Your current save will be replaced once you choose a partner.</p>', [['no', 'Keep my save', 'main'], ['yes', 'Start over']]) !== 'yes') return;
+  starter();
+};
+const STARTERS = {
+  acornip: 'Steady and stubborn. Heals while it fights. Good for a calm first journey.',
+  cindram: 'Warm wool, hot temper. Hits hard and leaves foes burning.',
+  narlet: 'Small horn, big plans. Shields and strikes in the same breath.',
+};
+function starter() {
+  let sel = null; app.className = 'starter';
+  const draw = () => {
+    const nm = $('#nm')?.value || '';
+    app.innerHTML = `<h1>Choose your first partner</h1><p>They stay with you for the whole journey, and grow twice along the way.</p>
+    <div class="starters">${Object.keys(STARTERS).map(s => `<div class="pickme ${sel === s ? 'on' : ''}">${monCard({ sp: s, lvl: 5, star: 0 }, { act: 'choose' })}<p>${STARTERS[s]}</p></div>`).join('')}</div>
+    <form id="go"><label>Your name <input id="nm" maxlength="14" autocomplete="off" placeholder="Robin" value="${esc(nm)}"></label>
+    <button class="btn main" ${sel ? '' : 'disabled'}>${sel ? `Set off with ${SPECIES[sel].name}` : 'Pick a partner'}</button></form>`;
+    $('#go').onsubmit = ev => { ev.preventDefault(); if (!sel) return; newGame($('#nm').value.trim() || 'Robin', sel); sfx('caught'); home(); help(); };
+  };
+  acts.choose = s => { sel = s; draw(); }; draw();
+}
+function help() {
+  modal(`<h2>How to play</h2><ul class="help">
+    <li><b>Your deck is your team.</b> Up to 3 creatures each add their own move cards. Trainer cards join in too.</li>
+    <li><b>You get 3 energy a turn.</b> Spend it on cards, then end your turn. The foe’s next move is always shown.</li>
+    <li><b>Play a teammate’s card to swap them in.</b> The first swap each turn is free, later swaps cost 1 extra.</li>
+    <li><b>Elements matter.</b> ▲ means a strong hit, ▼ a weak one. Whoever is in front takes the foe’s hit.</li>
+    <li><b>To catch a wild creature,</b> tire it out, then throw a charm (1 energy).</li>
+    <li><b>Finish an area’s 3 challenges</b> to face its leader and open the next area.</li></ul>
+    <div class="row">${btn('close', 'Got it', 'main')}</div>`);
+}
+acts.close = closeModal; acts.help = help;
+
+// --- map ---------------------------------------------------------------------------
+function topbar() {
+  return `<header class="top"><b class="who">${esc(S.name)}</b><span class="badges">${AREAS.map(a => `<i class="${S.badges.includes(a.id) ? 'got' : ''}" title="${a.leader.badge}">${a.leader.icon}</i>`).join('')}</span>
+    <span class="purse">🪙 ${S.coins}</span><span class="purse">${Object.keys(CHARMS).map(k => `${charmIcon(k)}${S.charms[k]}`).join(' ')}</span>
+    <nav>${btn('binder', 'Cards')}${btn('shop', 'Shop')}${btn('help', 'Help')}${btn('mute', S.sound ? 'Sound on' : 'Sound off')}</nav></header>`;
+}
+acts.mute = () => { S.sound = !S.sound; save(); home(); };
+function mapSvg() {
+  const pts = AREAS.map(a => [a.x * 10, a.y * 4]);
+  let d = `M${pts[0]}`; for (let i = 1; i < pts.length; i++) { const [x0, y0] = pts[i - 1], [x, y] = pts[i], mx = (x0 + x) / 2; d += ` C${mx} ${y0} ${mx} ${y} ${x} ${y}`; }
+  const tree = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 0 L-13 0 L0 -34Z" fill="#4f9a56"/><path d="M0 0 L13 0 L0 -34Z" fill="#3c7f49"/></g>`;
+  const peak = (x, y, s, a, b, snow) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 0 L-50 0 L0 -90Z" fill="${a}"/><path d="M0 0 L50 0 L0 -90Z" fill="${b}"/>${snow ? '<path d="M0 -90 L-18 -58 L-6 -64 L0 -54Z" fill="#fff"/><path d="M0 -90 L18 -58 L6 -66 L0 -54Z" fill="#dbe6f2"/>' : ''}</g>`;
+  return `<svg viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true"><rect width="1000" height="400" fill="#5fb0c9"/>
+    <path d="M0 40 L160 0 L1000 0 L1000 400 L560 400 L520 330 L400 340 L340 400 L0 400Z" fill="#f0dfa9"/><path d="M0 60 L170 10 L1000 0 L1000 385 L590 385 L545 300 L390 300 L320 385 L0 385Z" fill="#9ccc77"/>
+    <path d="M150 0 L390 0 L370 180 L200 190Z" fill="#c4a983"/><path d="M500 0 L720 0 L700 170 L520 180Z" fill="#a9adbb"/><path d="M660 200 L880 190 L870 350 L680 360Z" fill="#8677a8"/><path d="M800 0 L1000 0 L1000 190 L830 170Z" fill="#e4ecf5"/>
+    ${peak(200, 80, .8, '#a58763', '#876b4b')}${peak(330, 70, .7, '#a58763', '#876b4b')}${peak(840, 130, .8, '#b9c8dc', '#93a6c0', 1)}${peak(970, 180, .8, '#b9c8dc', '#93a6c0', 1)}
+    ${[[40, 330], [70, 350], [190, 340], [180, 230], [30, 200], [230, 300]].map(([x, y]) => tree(x, y)).join('')}${[[690, 330], [830, 330], [850, 260], [690, 240]].map(([x, y]) => `<g style="filter:hue-rotate(150deg) brightness(.7)">${tree(x, y, 1.2)}</g>`).join('')}
+    <path d="M530 70 L530 30 L548 30 L548 50 L570 36 L570 50 L592 36 L592 70Z" fill="#646a7e"/><path d="M400 370 q12 -10 24 0 t24 0 M480 380 q12 -10 24 0 t24 0" stroke="#fff9" stroke-width="4" fill="none"/>
+    <path d="${d}" fill="none" stroke="#fff8e6" stroke-width="12" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#c98f5a" stroke-width="4" stroke-dasharray="2 14" stroke-linecap="round"/></svg>`;
+}
+function home() {
+  B = null; busy = false; const before = doneList(); settleChallenges(before); save();
+  const a = AREAS[S.area], won = S.badges.includes(a.id), ready = allDone(a), crowned = S.badges.includes('summit');
+  app.className = 'home'; app.innerHTML = topbar() + `
+  <section class="map">${mapSvg()}${AREAS.map((x, i) => `<button class="node ${i === S.area ? 'on' : ''} ${S.badges.includes(x.id) ? 'done' : ''}" style="left:${x.x}%;top:${x.y}%" data-act="area" data-arg="${i}" ${i > S.unlocked ? 'disabled' : ''}><i>${i > S.unlocked ? '🔒' : x.leader.icon}</i><span>${x.name}</span></button>`).join('')}</section>
+  <section class="panel"><div class="place"><h2>${a.name}</h2><p>${a.blurb} Wild creatures are level ${a.lv.join(' to ')}.</p>
+    <div class="acts">${btn('explore', 'Explore the wild', 'main')}${btn('duel', 'Trainer duel')}${btn('leader', won ? `Rematch ${a.leader.name}` : `Face ${a.leader.name}`, ready && !won ? 'main hot' : '', '', !ready)}
+    ${crowned && a.id === 'summit' && !S.caught.origarch ? btn('legend', 'Follow the paper trail', 'main hot') : ''}</div></div>
+  <div class="chal"><h3>${won ? `${a.leader.badge} earned` : 'Challenges'}</h3><ul>${a.challenges.map((c, i) => `<li class="${chDone(a, i) ? 'ok' : ''}"><span>${c.text}</span><b>${chDone(a, i) ? '✓' : `${chVal(a, i)}/${c.n}`}</b><i style="width:${100 * chVal(a, i) / c.n}%"></i></li>`).join('')}</ul></div>
+  <div class="myteam"><h3>Your team</h3><div>${team().map(x => monCard(x, { cls: 'small', act: 'detail' })).join('')}</div></div></section>`;
+}
+acts.home = home;
+acts.area = i => { S.area = +i; home(); };
+
+// --- encounters ----------------------------------------------------------------------
+const rollSpawn = a => { const w = a.spawns.flatMap(s => Array([0, 6, 4, 2][SPECIES[s].rarity]).fill(s)); return pick(w); };
+const lvlIn = a => a.lv[0] + Math.floor(Math.random() * (a.lv[1] - a.lv[0] + 1));
+acts.explore = () => {
+  const a = AREAS[S.area]; const used = new Set();
+  const cards = [0, 1, 2].map(() => {
+    if (Math.random() < .12 && !used.has('gift')) { used.add('gift'); return { gift: true }; }
+    let sp; for (let i = 0; i < 12; i++) { sp = rollSpawn(a); if (!used.has(sp)) break; } used.add(sp); return { sp, lvl: lvlIn(a) };
+  });
+  modal(`<h2>Something rustles…</h2><p>Three tracks, three cards. Turn one over.</p><div class="tracks">${cards.map((c, i) => {
+    const s = c.sp && SPECIES[c.sp]; return `<button class="back" data-act="flip" data-arg="${i}"><i>${c.gift ? '🎁' : TYPES[s.type].icon}</i><b>${c.gift ? 'Lost satchel' : S.seen[c.sp] ? s.name : 'Unknown'}</b><span>${c.gift ? 'A small find' : `${TYPES[s.type].name}, ${RARITY[s.rarity].toLowerCase()}${S.caught[c.sp] ? ', befriended' : ''}`}</span></button>`;
+  }).join('')}</div><div class="row">${btn('close', 'Head back')}</div>`, 'wide');
+  acts.flip = async i => {
+    const c = cards[i]; sfx('flip'); acts.flip = () => {};
+    if (c.gift) {
+      const coins = 25 + S.area * 15, k = Math.random() < .3 ? 'silver' : 'paper', n = k === 'paper' ? 3 : 1; S.coins += coins; S.charms[k] += n; save();
+      await ask(`<h2>Lost satchel</h2><p>Inside: ${coins} coins and ${n} ${CHARMS[k].name}${n > 1 ? 's' : ''}.</p>`, [['ok', 'Lucky!', 'main']]); return home();
+    }
+    closeModal(); startBattle('wild', [{ sp: c.sp, lvl: c.lvl, star: 0 }], `A wild ${SPECIES[c.sp].name} unfolds!`);
+  };
+};
+acts.duel = () => {
+  const a = AREAS[S.area], n = S.area > 2 ? 3 : 2, who = pick(a.trainers);
+  startBattle('trainer', Array.from({ length: n }, () => ({ sp: pick(a.spawns.filter(s => s !== 'bubblob')), lvl: lvlIn(a), star: 0 })), `${who} wants to duel!`, who);
+};
+acts.leader = async () => {
+  const L = AREAS[S.area].leader;
+  const go = await ask(`<h2>${L.name}</h2><p class="say">“${L.say}”</p><div class="foes">${L.team.map(([sp, lvl]) => monCard({ sp, lvl, star: 0 }, { cls: 'small' })).join('')}</div>`, [['go', 'Accept the duel', 'main'], ['no', 'Not yet']], 'wide');
+  if (go === 'go') startBattle('boss', L.team.map(([sp, lvl]) => ({ sp, lvl, star: 0 })), `${L.name} steps forward.`, L.name);
+};
+acts.legend = () => startBattle('wild', [{ sp: 'origarch', lvl: 48, star: 0 }], 'The first fold. Origarch looks at you.');
+
+// --- battle screen -----------------------------------------------------------------------
+async function startBattle(kind, foes, intro, who) {
+  foes.forEach(f => S.seen[f.sp] = 1); save(); closeModal();
+  B = new Battle({ team: team(), items: S.eq, foes, kind }); B.who = who; const a = AREAS[S.area];
+  app.className = 'battle'; app.innerHTML = `<section class="field" style="--s1:${a.sky[0]};--s2:${a.sky[1]};--g:${a.ground}">
+    <div class="log" role="status" aria-live="polite">${intro}</div>${btn('flee', kind === 'wild' ? 'Run away' : 'Give up', 'flee')}
+    <div class="side me"><div class="slot" id="me"></div><div class="stat" id="mestat"></div><div class="bench" id="bench"></div></div>
+    <div class="side foe"><div class="intent" id="intent"></div><div class="slot" id="foe"></div><div class="stat" id="foestat"></div><div class="pips" id="pips"></div></div></section>
+    <section class="tray"><div class="left"><div class="orb" id="orb"></div><small id="piles"></small></div><div class="hand" id="hand"></div>
+    <div class="right">${btn('end', 'End turn', 'main')}<div id="charms"></div></div></section>`;
+  const ev = B.start(); shown = { me: null, foe: null }; paint(ev[0].s); hand(); await wait(500);
+  if (!S.tips.battle) { S.tips.battle = 1; save(); log('Click a card to play it. Match your shield to the hit shown above the foe.'); }
+}
+let shown = {};
+const log = tx => { const el = $('.log'); if (el) el.textContent = tx; };
+const STAT = { burn: ['🔥', 'Burn: takes damage each turn'], psn: ['☠️', 'Poison: takes damage each turn'], weak: ['💫', 'Weakened: hits for half'] };
+const statHtml = (u, block, boost) => (block ? `<span class="shield" title="Shield">🛡️ ${block}</span>` : '') + (boost ? `<span title="Extra power this battle">💪 +${boost}</span>` : '')
+  + Object.keys(STAT).filter(k => u[k]).map(k => `<span title="${STAT[k][1]}">${STAT[k][0]} ${u[k]}</span>`).join('');
+function paint(s) {
+  for (const [side, i, list, us] of [['me', s.active, B.team, s.team], ['foe', s.foe, B.foes, s.foes]]) {
+    const slot = $('#' + side); if (!slot) return;
+    if (shown[side] !== i) { slot.innerHTML = monCard(list[i].mon, { hp: true, cls: 'enter' }); shown[side] = i; }
+    const u = us[i], pc = 100 * u.hp / u.max, bar = slot.querySelector('.bar i');
+    bar.style.width = pc + '%'; bar.className = pc < 25 ? 'low' : pc < 55 ? 'mid' : ''; slot.querySelector('.hpnum').textContent = `${u.hp}/${u.max}`;
+    $(`#${side}stat`).innerHTML = statHtml(u, side === 'me' ? s.block : s.foeBlock, side === 'me' ? s.boost : 0);
+  }
+  $('#bench').innerHTML = B.team.map((u, i) => i === s.active ? '' : `<div class="mini ${s.team[i].hp <= 0 ? 'out' : ''}" title="${u.sp.name} ${s.team[i].hp}/${s.team[i].max}" style="--c:${TYPES[u.sp.type].c}">${art(u.mon.sp)}<span class="bar"><i style="width:${100 * s.team[i].hp / s.team[i].max}%"></i></span></div>`).join('');
+  $('#pips').innerHTML = B.foes.length > 1 ? s.foes.map(f => `<i class="${f.hp > 0 ? '' : 'out'}"></i>`).join('') : '';
+  $('#orb').innerHTML = `<b>${s.energy}</b><span>energy</span>`;
+}
+function intentUi() {
+  const i = B.intent, el = $('#intent'); if (!el) return;
+  if (B.over) { el.innerHTML = ''; return; }
+  const n = B.intentDamage(), ef = effect(B.opp.sp.type, B.me.sp.type), left = Math.max(0, n - B.block);
+  el.innerHTML = `<small>Next: ${i.label}</small>${n ? `<b class="${i.k === 'heavy' ? 'heavy' : ''}">⚔️ ${n}${ef > 1 ? ' ▲' : ef < 1 ? ' ▼' : ''}</b>` : '<b>Nothing much</b>'}${i.blk ? '<b>🛡️</b>' : ''}${i.psn ? '<b>☠️</b>' : ''}${n && B.block ? `<small>${left ? `${left} gets through` : 'Fully blocked'}</small>` : ''}`;
+}
+function cardHtml(c, i, n) {
+  const d = B.def(c), item = c.owner < 0, u = item ? null : B.team[c.owner], ty = item ? null : TYPES[u.sp.type], cost = B.cost(c);
+  const ef = !item && d.pow ? effect(u.sp.type, B.opp.sp.type) : 1;
+  const val = (k, x) => k === 'pow' ? `<b>${B.attackDamage(c)}</b>${ef > 1 ? '<em class="up">▲</em>' : ef < 1 ? '<em class="dn">▼</em>' : ''}` : k === 'blk' ? `<b>${item ? Math.round(x * scale(B.me.mon.lvl)) : B.guard(u, x)}</b>` : k === 'heal' ? Math.round(B.power(u, x)) : x;
+  const mid = i - (n - 1) / 2;
+  return `<button class="card ${B.canPlay(c) ? '' : 'no'} ${item ? 'item' : ''}" data-act="play" data-arg="${c.uid}" style="--c:${item ? '#f3e6c4' : ty.c};--d:${item ? '#8a6a34' : ty.d};--rot:${mid * 2.2}deg;--dy:${Math.abs(mid) * 4}px">
+    <span class="cost ${cost > d.cost ? 'more' : ''}">${cost}</span><span class="cname">${d.name}</span><span class="cart">${item ? `<i>${d.icon}</i>` : art(u.mon.sp)}</span>
+    <span class="ctext">${effText(d, val)}</span>${!item && c.owner !== B.active ? '<span class="swap">swaps in</span>' : ''}</button>`;
+}
+function hand() {
+  if (!B || !$('#hand')) return;
+  $('#hand').innerHTML = B.hand.map((c, i) => cardHtml(c, i, B.hand.length)).join('');
+  $('#piles').textContent = `Deck ${B.draw.length}, used ${B.discard.length}`;
+  $('#charms').innerHTML = B.kind !== 'wild' ? '' : Object.keys(CHARMS).filter(k => S.charms[k] || k === 'paper').map(k => btn('throw', `${charmIcon(k)}<span>×${S.charms[k]}</span><b>${Math.round(100 * B.catchChance(k))}%</b>`, 'throw', k, !S.charms[k] || B.energy < 1)).join('');
+  $('#charms').querySelectorAll('button').forEach(b => b.title = `${CHARMS[b.dataset.arg].name}: catch chance`);
+  intentUi();
+}
+function pop(side, text, cls = '') {
+  const el = $('#' + side); if (!el) return; const d = document.createElement('div'); d.className = 'pop ' + cls; d.innerHTML = text; el.append(d); setTimeout(() => d.remove(), 900);
+}
+function anim(side, cls, ms = 380) { const el = $(`#${side} .mon`); if (!el) return; el.classList.remove('enter', cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), ms); }
+async function run(events) {
+  if (!events) return; const b = B; busy = true; app.classList.add('busy');
+  for (const x of events) {
+    if (B !== b) return; const me = B.team[x.s.active].sp.name, foe = B.foes[x.s.foe].sp.name;
+    if (x.t !== 'charm') paint(x.s);
+    switch (x.t) {
+      case 'swap': log(`${me} jumps in!`); sfx('flip'); await wait(260); break;
+      case 'play': { const d = B.def(x.card); log(x.card.owner < 0 ? `You use ${d.name}.` : `${me} uses ${d.name}!`); sfx('play'); if (d.pow) anim('me', 'lunge'); await wait(170); break; }
+      case 'hitFoe': case 'hitMe': {
+        const side = x.t === 'hitFoe' ? 'foe' : 'me'; anim(side, 'hurt'); sfx(x.n ? x.eff > 1 ? 'big' : 'hit' : 'block');
+        pop(side, x.n ? `−${x.n}` : 'Blocked', x.eff > 1 && x.n ? 'crit' : ''); if (x.eff > 1 && x.n) log('A strong hit!'); await wait(380); break; }
+      case 'block': pop('me', `🛡️ +${x.n}`, 'good'); sfx('block'); await wait(200); break;
+      case 'foeBlock': pop('foe', `🛡️ +${x.n}`, 'good'); sfx('block'); await wait(260); break;
+      case 'heal': pop('me', `+${x.n}`, 'good'); sfx('heal'); await wait(260); break;
+      case 'boost': pop('me', `Power +${x.n}`, 'good'); await wait(200); break;
+      case 'revive': log(`${B.team[x.who].sp.name} is back on their feet!`); sfx('heal'); await wait(400); break;
+      case 'status': pop(x.foe ? 'foe' : 'me', `${STAT[x.k][0]} +${x.n}`); await wait(260); break;
+      case 'tick': pop(x.foe ? 'foe' : 'me', `${STAT[x.k][0]} −${x.n}`); sfx('hit'); await wait(380); break;
+      case 'foeTurn': $('#hand').innerHTML = ''; await wait(160); break;
+      case 'foeMove': log(`${foe} uses ${x.label}!`); anim('foe', 'lungeL'); await wait(300); break;
+      case 'foeFaint': log(`${foe} folds!`); anim('foe', 'faint', 900); sfx('big'); await wait(560); break;
+      case 'meFaint': log(`${me} is worn out!`); anim('me', 'faint', 900); sfx('lose'); await wait(620); break;
+      case 'foeIn': log(`${B.who} sends out ${foe}!`); await wait(420); break;
+      case 'turn': log(`Turn ${B.turn}. Your move.`); break;
+      case 'charm': await charmAnim(x, foe); break;
+    }
+  }
+  if (B !== b) return;
+  busy = false; app.classList.remove('busy'); hand();
+  if (B.over) await finish();
+}
+async function charmAnim(x, foe) {
+  const slot = $('#foe'), card = slot.querySelector('.mon'), c = document.createElement('div');
+  c.className = 'thrown'; c.style.setProperty('--c', CHARMS[x.charm].c); slot.append(c); log(`You throw a ${CHARMS[x.charm].name}…`);
+  await wait(420); card.classList.add('shrunk');
+  for (let i = 0; i < x.shakes; i++) { await wait(380); c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); sfx('shake'); }
+  await wait(480);
+  if (x.ok) { log(`${foe} trusts you!`); c.classList.add('won'); sfx('caught'); await wait(700); }
+  else { c.remove(); card.classList.remove('shrunk'); log(x.shakes === 2 ? `So close! ${foe} slips free.` : `${foe} shakes it off.`); await wait(300); }
+  paint(x.s);
+}
+acts.play = uid => { if (!busy && B && !B.over) { const ev = B.play(+uid); if (ev) run(ev); else { log('Not enough energy for that card.'); } } };
+acts.end = () => { if (!busy && B && !B.over) run(B.endTurn()); };
+acts.throw = k => { if (busy || !B || !S.charms[k]) return; const ev = B.throwCharm(k); if (ev) { S.charms[k]--; save(); run(ev); } };
+acts.flee = async () => {
+  if (busy || !B || B.over) return;
+  if (B.kind !== 'wild' && await ask('<h2>Give up this duel?</h2><p>You keep your cards and coins, but earn nothing.</p>', [['no', 'Keep fighting', 'main'], ['yes', 'Give up']]) !== 'yes') return;
+  const before = doneList(); countBattle(); settleChallenges(before); home();
+};
+
+// --- after the battle ----------------------------------------------------------------------
+function countBattle() { for (const k of ['block', 'super', 'swap', 'status']) bump(k, B.count[k]); }
+function gainXp(total) {
+  const out = [];
+  for (const mon of S.mons) {
+    const inTeam = S.team.includes(mon.uid); let xp = Math.round(total * (inTeam ? 1 : .4)); const from = mon.lvl;
+    while (xp > 0 && mon.lvl < 50) { const need = xpNeed(mon.lvl) - mon.xp; if (xp < need) { mon.xp += xp; break; } xp -= need; mon.xp = 0; mon.lvl++; }
+    if (inTeam) out.push({ mon, from });
+  }
+  return out;
+}
+async function growUps() {
+  for (const mon of S.mons) {
+    const sp = SPECIES[mon.sp]; if (!sp.evoTo || mon.lvl < sp.evoLvl) continue;
+    const from = mon.sp; mon.sp = sp.evoTo; S.seen[mon.sp] = S.caught[mon.sp] = 1; save();
+    if (!S.team.includes(mon.uid)) { toast(`${sp.name} grew into ${SPECIES[mon.sp].name}!`); continue; }
+    sfx('caught'); await ask(`<h2>${sp.name} is refolding…</h2><div class="grow"><div class="old">${art(from)}</div><div class="new">${monCard(mon)}</div></div><p>It grew into <b>${SPECIES[mon.sp].name}</b>!</p>`, [['ok', 'Wonderful', 'main']]);
+  }
+}
+const xpRows = rows => `<ul class="xp">${rows.map(({ mon, from }) => `<li><span class="face">${art(mon.sp)}</span><b>${SPECIES[mon.sp].name}</b><span>Lv ${mon.lvl}${mon.lvl > from ? ' <em class="up">▲ up!</em>' : ''}</span><span class="bar"><i class="xpb" style="width:${100 * mon.xp / xpNeed(mon.lvl)}%"></i></span></li>`).join('')}</ul>`;
+async function finish() {
+  const b = B, a = AREAS[S.area], before = doneList(), firstBadge = b.kind === 'boss' && !S.badges.includes(a.id); await wait(350);
+  countBattle();
+  if (b.over === 'lose') {
+    sfx('lose'); const rows = gainXp(Math.round(b.foes.filter(f => f.hp <= 0).reduce((s, f) => s + xpNeed(f.mon.lvl) * .5, 6))); settleChallenges(before); save();
+    await ask(`<h2>Time to rest</h2><p>Your team is worn out, but they learned something. Everyone is healed. Try a better element match, or explore to level up.</p>${xpRows(rows)}`, [['ok', 'Back to the map', 'main']]);
+    await growUps(); return home();
+  }
+  const caught = b.over === 'caught', L = a.leader;
+  const xp = Math.round(b.foes.reduce((s, f) => s + xpNeed(f.mon.lvl) * .72, 0) * (b.kind === 'wild' ? 1 : b.kind === 'trainer' ? .75 : .85)), rows = gainXp(xp);
+  const coins = caught ? 5 : Math.round((b.kind === 'wild' ? 10 : b.kind === 'trainer' ? 28 : 70) * (1 + S.area * .35)); S.coins += coins;
+  let head = `<h2>${b.kind === 'boss' ? `${L.name} bows to you` : 'Victory!'}</h2>`;
+  if (caught) {
+    const f = b.opp, r = addMon(f.mon.sp, f.mon.lvl); bump('catch'); bump('catchType', 1, f.sp.type);
+    head = `<h2>${f.sp.name} joins you!</h2><div class="center">${monCard(r.mon, { cls: 'shine' })}</div><p>${r.dupe ? `You already know one, so your bond grows to ${r.mon.star} of 5 stars. It is stronger now.` : S.team.includes(r.mon.uid) ? 'It joined your team.' : 'It is waiting in Cards. Your team is full, so swap it in there.'}</p>`;
+  } else {
+    if (b.kind === 'trainer') bump('trainer'); if (b.turn <= 3) bump('fast'); if (!b.count.fainted) bump('flawless');
+    sfx('win');
+  }
+  if (firstBadge) { S.badges.push(a.id); S.unlocked = Math.max(S.unlocked, Math.min(AREAS.length - 1, S.area + 1)); S.charms.silver += 3; }
+  settleChallenges(before); save();
+  const badge = firstBadge ? `<p class="badge">${L.icon}<b>${L.badge}</b><span>${a.id === 'summit' ? 'You are the Champion.' : `${AREAS[S.area + 1].name} is open.`} +3 Silver Charms</span></p>` : '';
+  await ask(`${head}${badge}<p>+${coins} coins, +${xp} XP</p>${xpRows(rows)}`, [['ok', 'Continue', 'main']]);
+  await growUps();
+  if (b.kind !== 'wild') await reward();
+  if (firstBadge && a.id === 'summit') await ask(`<h2>Champion ${esc(S.name)}</h2><p>From one folded partner to the Crown. ${dexCount()} of ${Object.keys(SPECIES).length} creatures know your name.</p><div class="foes">${team().map(x => monCard(x, { cls: 'small' })).join('')}</div><p>One more thing. A trail of paper scraps leads higher up the summit…</p>`, [['ok', 'Take the Crown', 'main']], 'wide');
+  else if (firstBadge) S.area++;
+  if (b.foes[0].mon.sp === 'origarch' && caught) await ask('<h2>The first fold</h2><p>Origarch, the creature every other was folded from, walks beside you now. The rest of the Almanac is yours to fill.</p>', [['ok', 'Onward', 'main']]);
+  save(); home();
+}
+const itemCard = (k, act, extra = '') => `<button class="card item flat" data-act="${act}" data-arg="${k}" style="--c:#f3e6c4;--d:#8a6a34"><span class="cost">${ITEMS[k].cost}</span><span class="cname">${ITEMS[k].name}</span><span class="cart"><i>${ITEMS[k].icon}</i></span><span class="ctext">${effText(ITEMS[k])}</span>${extra}</button>`;
+const reward = () => new Promise(res => {
+  const pool = Object.keys(ITEMS).sort(() => Math.random() - .5).slice(0, 3);
+  modal(`<h2>Pick a trainer card</h2><p>It is yours to keep, and works once in every battle.</p><div class="tracks">${pool.map(k => itemCard(k, 'take')).join('')}</div>`, 'wide');
+  acts.take = k => { gainItem(k); save(); closeModal(); sfx('flip'); res(); };
+});
+function gainItem(k) { S.items[k] = (S.items[k] || 0) + 1; if (S.eq.length < MAX_ITEMS) S.eq.push(k); }
+
+// --- shop -----------------------------------------------------------------------------------
+acts.shop = () => {
+  const line = (k, o, icon, owned) => `<li><span class="sic">${icon}</span><span><b>${o.name}</b><small>${o.mult ? `Catch chance ×${o.mult}` : effText(o).replace(/<br>/g, ', ')}. You own ${owned}.</small></span>${btn('buy', `🪙 ${o.price}`, '', k, S.coins < o.price)}</li>`;
+  modal(`<h2>Shop <span class="purse">🪙 ${S.coins}</span></h2><ul class="shop">${Object.keys(CHARMS).map(k => line(k, CHARMS[k], charmIcon(k), S.charms[k])).join('')}${Object.keys(ITEMS).map(k => line(k, ITEMS[k], ITEMS[k].icon, S.items[k] || 0)).join('')}</ul><div class="row">${btn('home2', 'Done', 'main')}</div>`, 'wide');
+};
+acts.home2 = () => { closeModal(); home(); };
+acts.buy = k => {
+  const o = CHARMS[k] || ITEMS[k]; if (S.coins < o.price) return; S.coins -= o.price;
+  if (CHARMS[k]) S.charms[k]++; else gainItem(k);
+  save(); sfx('flip'); const y = modalEl.scrollTop; acts.shop(); modalEl.scrollTop = y; modalEl.querySelector(`[data-act=buy][data-arg=${k}]`)?.focus({ preventScroll: true });
+};
+
+// --- cards, trainer deck and almanac ----------------------------------------------------------
+acts.binder = tab => {
+  if (tab) binderTab = tab; const all = Object.values(SPECIES);
+  const tabs = [['team', 'Creatures'], ['deck', 'Trainer cards'], ['dex', `Almanac ${dexCount()}/${all.length}`]];
+  let body = '';
+  if (binderTab === 'team') body = `<h3>On your team</h3><div class="grid">${team().map(x => monCard(x, { act: 'detail' })).join('')}</div>${S.mons.length > S.team.length ? `<h3>Resting</h3><div class="grid">${S.mons.filter(x => !S.team.includes(x.uid)).sort((x, y) => y.lvl - x.lvl).map(x => monCard(x, { act: 'detail' })).join('')}</div>` : '<p>Creatures you catch will appear here.</p>'}`;
+  if (binderTab === 'deck') {
+    const spare = Object.keys(S.items).flatMap(k => Array(Math.max(0, S.items[k] - S.eq.filter(x => x === k).length)).fill(k));
+    body = `<h3>In your deck (${S.eq.length} of ${MAX_ITEMS})</h3><div class="grid">${S.eq.map(k => itemCard(k, 'unequip', '<span class="swap">take out</span>')).join('') || '<p>No trainer cards packed.</p>'}</div><h3>Spare</h3><div class="grid">${spare.map(k => itemCard(k, 'equip', '<span class="swap">pack it</span>')).join('') || '<p>No spares. Win duels or visit the shop for more.</p>'}</div>`;
+  }
+  if (binderTab === 'dex') body = `<div class="grid dex">${all.map(s => `<div class="${S.caught[s.id] ? '' : S.seen[s.id] ? 'seen' : 'unseen'}"><small>No. ${s.no}</small>${art(s.id)}<b>${S.seen[s.id] ? s.name : '???'}</b></div>`).join('')}</div>`;
+  app.className = 'binder'; app.innerHTML = `<header class="top"><nav>${btn('home', '← Map')}${tabs.map(([k, n]) => btn('binder', n, binderTab === k ? 'main' : '', k)).join('')}</nav></header><section class="pages">${body}</section>`;
+};
+acts.equip = k => { if (S.eq.length >= MAX_ITEMS) return toast(`Your deck holds ${MAX_ITEMS} trainer cards. Take one out first.`); S.eq.push(k); save(); acts.binder(); };
+acts.unequip = k => { S.eq.splice(S.eq.indexOf(k), 1); save(); acts.binder(); };
+acts.detail = async uid => {
+  const x = monOf(+uid), sp = SPECIES[x.sp], inT = S.team.includes(x.uid), cnt = {}; movesFor(x).forEach(k => cnt[k] = (cnt[k] || 0) + 1);
+  const [st, wk] = CHART[sp.type], names = l => l.map(k => TYPES[k].name).join(', ') || 'nothing';
+  const next = [x.lvl < STRONG_LVL && x.sp !== 'bubblob' && `New card at level ${STRONG_LVL}`, x.lvl >= STRONG_LVL && x.lvl < ULT_LVL && x.sp !== 'bubblob' && `New card at level ${ULT_LVL}`, sp.evoTo && `Grows up at level ${sp.evoLvl}`].filter(Boolean).join('. ');
+  const b = []; if (inT && S.team[0] !== x.uid) b.push(['lead', 'Make leader', 'main']); if (!inT) b.push(['add', S.team.length < 3 ? 'Add to team' : 'Swap onto team', 'main']); if (inT && S.team.length > 1) b.push(['drop', 'Rest']); b.push(['x', 'Close']);
+  const v = await ask(`<div class="detail">${monCard(x)}<div><p>${typeTag(sp.type)} ${RARITY[sp.rarity]}</p><p>Strong against ${names(st)}. Weak against ${names(wk)}.</p><p>XP ${x.xp}/${xpNeed(x.lvl)}. ${next}${next ? '.' : ''}</p>
+    <ul class="moves">${Object.keys(cnt).map(k => `<li><i>${MOVES[k].cost}</i><b>${MOVES[k].name}</b> ×${cnt[k]}<small>${effText(MOVES[k]).replace(/<br>/g, ', ')}</small></li>`).join('')}</ul></div></div>`, b, 'wide');
+  if (v === 'lead') S.team = [x.uid, ...S.team.filter(u => u !== x.uid)];
+  if (v === 'drop') S.team = S.team.filter(u => u !== x.uid);
+  if (v === 'add') {
+    if (S.team.length < 3) S.team.push(x.uid);
+    else {
+      const who = await ask(`<h2>Who rests instead?</h2><div class="foes">${team().map(y => monCard(y, { cls: 'small', act: 'answer' })).join('')}</div>`, [['x', 'Cancel']], 'wide');
+      if (who !== 'x') S.team = S.team.map(u => u === +who ? x.uid : u);
+    }
+  }
+  save(); if (v !== 'x') app.className === 'home' ? home() : acts.binder();
+};
+
+// --- input ------------------------------------------------------------------------------------
+document.addEventListener('click', ev => {
+  const el = ev.target.closest('[data-act]'); if (!el || el.disabled) return;
+  const f = acts[el.dataset.act]; if (f) f(el.dataset.arg);
+});
+document.addEventListener('keydown', ev => {
+  if (ev.key === 'Escape' && !modalEl.hidden && modalEl.querySelector('[data-act=close]')) return closeModal();
+  if (!B || busy || !modalEl.hidden || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if (/^[1-9]$/.test(ev.key) && B.hand[ev.key - 1]) acts.play(B.hand[ev.key - 1].uid);
+  if (ev.key.toLowerCase() === 'e') acts.end();
+});
+title();
