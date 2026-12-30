@@ -153,7 +153,7 @@ class Battle {
     const p = this.catchChance(charm); this.energy--;
     const ok = this.rng() < p;
     const shakes = ok ? 3 : Math.floor(this.rng() * 3);
-    if (ok) this.over = 'caught';
+    this.over = ok ? 'caught' : 'fled'; // one escape and it is gone
     this.emit('charm', { charm, ok, shakes });
     return this.flush();
   }
@@ -161,7 +161,7 @@ class Battle {
   offer(charm) {
     if (this.over !== 'win' || this.kind !== 'wild') return null;
     const ok = this.rng() < this.catchChance(charm);
-    if (ok) { this.over = 'caught'; this.beaten = true; }
+    if (ok) { this.over = 'caught'; this.beaten = true; } else this.escaped = true;
     this.emit('charm', { charm, ok, shakes: ok ? 3 : Math.floor(this.rng() * 3) });
     return this.flush();
   }

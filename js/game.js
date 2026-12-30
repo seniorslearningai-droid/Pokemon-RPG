@@ -176,7 +176,7 @@ function help() {
     <li><b>You get 3 energy a turn.</b> Spend it on cards, then end your turn. The foe’s next move is always shown.</li>
     <li><b>Play a teammate’s card to swap them in.</b> The first swap each turn is free, later swaps cost 1 extra.</li>
     <li><b>Elements matter.</b> ▲ means a strong hit, ▼ a weak one. Whoever is in front takes the foe’s hit.</li>
-    <li><b>To catch a wild creature,</b> tire it out and throw a charm (1 energy), or beat it and pick a star from the side bar.</li>
+    <li><b>To catch a wild creature,</b> tire it out and throw a charm (1 energy), or beat it and pick a star from the side bar. You get one throw. If it escapes, it runs away and you must find another.</li>
     <li><b>Finish an area’s 3 challenges</b> to open its gym. Beat the leader inside to cross to the next area.</li>${canFull ? '<li><b>Full screen:</b> use the button at the top, or press F at any time. Esc goes back.</li>' : ''}</ul>
     <div class="row">${btn('close', 'Got it', 'main')}</div>`);
 }
@@ -456,7 +456,7 @@ async function charmAnim(x, foe) {
     log(`You throw a ${CHARMS[x.charm].name}…`); const step = 420 + 380 * x.shakes + 480; Stage.charm(CHARMS[x.charm].c, x.shakes, x.ok, step, !!CHARMS[x.charm].star); await wait(420);
     for (let i = 0; i < x.shakes; i++) { await wait(380); sfx('shake'); } await wait(480);
     if (x.ok) { log(`${foe} trusts you!`); sfx('caught'); await wait(900); } else { log(x.shakes === 2 ? `So close! ${foe} slips free.` : `${foe} shakes it off.`); await wait(350); }
-    return paint(x.s);
+    paint(x.s); if (!x.ok) { log(`${foe} runs away!`); Stage.flee(); await wait(900); } return;
   }
   const slot = $('#foe'), card = slot.querySelector('.mon'), c = document.createElement('div');
   c.className = 'thrown'; c.style.setProperty('--c', CHARMS[x.charm].c); slot.append(c); log(`You throw a ${CHARMS[x.charm].name}…`);
@@ -465,7 +465,7 @@ async function charmAnim(x, foe) {
   await wait(480);
   if (x.ok) { log(`${foe} trusts you!`); c.classList.add('won'); sfx('caught'); await wait(700); }
   else { c.remove(); card.classList.remove('shrunk'); log(x.shakes === 2 ? `So close! ${foe} slips free.` : `${foe} shakes it off.`); await wait(300); }
-  paint(x.s);
+  paint(x.s); if (!x.ok) { log(`${foe} runs away!`); card.classList.add('faint'); await wait(700); }
 }
 acts.play = uid => { if (!busy && B && !B.over) { const ev = B.play(+uid); if (ev) run(ev); else { log('Not enough energy for that card.'); } } };
 acts.end = () => { if (!busy && B && !B.over) run(B.endTurn()); };
@@ -501,13 +501,10 @@ async function befriend(b) {
   const owned = () => Object.keys(CHARMS).filter(k => S.charms[k]), f = b.opp; if (!owned().length) { toast('No charms or stars left, so it slips away.'); return; }
   if (Stage.ok) Stage.put('foe', f.mon.sp, 1); else $('#foe .mon')?.classList.remove('faint'); log(`${f.sp.name} is worn out. Offer it a star?`);
   const bar = document.createElement('aside'); bar.id = 'starbar'; bar.setAttribute('aria-label', 'Choose a star'); app.append(bar);
-  let note = 'Choose what to throw.';
-  while (b.over === 'win' && owned().length) {
-    bar.innerHTML = `<h3>Catch ${f.sp.name}?</h3><p>${note}</p>${owned().map(k => btn('offer', `${charmIcon(k)}<span><b>${CHARMS[k].name}</b><small>${S.charms[k]} left</small></span><em>${Math.round(100 * b.catchChance(k))}%</em>`, 'offer', k)).join('')}${btn('offer', 'Let it go', '', '')}`;
-    bar.classList.remove('away'); bar.querySelector('button').focus({ preventScroll: true });
-    const k = await new Promise(done => { acts.offer = done; }); acts.offer = () => {}; bar.classList.add('away'); if (!k || B !== b) break;
-    S.charms[k]--; save(); for (const x of b.offer(k)) await charmAnim(x, f.sp.name); note = 'It slipped free. Try another?';
-  }
+  bar.innerHTML = `<h3>Catch ${f.sp.name}?</h3><p>One throw only. If it escapes, it runs away.</p>${owned().map(k => btn('offer', `${charmIcon(k)}<span><b>${CHARMS[k].name}</b><small>${S.charms[k]} left</small></span><em>${Math.round(100 * b.catchChance(k))}%</em>`, 'offer', k)).join('')}${btn('offer', 'Let it go', '', '')}`;
+  bar.querySelector('button').focus({ preventScroll: true });
+  const k = await new Promise(done => { acts.offer = done; }); acts.offer = () => {}; bar.classList.add('away');
+  if (k && B === b) { S.charms[k]--; save(); for (const x of b.offer(k)) await charmAnim(x, f.sp.name); }
   bar.remove();
 }
 async function finish() {
@@ -519,10 +516,13 @@ async function finish() {
     await ask(`<h2>Time to rest</h2><p>Your team is worn out, but they learned something. Everyone is healed. Try a better element match, or explore to level up.</p>${xpRows(rows)}`, [['ok', 'Head back', 'main']]);
     await growUps(); if (place === 'wild') return acts.leave(); return home();
   }
+  if (b.over === 'fled') {
+    sfx('lose'); settleChallenges(before); save(); await ask(`<h2>${b.opp.sp.name} ran away!</h2><p>It escaped, so this one is gone. Find another and try again. Tiring it out more, or using a better star, helps.</p>`, [['ok', 'Keep looking', 'main']]); return home();
+  }
   const caught = b.over === 'caught', L = a.leader;
   const xp = Math.round(b.foes.reduce((s, f) => s + xpNeed(f.mon.lvl) * .72, 0) * (b.kind === 'wild' ? 1 : b.kind === 'trainer' ? .75 : b.kind === 'giant' ? 2 : .85)), rows = gainXp(xp);
   const coins = caught && !b.beaten ? 5 : Math.round((b.kind === 'wild' ? 10 : b.kind === 'trainer' ? 28 : 70) * (1 + S.area * .35)); S.coins += coins;
-  let head = `<h2>${b.kind === 'boss' ? `${L.name} bows to you` : 'Victory!'}</h2>`;
+  let head = `<h2>${b.kind === 'boss' ? `${L.name} bows to you` : 'Victory!'}</h2>${b.escaped ? `<p>${b.opp.sp.name} escaped and ran away. Find another to try again.</p>` : ''}`;
   if (caught) {
     const f = b.opp, r = addMon(f.mon.sp, f.mon.lvl); bump('catch'); bump('catchType', 1, f.sp.type);
     head = `<h2>${f.sp.name} joins you!</h2><div class="center">${monCard(r.mon, { cls: 'shine', spin: 1 })}</div><p>${r.dupe ? `You already know one, so your bond grows to ${r.mon.star} of 5 stars. It is stronger now.` : S.team.includes(r.mon.uid) ? 'It joined your team.' : 'It is waiting in Cards. Your team is full, so swap it in there.'}</p>`;

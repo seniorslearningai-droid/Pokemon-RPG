@@ -157,6 +157,7 @@ const Stage = (() => {
   S3.glow = (side, type) => { const a = scene?.[side]; if (a) burst([a.pos[0], .4, a.pos[2]], type, 16, 1.6, 2.6); };
   S3.faint = side => { const a = scene?.[side]; if (!a) return; tween(560, k => { a.tip = (side === 'me' ? 1 : -1) * ease(k) * 1.45; a.k = 1 - Math.max(0, k - .6) * 2.5; }, () => { a.k = 0; burst([a.pos[0], .4, a.pos[2]], 'plain', 14, 2.5); }); };
   S3.cond = s => { if (scene?.kind === 'battle') scene.cond = s; };
+  S3.flee = () => { const f = scene?.foe; if (!f) return; tween(850, k => { f.turn = Math.min(1, k * 6) * 1.5; f.off[0] = k * k * 7; f.off[1] = Math.abs(Math.sin(k * 14)) * .5; f.k = 1 - Math.max(0, k - .8) * 5; }, () => { f.k = 0; }); };
   S3.charm = (color, shakes, ok, step, star) => { // times match the waits in game.js
     const f = scene?.foe, m = scene?.me; if (!f || !m) return; const from = mid(m), to = mid(f), o = { charm: true, star, p: [...from], c: hex(color), rot: 0, tip: 0, s: 1 }; scene.extra.push(o);
     const drop = () => { scene && (scene.extra = scene.extra.filter(x => x !== o)); };

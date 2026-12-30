@@ -16,7 +16,7 @@ An original 3D creature card RPG that runs in the browser. Turn over your first 
 - Your deck is built from your team: up to 3 creatures each add their own move cards, plus up to 6 trainer cards.
 - You get 3 energy a turn. The foe's next move is always shown.
 - Playing a teammate's card swaps them in (first swap each turn is free).
-- Tire out a wild creature, then throw a charm or star to catch it. If you beat it instead, a side bar lets you choose which one to offer. Catching one you already have raises its bond stars.
+- Tire out a wild creature, then throw a charm or star to catch it. If you beat it instead, a side bar lets you choose which one to offer. You get one throw: if the creature escapes, it runs away and you have to find another. Catching one you already have raises its bond stars.
 - Keys: `1` to `9` play a card, `E` ends the turn. `F` switches full screen on or off anywhere.
 
 ## Files
