@@ -92,13 +92,13 @@ function callsUi() {
     for (const [id, a] of Duels.asks) if (a.t && Duels.no.get(id) !== a.v && Duels.mine?.to !== id && o.person(id)?.on) list.push(['duel', id, 'wants to duel you!', 'Duel']);
     for (const id of Trade.offers.keys()) if (!(Trade.open && o.pick === id) && !(Date.now() - Trade.no.get(id) < 60000) && o.person(id)?.on) list.push(['trade', id, 'wants to trade with you!', 'Look']);
   }
-  const html = list.slice(0, 3).map(([k, id, text, yes]) => `<div><span><b>${esc(o.nameOf(id))}</b> ${text}</span>${btn(k, yes, 'main', id)}${btn('no', 'No thanks', '', `${k}:${id}`)}</div>`).join('');
+  const html = list.slice(0, 3).map(([k, id, text, yes]) => `<div><span><b>${esc(o.nameOf(id))}</b> ${text}</span>${btn(k === 'duel' ? 'duelWith' : k, yes, 'main', id)}${btn('no', 'No thanks', '', `${k}:${id}`)}</div>`).join('');
   if (html === callsNow) return; if (html.length > callsNow.length) sfx('flip'); callsNow = html; callsEl.innerHTML = html; callsEl.hidden = !html;
 }
 acts.no = arg => { const [k, id] = arg.split(':'); if (k === 'duel') Duels.refuse(id); else { Trade.no.set(id, Date.now()); callsUi(); } };
-acts.duel = id => Duels.ask(id);
+acts.duelWith = id => /* acts.duel is for trainers */ Duels.ask(id);
 acts.hello = id => {
   const p = Online.person(id); if (!p?.on) return toast('They just left.'); const lead = SPECIES[p.sp] ? `, out walking with ${SPECIES[p.sp].name}` : '';
-  modal(`<div id="hello"><h2>${esc(p.name)}</h2><p>You met ${esc(p.name)}${lead}. What would you like to do?</p><div class="row">${btn('duel', 'Duel', 'main', id)}${btn('trade', 'Trade', 'main', id)}${btn('gifts', 'Give', 'main', id)}</div><div class="row">${btn('close', 'Just say hello')}</div></div>`);
+  modal(`<div id="hello"><h2>${esc(p.name)}</h2><p>You met ${esc(p.name)}${lead}. What would you like to do?</p><div class="row">${btn('duelWith', 'Duel', 'main', id)}${btn('trade', 'Trade', 'main', id)}${btn('gifts', 'Give', 'main', id)}</div><div class="row">${btn('close', 'Just say hello')}</div></div>`);
 };
 setInterval(() => Duels.tick(), 500);
