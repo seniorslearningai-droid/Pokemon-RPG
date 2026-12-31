@@ -1,28 +1,28 @@
 # Wildfold
 
-An original 3D creature card RPG that runs in the browser. Turn over your first partner, walk around six island areas, catch and battle 72 creatures with cards, finish each area's challenges, then beat the leader inside its gym and climb to the Crown.
+An original 3D creature card RPG that runs in the browser. Its creatures are called Foldlings. Turn over your first partner, walk around six island areas, catch and battle 72 Foldlings with cards, finish each area's challenges, then beat the leader inside its gym and climb to the Crown.
 
 **To play:** visit https://seniorslearningai-droid.github.io/Pokemon-RPG/ or open `index.html` in a browser. There is nothing to install. Your progress saves on that device and browser.
 
 ## Exploring
-- You play as your lead creature. Walk with the arrow keys or WASD, or tap where you want to go. On a phone, drag to steer. `E` talks and enters.
-- **Explore the wild** opens a jumping level of floating islands, new every time. Run, double-jump (Space, or tap), bounce on mushrooms, turn over the four face-down cards to meet wild creatures, and reach the glowing gate for a prize.
-- Wild creatures also hide in tall grass and are dealt as three face-down cards. Trainers duel you, and a giant boss guards a clearing in the first five areas.
+- You play as your lead Foldling. Walk with the arrow keys or WASD, or tap where you want to go. On a phone, drag to steer. `E` talks and enters.
+- **Explore the wild** opens a jumping level of floating islands, new every time. Run, double-jump (Space, or tap), bounce on mushrooms, turn over the four face-down cards to meet wild Foldlings, and reach the glowing gate for a prize.
+- Wild Foldlings also hide in tall grass and are dealt as three face-down cards. Trainers duel you, and a giant boss guards a clearing in the first five areas.
 - Finish all three challenges to open the gym. Beat the gym trainer, then the leader, and the bridge to the next area opens.
-- Stars catch creatures. Dim Stars lie near the paths; Bright, Comet and Wonder Stars are harder to find and catch better. A Wonder Star never misses. New ones appear as you battle.
+- Stars catch Foldlings. Dim Stars lie near the paths; Bright, Comet and Wonder Stars are harder to find and catch better. A Wonder Star never misses. New ones appear as you battle.
 - Coins buy charms and trainer cards at the stall. Restart begins a new game.
 
 ## Battles
-- Your deck is built from your team: up to 3 creatures each add their own move cards, plus up to 6 trainer cards.
+- Your deck is built from your team: up to 3 Foldlings each add their own move cards, plus up to 6 trainer cards.
 - You get 3 energy a turn. The foe's next move is always shown.
 - Playing a teammate's card swaps them in (first swap each turn is free).
-- Tire out a wild creature, then throw a charm or star to catch it. If you beat it instead, a side bar lets you choose which one to offer. You get one throw: if the creature escapes, it runs away and you have to find another. Catching one you already have raises its bond stars.
+- Tire out a wild Foldling, then throw a charm or star to catch it. If you beat it instead, a side bar lets you choose which one to offer. You get one throw: if the Foldling escapes, it runs away and you have to find another. Catching one you already have raises its bond stars.
 - Keys: `1` to `9` play a card, `E` ends the turn. `F` switches full screen on or off anywhere.
 
 ## Files
-- `js/data.js`: creatures, cards, elements, areas and challenges
+- `js/data.js`: Foldlings, cards, elements, areas and challenges
 - `js/gl.js`: a small 3D engine (WebGL2, no libraries)
-- `js/models.js` and `js/newcomers.js`: the 72 creatures in 3D
+- `js/models.js` and `js/newcomers.js`: the 72 Foldlings in 3D
 - `js/stage.js`: battle arenas, island map and effects
 - `js/world.js`: the walkable areas, gyms, people and stars
 - `js/wilds.js`: the jumping levels

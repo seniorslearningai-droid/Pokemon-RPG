@@ -171,12 +171,12 @@ function starter3() {
   $('#go').onsubmit = ev => { ev.preventDefault(); if (!sel) return; newGame($('#nm').value.trim() || 'Robin', sel); sfx('caught'); home(); help(); };
 }
 function help() {
-  modal(`<h2>How to play</h2><ul class="help">${World ? '<li><b>Walk</b> with the arrow keys or WASD, or tap where you want to go. On a phone, drag to steer. Press E or the red button to talk and enter places.</li><li><b>Explore the wild</b> is a jumping level. Find the face-down cards, turn them over to meet wild creatures, and reach the glowing gate for a star. Jump with Space, twice to go higher.</li><li><b>Tall grass</b> hides wild creatures. <b>Trainers</b> with a gold gem want a duel. A red gem marks a <b>boss</b>.</li><li><b>Stars</b> catch creatures. Walk into one to pick it up. Dim Stars lie near the paths; Bright, Comet and Wonder Stars are harder to find and catch far better. A Wonder Star never misses.</li>' : ''}
-    <li><b>Your deck is your team.</b> Up to 3 creatures each add their own move cards. Trainer cards join in too.</li>
+  modal(`<h2>How to play</h2><ul class="help">${World ? '<li><b>Walk</b> with the arrow keys or WASD, or tap where you want to go. On a phone, drag to steer. Press E or the red button to talk and enter places.</li><li><b>Explore the wild</b> is a jumping level. Find the face-down cards, turn them over to meet wild Foldlings, and reach the glowing gate for a star. Jump with Space, twice to go higher.</li><li><b>Tall grass</b> hides wild Foldlings. <b>Trainers</b> with a gold gem want a duel. A red gem marks a <b>boss</b>.</li><li><b>Stars</b> catch Foldlings. Walk into one to pick it up. Dim Stars lie near the paths; Bright, Comet and Wonder Stars are harder to find and catch far better. A Wonder Star never misses.</li>' : ''}
+    <li><b>Your deck is your team.</b> Up to 3 Foldlings each add their own move cards. Trainer cards join in too.</li>
     <li><b>You get 3 energy a turn.</b> Spend it on cards, then end your turn. The foe’s next move is always shown.</li>
     <li><b>Play a teammate’s card to swap them in.</b> The first swap each turn is free, later swaps cost 1 extra.</li>
     <li><b>Elements matter.</b> ▲ means a strong hit, ▼ a weak one. Whoever is in front takes the foe’s hit.</li>
-    <li><b>To catch a wild creature,</b> tire it out and throw a charm (1 energy), or beat it and pick a star from the side bar. You get one throw. If it escapes, it runs away and you must find another.</li>
+    <li><b>To catch a wild Foldling,</b> tire it out and throw a charm (1 energy), or beat it and pick a star from the side bar. You get one throw. If it escapes, it runs away and you must find another.</li>
     <li><b>Finish an area’s 3 challenges</b> to open its gym. Beat the leader inside to cross to the next area.</li>${canFull ? '<li><b>Full screen:</b> use the button at the top, or press F at any time. Esc goes back.</li>' : ''}</ul>
     <div class="row">${btn('close', 'Got it', 'main')}</div>`);
 }
@@ -190,7 +190,7 @@ function topbar() {
 }
 // The old save stays until a new partner is picked, so closing the page by mistake loses nothing.
 acts.restart = async () => {
-  if (await ask(`<h2>Start over?</h2><p>You will pick a new first partner and begin again. Your ${S.mons.length} creature${S.mons.length > 1 ? 's' : ''}, badges, coins and stars will be gone for good.</p>`, [['no', 'Keep playing', 'main'], ['yes', 'Start over']]) !== 'yes') return;
+  if (await ask(`<h2>Start over?</h2><p>You will pick a new first partner and begin again. Your ${S.mons.length} Foldling${S.mons.length > 1 ? 's' : ''}, badges, coins and stars will be gone for good.</p>`, [['no', 'Keep playing', 'main'], ['yes', 'Start over']]) !== 'yes') return;
   place = World ? 'world' : 'map'; starter();
 };
 acts.full = async () => {
@@ -232,7 +232,7 @@ function starList(Z) {
 }
 function foundStar(t) {
   const c = CHARMS[t.k]; t.gone = 1; t.back = (S.fought || 0) + c.back; S.charms[t.k]++; save(); sfx(c.star > 2 ? 'caught' : 'flip');
-  toast(`${c.name} found! ${c.sure ? 'It never misses: any wild creature is yours.' : `Catches ${c.mult}× better than a Paper Charm.`}`);
+  toast(`${c.name} found! ${c.sure ? 'It never misses: any wild Foldling is yours.' : `Catches ${c.mult}× better than a Paper Charm.`}`);
   app.querySelector('.top').outerHTML = topbar(); const s = $('#stars'); if (s) s.textContent = starsLeft();
 }
 const starsLeft = () => { const n = (S.stars?.[AREAS[S.area].id] || []).filter(t => !t.gone).length; return n ? `★ ${n} star${n > 1 ? 's' : ''} hidden here` : 'No stars left. More appear as you battle.'; };
@@ -257,7 +257,7 @@ const travel = (i, at) => { S.area = i; S.pos = null; app.classList.add('fade');
 async function meet(n) {
   const a = AREAS[S.area], L = a.leader, won = S.badges.includes(a.id), tell = tx => ask(`<h2>${n.name}</h2><p class="say">${tx}</p>`, [['ok', 'Got it', 'main']]);
   if (n.kind === 'shop') return acts.shop();
-  if (n.kind === 'sign') return ask(`<h2>${a.name}</h2><p>${a.blurb}</p><ul class="help">${a.challenges.map((c, i) => `<li>${chDone(a, i) ? '✓' : '○'} ${c.text} (${chVal(a, i)}/${c.n})</li>`).join('')}</ul><p>Wild creatures, level ${a.lv.join(' to ')}, hide in the tall grass, and catching stars are hidden all around: look far from the paths, and behind things. Finish all three challenges and the gym will open its doors.</p>`, [['ok', 'Back to it', 'main']]);
+  if (n.kind === 'sign') return ask(`<h2>${a.name}</h2><p>${a.blurb}</p><ul class="help">${a.challenges.map((c, i) => `<li>${chDone(a, i) ? '✓' : '○'} ${c.text} (${chVal(a, i)}/${c.n})</li>`).join('')}</ul><p>Wild Foldlings, level ${a.lv.join(' to ')}, hide in the tall grass, and catching stars are hidden all around: look far from the paths, and behind things. Finish all three challenges and the gym will open its doors.</p>`, [['ok', 'Back to it', 'main']]);
   if (n.kind === 'gym') { if (!won && !allDone(a)) return tell(`The doors are shut. A note reads: “Come back when all three challenges are done. ${L.name}.”`); app.classList.add('fade'); sfx('flip'); return setTimeout(() => walk('gym'), FAST ? 0 : 260); }
   if (n.kind === 'exit') { app.classList.add('fade'); sfx('flip'); return setTimeout(() => walk('door'), FAST ? 0 : 260); }
   if (n.kind === 'next') return S.unlocked > S.area ? travel(S.area + 1, 'start') : tell(`The bridge is closed. Win the ${L.badge} from ${L.name} to cross.`);
@@ -279,7 +279,7 @@ function mapScreen() {
   const a = AREAS[S.area], won = S.badges.includes(a.id), ready = allDone(a), crowned = S.badges.includes('summit');
   app.className = 'home'; app.innerHTML = topbar() + `
   <section class="map ${Stage.ok ? 'g3' : ''}">${Stage.ok ? '' : mapSvg()}${AREAS.map((x, i) => `<button class="node ${i === S.area ? 'on' : ''} ${S.badges.includes(x.id) ? 'done' : ''}" style="left:${x.x}%;top:${x.y}%" data-act="area" data-arg="${i}" ${i > S.unlocked ? 'disabled' : ''}><i>${i > S.unlocked ? '🔒' : x.leader.icon}</i><span>${x.name}</span></button>`).join('')}</section>
-  <section class="panel"><div class="place"><h2>${a.name}</h2><p>${a.blurb} Wild creatures are level ${a.lv.join(' to ')}.</p>
+  <section class="panel"><div class="place"><h2>${a.name}</h2><p>${a.blurb} Wild Foldlings are level ${a.lv.join(' to ')}.</p>
     <div class="acts">${World ? btn('walk', S.pos ? 'Back to walking' : `Walk around ${a.name}`, 'main') : ''}${btn('explore', 'Explore the wild', World ? '' : 'main')}${World ? '' : btn('duel', 'Trainer duel') + btn('leader', won ? `Rematch ${a.leader.name}` : `Face ${a.leader.name}`, ready && !won ? 'main hot' : '', '', !ready)}
     ${!World && crowned && a.id === 'summit' && !S.caught.origarch ? btn('legend', 'Follow the paper trail', 'main hot') : ''}</div></div>
   <div class="chal"><h3>${won ? `${a.leader.badge} earned` : 'Challenges'}</h3><ul>${a.challenges.map((c, i) => `<li class="${chDone(a, i) ? 'ok' : ''}"><span>${c.text}</span><b>${chDone(a, i) ? '✓' : `${chVal(a, i)}/${c.n}`}</b><i style="width:${100 * chVal(a, i) / c.n}%"></i></li>`).join('')}</ul></div>
@@ -496,7 +496,7 @@ async function growUps() {
   }
 }
 const xpRows = rows => `<ul class="xp">${rows.map(({ mon, from }) => `<li><span class="face">${art(mon.sp)}</span><b>${SPECIES[mon.sp].name}</b><span>Lv ${mon.lvl}${mon.lvl > from ? ' <em class="up">▲ up!</em>' : ''}</span><span class="bar"><i class="xpb" style="width:${100 * mon.xp / xpNeed(mon.lvl)}%"></i></span></li>`).join('')}</ul>`;
-// After beating a wild creature, a side bar lets you choose which charm or star to offer it.
+// After beating a wild Foldling, a side bar lets you choose which charm or star to offer it.
 async function befriend(b) {
   const owned = () => Object.keys(CHARMS).filter(k => S.charms[k]), f = b.opp; if (!owned().length) { toast('No charms or stars left, so it slips away.'); return; }
   if (Stage.ok) Stage.put('foe', f.mon.sp, 1); else $('#foe .mon')?.classList.remove('faint'); log(`${f.sp.name} is worn out. Offer it a star?`);
@@ -537,9 +537,9 @@ async function finish() {
   await ask(`${head}${badge}<p>+${coins} coins, +${xp} XP</p>${xpRows(rows)}`, [['ok', 'Continue', 'main']]);
   await growUps();
   if (b.kind !== 'wild') await reward();
-  if (firstBadge && a.id === 'summit') await ask(`<h2>Champion ${esc(S.name)}</h2><p>From one folded partner to the Crown. ${dexCount()} of ${Object.keys(SPECIES).length} creatures know your name.</p><div class="foes">${team().map(x => monCard(x, { cls: 'small' })).join('')}</div><p>One more thing. A trail of paper scraps leads higher up the summit…</p>`, [['ok', 'Take the Crown', 'main']], 'wide');
+  if (firstBadge && a.id === 'summit') await ask(`<h2>Champion ${esc(S.name)}</h2><p>From one folded partner to the Crown. ${dexCount()} of ${Object.keys(SPECIES).length} Foldlings know your name.</p><div class="foes">${team().map(x => monCard(x, { cls: 'small' })).join('')}</div><p>One more thing. A trail of paper scraps leads higher up the summit…</p>`, [['ok', 'Take the Crown', 'main']], 'wide');
   else if (firstBadge && !World) S.area++;
-  if (b.foes[0].mon.sp === 'origarch' && caught) await ask('<h2>The first fold</h2><p>Origarch, the creature every other was folded from, walks beside you now. The rest of the Almanac is yours to fill.</p>', [['ok', 'Onward', 'main']]);
+  if (b.foes[0].mon.sp === 'origarch' && caught) await ask('<h2>The first fold</h2><p>Origarch, the Foldling every other was folded from, walks beside you now. The rest of the Almanac is yours to fill.</p>', [['ok', 'Onward', 'main']]);
   save(); home();
 }
 const itemCard = (k, act, extra = '') => `<button class="card item flat" data-act="${act}" data-arg="${k}" style="--c:#f3e6c4;--d:#8a6a34"><span class="cost">${ITEMS[k].cost}</span><span class="cname">${ITEMS[k].name}</span><span class="cart"><i>${ITEMS[k].icon}</i></span><span class="ctext">${effText(ITEMS[k])}</span>${extra}</button>`;
@@ -565,9 +565,9 @@ acts.buy = k => {
 // --- cards, trainer deck and almanac ----------------------------------------------------------
 acts.binder = tab => {
   if (tab) binderTab = tab; const all = Object.values(SPECIES);
-  const tabs = [['team', 'Creatures'], ['deck', 'Trainer cards'], ['dex', `Almanac ${dexCount()}/${all.length}`]];
+  const tabs = [['team', 'Foldlings'], ['deck', 'Trainer cards'], ['dex', `Almanac ${dexCount()}/${all.length}`]];
   let body = '';
-  if (binderTab === 'team') body = `<h3>On your team</h3><div class="grid">${team().map(x => monCard(x, { act: 'detail' })).join('')}</div>${S.mons.length > S.team.length ? `<h3>Resting</h3><div class="grid">${S.mons.filter(x => !S.team.includes(x.uid)).sort((x, y) => y.lvl - x.lvl).map(x => monCard(x, { act: 'detail' })).join('')}</div>` : '<p>Creatures you catch will appear here.</p>'}`;
+  if (binderTab === 'team') body = `<h3>On your team</h3><div class="grid">${team().map(x => monCard(x, { act: 'detail' })).join('')}</div>${S.mons.length > S.team.length ? `<h3>Resting</h3><div class="grid">${S.mons.filter(x => !S.team.includes(x.uid)).sort((x, y) => y.lvl - x.lvl).map(x => monCard(x, { act: 'detail' })).join('')}</div>` : '<p>Foldlings you catch will appear here.</p>'}`;
   if (binderTab === 'deck') {
     const spare = Object.keys(S.items).flatMap(k => Array(Math.max(0, S.items[k] - S.eq.filter(x => x === k).length)).fill(k));
     body = `<h3>In your deck (${S.eq.length} of ${MAX_ITEMS})</h3><div class="grid">${S.eq.map(k => itemCard(k, 'unequip', '<span class="swap">take out</span>')).join('') || '<p>No trainer cards packed.</p>'}</div><h3>Spare</h3><div class="grid">${spare.map(k => itemCard(k, 'equip', '<span class="swap">pack it</span>')).join('') || '<p>No spares. Win duels or visit the shop for more.</p>'}</div>`;

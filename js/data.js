@@ -174,7 +174,7 @@ const AREAS = [
     spawns: ['flufflit', 'hootle', 'dozemouse', 'turnipper', 'dandecub', 'bunbee'], trainers: ['Beekeeper Milo', 'Scout Tess', 'Picnicker Juno'],
     leader: { name: 'Ranger Wren', badge: 'Feather Badge', icon: '🪶', team: [['dozemouse', 6], ['hootle', 7]], say: 'The meadow tells me you listen before you leap. Show me!' },
     challenges: [
-      { ev: 'catch', n: 2, text: 'Catch 2 wild creatures' },
+      { ev: 'catch', n: 2, text: 'Catch 2 wild Foldlings' },
       { ev: 'trainer', n: 1, text: 'Win a trainer duel' },
       { ev: 'block', n: 30, text: 'Block 30 damage with shields' }] },
   { id: 'cavern', name: 'Pebble Cavern', x: 26, y: 34, lv: [8, 10], sky: ['#54465f', '#a98a72'], ground: '#7d644e',
@@ -182,7 +182,7 @@ const AREAS = [
     spawns: ['cobblet', 'kitelet', 'geosnail', 'stalagoat', 'glimmole', 'flitbell'], trainers: ['Climber Bram', 'Miner Opal', 'Caver Finn'],
     leader: { name: 'Foreman Slate', badge: 'Bedrock Badge', icon: '🪨', team: [['geosnail', 11], ['cobblet', 12], ['stalagoat', 13]], say: 'You want through? Then crack me like a boulder.' },
     challenges: [
-      { ev: 'catchType', type: 'stone', n: 1, text: 'Catch a Stone creature' },
+      { ev: 'catchType', type: 'stone', n: 1, text: 'Catch a Stone Foldling' },
       { ev: 'trainer', n: 2, text: 'Win 2 trainer duels' },
       { ev: 'super', n: 5, text: 'Land 5 strong ▲ hits (try Leaf or Tide)' }] },
   { id: 'shore', name: 'Misty Shore', x: 45, y: 66, lv: [13, 16], sky: ['#7fd0e8', '#fbe8c4'], ground: '#e8cf96',
@@ -190,23 +190,23 @@ const AREAS = [
     spawns: ['bubblob', 'crabuckle', 'quillip', 'puffloon', 'narlet', 'sippet', 'pointelle'], trainers: ['Swimmer Kai', 'Sailor Dot', 'Surfer Lani'],
     leader: { name: 'Captain Marina', badge: 'Tide Badge', icon: '🌊', team: [['puffloon', 17], ['crabastion', 18], ['quillord', 20]], say: 'The tide takes the slow ones first. Ready?' },
     challenges: [
-      { ev: 'catch', n: 2, text: 'Catch 2 wild creatures' },
-      { ev: 'swap', n: 10, text: 'Swap creatures 10 times in battle' },
+      { ev: 'catch', n: 2, text: 'Catch 2 wild Foldlings' },
+      { ev: 'swap', n: 10, text: 'Swap Foldlings 10 times in battle' },
       { ev: 'fast', n: 1, text: 'Win a battle in 3 turns or fewer' }] },
   { id: 'works', name: 'Thunder Works', x: 60, y: 27, lv: [19, 22], sky: ['#4b5578', '#e8a85c'], ground: '#6d6f7d',
     blurb: 'An old power plant that never quite switched off.',
     spawns: ['bulbird', 'boltick', 'magmug', 'cindram', 'patchcat', 'rollabolt', 'embrush'], trainers: ['Engineer Watt', 'Rocker Zed', 'Welder Pim'],
     leader: { name: 'Chief Volta', badge: 'Spark Badge', icon: '⚡', team: [['ampbeetle', 24], ['cauldroar', 24], ['chandelark', 25]], say: 'I run on nine thousand volts and no sleep. Let’s go!' },
     challenges: [
-      { ev: 'catchType', type: 'spark', n: 1, text: 'Catch a Spark creature' },
-      { ev: 'have', what: 'evolved', n: 1, text: 'Have a grown-up creature on your team' },
+      { ev: 'catchType', type: 'spark', n: 1, text: 'Catch a Spark Foldling' },
+      { ev: 'have', what: 'evolved', n: 1, text: 'Have a grown-up Foldling on your team' },
       { ev: 'super', n: 6, text: 'Land 6 strong ▲ hits (try Stone)' }] },
   { id: 'hollow', name: 'Whisper Hollow', x: 76, y: 64, lv: [25, 28], sky: ['#3a2b5c', '#a884b8'], ground: '#4d4468',
     blurb: 'The fog knows your name. It is probably fine.',
     spawns: ['umbrolly', 'dreamcap', 'maskit', 'acornip', 'waxwisp', 'strawcaw', 'belfrybat'], trainers: ['Medium Ivy', 'Dreamer Sol', 'Lanternist Nim'],
     leader: { name: 'Seer Morwen', badge: 'Lantern Badge', icon: '🏮', team: [['somnishroom', 30], ['masquerare', 31], ['gloombrella', 32]], say: 'I have already seen how this ends. Have you?' },
     challenges: [
-      { ev: 'catchType', type: 'shade', n: 1, text: 'Catch a Shade creature' },
+      { ev: 'catchType', type: 'shade', n: 1, text: 'Catch a Shade Foldling' },
       { ev: 'status', n: 6, text: 'Burn, poison or weaken foes 6 times (Ember, Shade, Spark)' },
       { ev: 'flawless', n: 2, text: 'Win 2 battles with nobody fainting' }] },
   { id: 'summit', name: 'Crown Summit', x: 90, y: 24, lv: [32, 35], sky: ['#8fb8ee', '#fdf3f3'], ground: '#dfe8f2',
@@ -214,7 +214,7 @@ const AREAS = [
     spawns: ['noodrake', 'yakumulus', 'cairnhound', 'galekite', 'velvane', 'brrcub', 'hatchling', 'manelion'], trainers: ['Ace Rhea', 'Ace Corin', 'Wyrm Tamer Yu'],
     leader: { name: 'Champion Aurel', badge: 'Crown', icon: '👑', team: [['leviajel', 37], ['pyrram', 37], ['yakumulus', 38], ['skywyrm', 40]], say: 'Every road ends here. Every legend starts here. Show me yours.' },
     challenges: [
-      { ev: 'catchType', type: 'wyrm', n: 1, text: 'Catch a Wyrm creature' },
-      { ev: 'have', what: 'dex', n: 15, text: 'Record 15 creatures in your Almanac' },
+      { ev: 'catchType', type: 'wyrm', n: 1, text: 'Catch a Wyrm Foldling' },
+      { ev: 'have', what: 'dex', n: 15, text: 'Record 15 Foldlings in your Almanac' },
       { ev: 'trainer', n: 2, text: 'Win 2 ace trainer duels' }] },
 ];
