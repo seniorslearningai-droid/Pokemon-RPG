@@ -1,6 +1,7 @@
 // Battle rules. No drawing in here, so battles can also be simulated (see tests/sim.js).
 
 const HAND = 5, ENERGY = 3;
+const CATCH_LEVEL = 30, ANY_LEVEL = ['origarch']; // wild Foldlings above this level drop to it when you try to catch them, except these
 const FOE_POWER = { wild: 1.15, trainer: 1.45, boss: 1.5, giant: 1.5 };
 const scale = l => 1 + 0.08 * (l - 1);
 const starMul = m => 1 + 0.06 * (m.star || 0);
@@ -148,9 +149,13 @@ class Battle {
     else { this.foe++; this.pickIntent(); this.emit('foeIn'); }
     return true;
   }
+  settle() { // the moment you try to catch it; it keeps the same share of its health, so your chance stays the same
+    const f = this.opp; if (f.mon.lvl <= CATCH_LEVEL || ANY_LEVEL.includes(f.mon.sp)) return;
+    const part = f.hp / f.max; f.was = f.mon.lvl; f.mon.lvl = CATCH_LEVEL; f.max = maxHp(f.mon); f.hp = part ? Math.max(1, Math.round(f.max * part)) : 0; this.emit('settle');
+  }
   throwCharm(charm) {
     if (this.over || this.kind !== 'wild' || this.energy < 1) return null;
-    const p = this.catchChance(charm); this.energy--;
+    const p = this.catchChance(charm); this.energy--; this.settle();
     const ok = this.rng() < p;
     const shakes = ok ? 3 : Math.floor(this.rng() * 3);
     this.over = ok ? 'caught' : 'fled'; // one escape and it is gone
@@ -160,7 +165,7 @@ class Battle {
   // A beaten wild creature can still be befriended, one throw at a time.
   offer(charm) {
     if (this.over !== 'win' || this.kind !== 'wild') return null;
-    const ok = this.rng() < this.catchChance(charm);
+    const ok = this.rng() < this.catchChance(charm); this.settle();
     if (ok) { this.over = 'caught'; this.beaten = true; } else this.escaped = true;
     this.emit('charm', { charm, ok, shakes: ok ? 3 : Math.floor(this.rng() * 3) });
     return this.flush();
@@ -215,4 +220,62 @@ class Battle {
     if (next < 0) { this.over = 'lose'; this.emit('over'); }
     else { this.active = next; this.emit('swap'); }
   }
+}
+
+// --- duels between two players ---------------------------------------------------------
+// Both games run the same duel from the same shuffle (rng) and only tell each other which cards were played.
+// "me" is always the player at this computer: flip() turns the table around, so one set of rules serves both sides.
+const DUEL_LEVEL = 30, DUEL_TURNS = 80;
+class Duel extends Battle {
+  // a and b are { team, items } in an order both games agree on; first = a starts; mine = we are a
+  constructor({ a, b, first, mine, rng }) {
+    const even = t => t.map(m => ({ ...m, lvl: DUEL_LEVEL }));
+    super({ team: even(a.team), items: a.items, foes: even(b.team), kind: 'duel', rng });
+    this.foeHand = []; this.foeDiscard = []; this.foeEnergy = 0; this.foeSwapped = false; this.foeBoost = 0; this.foeCount = { ...this.count };
+    this.foeDraw = this.shuffle([...this.foes.flatMap((u, i) => movesFor(u.mon).map(id => this.card(id, i))), ...b.items.map(id => this.card(id, -1))]);
+    this.myTurn = first; if (!mine) this.flip();
+  }
+  flip() {
+    for (const [x, y] of [['team', 'foes'], ['active', 'foe'], ['block', 'foeBlock'], ['boost', 'foeBoost'], ['energy', 'foeEnergy'], ['swapped', 'foeSwapped'], ['hand', 'foeHand'], ['draw', 'foeDraw'], ['discard', 'foeDiscard'], ['count', 'foeCount']]) [this[x], this[y]] = [this[y], this[x]];
+    this.myTurn = !this.myTurn; this.over = { win: 'lose', lose: 'win' }[this.over] || this.over;
+  }
+  snap() { return { ...super.snap(), foeBoost: this.foeBoost, foeEnergy: this.foeEnergy }; }
+  mirror(e) {
+    const t = { hitFoe: 'hitMe', foeFaint: 'meFaint', meFaint: 'foeFaint', block: 'foeBlock', play: 'foePlay', swap: 'foeIn', foeIn: 'swap', turn: 'theirTurn', foeTurn: 'pass' }[e.t] || e.t, s = e.s;
+    return { ...e, t, foe: !e.foe, s: { active: s.foe, foe: s.active, block: s.foeBlock, foeBlock: s.block, boost: s.foeBoost, foeBoost: s.boost, energy: s.foeEnergy, foeEnergy: s.energy, team: s.foes, foes: s.team } };
+  }
+  // the same thing, done by the player on the other side of the table
+  across(fn) { const mine = this.events; this.events = []; this.flip(); fn(); this.flip(); const ev = this.events.map(e => this.mirror(e)); this.events = mine; this.events.push(...ev); }
+  theirs(kind, uid) { let ok; this.across(() => { ok = kind === 'end' ? this.endTurn() : this.play(uid); this.events = ok || []; }); const ev = this.flush(); return ok && ev; }
+  total() { return [...this.team, ...this.foes].reduce((n, u) => n + u.hp * 7 + u.burn + u.psn * 3 + u.weak * 5, this.turn * 1000 + this.block + this.foeBlock); } // equal in both games, or something went wrong
+
+  start() { if (this.myTurn) this.beginTurn(); else this.across(() => this.beginTurn()); return this.flush(); }
+  pickIntent() { this.intent = null; }
+  beginTurn() { super.beginTurn(); if (this.turn === 1) this.energy = this.events.at(-1).s.energy = ENERGY - 1; } // going first costs one energy
+  canPlay(c) { return this.myTurn && super.canPlay(c); }
+  attackDamage(c) { const n = super.attackDamage(c); return n && this.me.weak ? Math.max(1, Math.round(n / 2)) : n; }
+  checkFoe() {
+    if (this.over || this.opp.hp > 0) return false;
+    const f = this.foe, alive = c => c.owner !== f; Object.assign(this.opp, { burn: 0, psn: 0, weak: 0 }); this.foeCount.fainted++;
+    this.foeDraw = this.foeDraw.filter(alive); this.foeDiscard = this.foeDiscard.filter(alive); this.foeHand = this.foeHand.filter(alive);
+    this.emit('foeFaint'); this.foeBlock = 0;
+    const next = this.foes.findIndex(u => u.hp > 0);
+    if (next < 0) { this.over = 'win'; this.emit('over'); } else { this.foe = next; this.emit('foeIn'); }
+    return true;
+  }
+  endTurn() {
+    if (this.over || !this.myTurn) return null;
+    this.discard.push(...this.hand.filter(c => c.owner >= 0)); this.draw.unshift(...this.hand.filter(c => c.owner < 0)); this.hand = [];
+    this.emit('foeTurn'); this.tick(this.me, false); if (this.me.weak) this.me.weak--; this.checkMe();
+    if (!this.over && this.turn >= DUEL_TURNS) { // nobody can win: most health left does
+      const left = us => us.reduce((n, u) => n + u.hp / u.max, 0), d = left(this.team) - left(this.foes); this.over = Math.abs(d) < .001 ? 'draw' : d > 0 ? 'win' : 'lose'; this.emit('over');
+    }
+    if (!this.over) { this.myTurn = false; this.across(() => this.beginTurn()); }
+    return this.flush();
+  }
+}
+// the same "random" numbers for the same words, on every computer
+function rngFrom(words) {
+  let h = 1779033703; for (const c of words) h = Math.imul(h ^ c.charCodeAt(0), 3432918353), h = h << 13 | h >>> 19;
+  return () => { h = h + 0x6D2B79F5 | 0; let t = Math.imul(h ^ h >>> 15, 1 | h); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 }

@@ -172,6 +172,7 @@ const World = (() => {
       items.push({ mesh: shape('star'), m: M4.trs([t.x, .85 + Math.sin(now * 2.4 + t.x) * .13, t.z], now * 1.8 + t.z, [k, k, k]), tint: [...hex(c.c), .8] });
       if (c.star > 2 && Math.random() < dt * 5) burst([t.x, c.star > 3 ? 4.6 : 1.4, t.z], c.star > 3 ? 'mind' : 'tide', 1, 1, 1); if (d < 1.1 && !calmly) { burst([t.x, .9, t.z], 'spark', 16, 3, 2.5); api.star(t); }
     }
+    for (const M of mates.values()) { const d = Math.hypot(M.x - P.x, M.z - P.z); if (d < 1.5 && d < bd) { bd = d; best = M.ent; } } // touching another player
     if (best !== near) { near = best; api.near(near); } S.pos = { x: +P.x.toFixed(1), z: +P.z.toFixed(1), in: !!Z.inside };
   }
   // other people playing now, shown as their lead creatures; they glide between the spots we hear about
@@ -180,7 +181,7 @@ const World = (() => {
     const list = api.others?.({ area: Z.i, inside: !!Z.inside, x: P.x, z: P.z, yaw: P.yaw }) || [], ids = new Set(list.map(o => o.id));
     for (const id of mates.keys()) if (!ids.has(id)) mates.delete(id);
     for (const o of list) {
-      let M = mates.get(o.id); if (!M || M.sp !== o.sp) mates.set(o.id, M = { sp: o.sp, x: o.x, z: o.z, yaw: o.yaw, walk: 0, v: 0, F: actor(o.sp, [o.x, 0, o.z], o.yaw, .74) });
+      let M = mates.get(o.id); if (!M || M.sp !== o.sp) mates.set(o.id, M = { ent: M?.ent || { kind: 'player', id: o.id }, sp: o.sp, x: o.x, z: o.z, yaw: o.yaw, walk: 0, v: 0, F: actor(o.sp, [o.x, 0, o.z], o.yaw, .74) });
       const dx = o.x - M.x, dz = o.z - M.z, l = Math.hypot(dx, dz);
       if (l > 8) { M.x = o.x; M.z = o.z; } else if (l > .06) { const mv = Math.min(l, Math.max(6.4, l * 4) * dt); M.x += dx / l * mv; M.z += dz / l * mv; M.walk += mv * 2.6; M.v = Math.min(1, M.v + dt * 8); } else M.v = Math.max(0, M.v - dt * 8);
       M.yaw += ang(M.yaw, l > .3 ? Math.atan2(dx, dz) : o.yaw) * Math.min(1, dt * 10); M.F.pos = [M.x, 0, M.z]; M.F.yaw = M.yaw; trot(M.F, M);

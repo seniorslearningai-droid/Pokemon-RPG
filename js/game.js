@@ -179,14 +179,14 @@ function help() {
     <li><b>You get 3 energy a turn.</b> Spend it on cards, then end your turn. The foe’s next move is always shown.</li>
     <li><b>Play a teammate’s card to swap them in.</b> The first swap each turn is free, later swaps cost 1 extra.</li>
     <li><b>Elements matter.</b> ▲ means a strong hit, ▼ a weak one. Whoever is in front takes the foe’s hit.</li>
-    <li><b>To catch a wild Foldling,</b> tire it out and throw a charm (1 energy), or beat it and pick a star from the side bar. You get one throw. If it escapes, it runs away and you must find another.</li>
-    <li><b>Finish an area’s 3 challenges</b> to open its gym. Beat the leader inside to cross to the next area.</li>${canFull ? '<li><b>Full screen:</b> use the button at the top, or press F at any time. Esc goes back.</li>' : ''}<li><b>Pause:</b> use the button at the top, or press P. Press P again to carry on.</li></ul>
+    <li><b>To catch a wild Foldling,</b> tire it out and throw a charm (1 energy), or beat it and pick a star from the side bar. You get one throw. If it escapes, it runs away and you must find another. Wild Foldlings above level ${CATCH_LEVEL} drop to level ${CATCH_LEVEL} when you try to catch them.</li>
+    <li><b>Finish an area’s 3 challenges</b> to open its gym. Beat the leader inside to cross to the next area.</li>${canFull ? '<li><b>Full screen:</b> use the button at the top, or press F at any time. Esc goes back.</li>' : ''}<li><b>Other players:</b> walk right up to someone to duel, trade or give them a gift. The Friends button lets you do the same from far away, with a room code.</li><li><b>Pause:</b> use the button at the top, or press P. Press P again to carry on.</li></ul>
     <div class="row">${btn('close', 'Got it', 'main')}</div>`);
 }
 // Everything of ours stops while this window is open: see halted() here and in stage.js.
 acts.pause = () => {
   if (!modalEl.hidden) return;
-  modal(`<div id="paused"><h2>Paused</h2><p>Your game will wait right here until you come back.${place === 'world' && !B && !S.solo ? ' Other players can still walk around.' : ''}</p><div class="row">${btn('close', 'Keep playing', 'main')}</div></div>`);
+  modal(`<div id="paused"><h2>Paused</h2><p>Your game will wait right here until you come back.${B?.kind === 'duel' ? ` ${esc(B.who)} will have to wait too.` : place === 'world' && !B && !S.solo ? ' Other players can still walk around.' : ''}</p><div class="row">${btn('close', 'Keep playing', 'main')}</div></div>`);
 };
 acts.close = closeModal; acts.help = help;
 
@@ -254,7 +254,7 @@ function walk(at) {
   const Z = World.enter($('#ground'), S.area, {
     others: me => typeof Online === 'undefined' ? [] : Online.walk(me),
     stars: () => stars, star: foundStar, free: () => modalEl.hidden && !busy, lead: () => team()[0].sp, locked: () => S.unlocked <= S.area, rustle: () => { sfx('shake'); tallGrass(); }, use: meet,
-    near: n => { use.hidden = !n; if (n) use.innerHTML = `${n.verb} <kbd>E</kbd>`; },
+    near: n => { use.hidden = !n; if (n) use.innerHTML = `${n.kind === 'player' ? `Meet ${esc(Online.nameOf(n.id))}` : n.verb} <kbd>E</kbd>`; },
     stick: p => { st.hidden = !p; if (p) { st.style.left = p[0] + 'px'; st.style.top = p[1] + 'px'; st.firstChild.style.transform = `translate(${p[2]}px, ${p[3]}px)`; } },
     state: n => n.kind === 'giant' ? legendary ? { sp: 'origarch', name: 'Origarch', verb: 'Approach Origarch', mark: '#e9c7ff' } : !giant || S.giants[a.id] ? { gone: true } : { sp: giant.sp, name: `${giant.name}, Lv ${giant.lvl}`, verb: `Face ${giant.name}`, mark: '#dd5438' }
       : n.kind === 'boss' ? { mark: S.badges.includes(a.id) ? null : S.gym[a.id] ? '#dd5438' : null } : n.kind === 'guard' ? { mark: S.gym[a.id] ? null : '#efc14a' } : n.who ? { mark: S.beat[n.who] ? null : '#efc14a' } : n.kind === 'gym' ? { mark: allDone(a) && !S.badges.includes(a.id) ? '#dd5438' : null } : {},
@@ -265,6 +265,7 @@ function walk(at) {
 acts.use = () => World?.use();
 const travel = (i, at) => { S.area = i; S.pos = null; app.classList.add('fade'); sfx('flip'); setTimeout(() => walk(at), FAST ? 0 : 260); };
 async function meet(n) {
+  if (n.kind === 'player') return acts.hello(n.id);
   const a = AREAS[S.area], L = a.leader, won = S.badges.includes(a.id), tell = tx => ask(`<h2>${n.name}</h2><p class="say">${tx}</p>`, [['ok', 'Got it', 'main']]);
   if (n.kind === 'shop') return acts.shop();
   if (n.kind === 'sign') return ask(`<h2>${a.name}</h2><p>${a.blurb}</p><ul class="help">${a.challenges.map((c, i) => `<li>${chDone(a, i) ? '✓' : '○'} ${c.text} (${chVal(a, i)}/${c.n})</li>`).join('')}</ul><p>Wild Foldlings, level ${a.lv.join(' to ')}, hide in the tall grass, and catching stars are hidden all around: look far from the paths, and behind things. Finish all three challenges and the gym will open its doors.</p>`, [['ok', 'Back to it', 'main']]);
@@ -364,9 +365,9 @@ acts.leader = async () => {
 acts.legend = () => startBattle('wild', [{ sp: 'origarch', lvl: 48, star: 0 }], 'The first fold. Origarch looks at you.');
 
 // --- battle screen -----------------------------------------------------------------------
-async function startBattle(kind, foes, intro, who, onWin) {
+async function startBattle(kind, foes, intro, who, onWin, made) {
   foes.forEach(f => S.seen[f.sp] = 1); save(); closeModal();
-  B = new Battle({ team: team(), items: S.eq, foes, kind }); S.fought = (S.fought || 0) + 1; B.who = who; B.onWin = onWin; const a = AREAS[S.area];
+  B = made || new Battle({ team: team(), items: S.eq, foes, kind }); S.fought = (S.fought || 0) + 1; B.who = who; B.onWin = onWin; const a = AREAS[S.area];
   app.className = Stage.ok ? 'battle g3' : 'battle'; app.innerHTML = `<section class="field" style="--s1:${a.sky[0]};--s2:${a.sky[1]};--g:${a.ground}">
     <div class="log" role="status" aria-live="polite">${intro}</div>${pauseBtn('hold')}${btn('flee', kind === 'wild' ? 'Run away' : 'Give up', 'flee')}
     <div class="side me"><div class="slot" id="me"></div><div class="stat" id="mestat"></div><div class="bench" id="bench"></div></div>
@@ -393,7 +394,7 @@ function paint(s) {
     if (shown[side] !== i) { slot.innerHTML = Stage.ok ? plate(list[i].mon) : monCard(list[i].mon, { hp: true, cls: 'enter' }); shown[side] = i; if (Stage.ok) Stage.put(side, list[i].mon.sp, side === 'me' ? 1 : B.kind === 'giant' ? 1.5 : B.kind === 'boss' && i === list.length - 1 ? 1.25 : 1); }
     const u = us[i], pc = 100 * u.hp / u.max, bar = slot.querySelector('.bar i');
     bar.style.width = pc + '%'; bar.className = pc < 25 ? 'low' : pc < 55 ? 'mid' : ''; slot.querySelector('.hpnum').textContent = `${u.hp}/${u.max}`;
-    $(`#${side}stat`).innerHTML = statHtml(u, side === 'me' ? s.block : s.foeBlock, side === 'me' ? s.boost : 0);
+    $(`#${side}stat`).innerHTML = statHtml(u, side === 'me' ? s.block : s.foeBlock, side === 'me' ? s.boost : s.foeBoost || 0);
   }
   if (Stage.ok) Stage.cond({ me: { ...s.team[s.active], block: s.block }, foe: { ...s.foes[s.foe], block: s.foeBlock } });
   $('#bench').innerHTML = B.team.map((u, i) => i === s.active ? '' : `<div class="mini ${s.team[i].hp <= 0 ? 'out' : ''}" title="${u.sp.name} ${s.team[i].hp}/${s.team[i].max}" style="--c:${TYPES[u.sp.type].c}">${art(u.mon.sp)}<span class="bar"><i style="width:${100 * s.team[i].hp / s.team[i].max}%"></i></span></div>`).join('');
@@ -403,6 +404,7 @@ function paint(s) {
 function intentUi() {
   const i = B.intent, el = $('#intent'); if (!el) return;
   if (B.over) { el.innerHTML = ''; return; }
+  if (B.kind === 'duel') { el.innerHTML = B.myTurn ? '<b>Your turn</b>' : `<small>${esc(B.who)} is choosing…</small>`; return; }
   const n = B.intentDamage(), ef = effect(B.opp.sp.type, B.me.sp.type), left = Math.max(0, n - B.block);
   el.innerHTML = `<small>Next: ${i.label}</small>${n ? `<b class="${i.k === 'heavy' ? 'heavy' : ''}">⚔️ ${n}${ef > 1 ? ' ▲' : ef < 1 ? ' ▼' : ''}</b>` : '<b>Nothing much</b>'}${i.blk ? '<b>🛡️</b>' : ''}${i.psn ? '<b>☠️</b>' : ''}${n && B.block ? `<small>${left ? `${left} gets through` : 'Fully blocked'}</small>` : ''}`;
 }
@@ -421,7 +423,7 @@ function hand() {
   $('#piles').textContent = `Deck ${B.draw.length}, used ${B.discard.length}`;
   $('#charms').innerHTML = B.kind !== 'wild' || B.over ? '' : Object.keys(CHARMS).filter(k => S.charms[k] || k === 'paper').map(k => btn('throw', `${charmIcon(k)}<span>×${S.charms[k]}</span><b>${Math.round(100 * B.catchChance(k))}%</b>`, 'throw', k, !S.charms[k] || B.energy < 1)).join('');
   $('#charms').querySelectorAll('button').forEach(b => b.title = `${CHARMS[b.dataset.arg].name}: catch chance`);
-  intentUi();
+  $('[data-act=end]').disabled = B.kind === 'duel' && !B.myTurn; intentUi();
 }
 function pop(side, text, cls = '') {
   const el = $('#' + side); if (!el) return; const d = document.createElement('div'); d.className = 'pop ' + cls; d.innerHTML = text; el.append(d); setTimeout(() => d.remove(), 900);
@@ -438,14 +440,16 @@ async function run(events) {
     switch (x.t) {
       case 'swap': log(`${me} jumps in!`); sfx('flip'); await wait(260); break;
       case 'play': { const d = B.def(x.card); log(x.card.owner < 0 ? `You use ${d.name}.` : `${me} uses ${d.name}!`); sfx('play'); if (d.pow) anim('me', 'lunge', 380, B.team[x.s.active].sp.type, d.cost > 1 || d.burn); await wait(170); break; }
+      case 'foePlay': { const d = B.def(x.card); log(x.card.owner < 0 ? `${B.who} uses ${d.name}.` : `${foe} uses ${d.name}!`); sfx('play'); if (d.pow) anim('foe', 'lungeL', 380, B.foes[x.s.foe].sp.type, d.cost > 1 || d.burn); await wait(450); break; }
+      case 'theirTurn': log(`${B.who}’s turn.`); await wait(300); break;
       case 'hitFoe': case 'hitMe': {
         const side = x.t === 'hitFoe' ? 'foe' : 'me'; Stage.ok ? Stage.hurt(side, x.type, x.eff > 1, x.n > 0) : anim(side, 'hurt'); sfx(x.n ? x.eff > 1 ? 'big' : 'hit' : 'block');
         pop(side, x.n ? `−${x.n}` : 'Blocked', x.eff > 1 && x.n ? 'crit' : ''); if (x.eff > 1 && x.n) log('A strong hit!'); await wait(380); break; }
       case 'block': if (Stage.ok) Stage.guard('me'); pop('me', `🛡️ +${x.n}`, 'good'); sfx('block'); await wait(200); break;
       case 'foeBlock': if (Stage.ok) Stage.guard('foe'); pop('foe', `🛡️ +${x.n}`, 'good'); sfx('block'); await wait(260); break;
-      case 'heal': if (Stage.ok) Stage.glow('me', 'heal'); pop('me', `+${x.n}`, 'good'); sfx('heal'); await wait(260); break;
-      case 'boost': if (Stage.ok) Stage.glow('me', 'gold'); pop('me', `Power +${x.n}`, 'good'); await wait(200); break;
-      case 'revive': log(`${B.team[x.who].sp.name} is back on their feet!`); sfx('heal'); await wait(400); break;
+      case 'heal': if (Stage.ok) Stage.glow(x.foe ? 'foe' : 'me', 'heal'); pop(x.foe ? 'foe' : 'me', `+${x.n}`, 'good'); sfx('heal'); await wait(260); break;
+      case 'boost': if (Stage.ok) Stage.glow(x.foe ? 'foe' : 'me', 'gold'); pop(x.foe ? 'foe' : 'me', `Power +${x.n}`, 'good'); await wait(200); break;
+      case 'revive': log(`${(x.foe ? B.foes : B.team)[x.who].sp.name} is back on their feet!`); sfx('heal'); await wait(400); break;
       case 'status': pop(x.foe ? 'foe' : 'me', `${STAT[x.k][0]} +${x.n}`); await wait(260); break;
       case 'tick': if (Stage.ok) Stage.hurt(x.foe ? 'foe' : 'me', x.k === 'burn' ? 'ember' : 'psn', false, true); pop(x.foe ? 'foe' : 'me', `${STAT[x.k][0]} −${x.n}`); sfx('hit'); await wait(380); break;
       case 'foeTurn': $('#hand').innerHTML = ''; await wait(160); break;
@@ -454,12 +458,16 @@ async function run(events) {
       case 'meFaint': log(`${me} is worn out!`); anim('me', 'faint', 900); sfx('lose'); await wait(620); break;
       case 'foeIn': log(`${B.who} sends out ${foe}!`); await wait(420); break;
       case 'turn': log(`Turn ${B.turn}. Your move.`); break;
+      case 'settle': await settleAnim(x, foe); break;
       case 'charm': await charmAnim(x, foe); break;
     }
   }
   if (B !== b) return;
   busy = false; app.classList.remove('busy'); hand();
-  if (B.over) await finish();
+  if (B.over) await finish(); else if (B.kind === 'duel') Duels.pump();
+}
+async function settleAnim(x, foe) {
+  const mon = B.opp.mon; $('#foe').innerHTML = Stage.ok ? plate(mon) : monCard(mon, { hp: true }); paint(x.s); log(`${foe} settles down to level ${mon.lvl}.`); sfx('flip'); await wait(900);
 }
 async function charmAnim(x, foe) {
   if (Stage.ok) {
@@ -477,11 +485,12 @@ async function charmAnim(x, foe) {
   else { c.remove(); card.classList.remove('shrunk'); log(x.shakes === 2 ? `So close! ${foe} slips free.` : `${foe} shakes it off.`); await wait(300); }
   paint(x.s); if (!x.ok) { log(`${foe} runs away!`); card.classList.add('faint'); await wait(700); }
 }
-acts.play = uid => { if (!busy && B && !B.over) { const ev = B.play(+uid); if (ev) run(ev); else { log('Not enough energy for that card.'); } } };
-acts.end = () => { if (!busy && B && !B.over) run(B.endTurn()); };
+acts.play = uid => { if (!busy && B && !B.over) { const ev = B.play(+uid); if (ev) { if (B.kind === 'duel') Duels.sent('p', +uid); run(ev); } else { log('Not enough energy for that card.'); } } };
+acts.end = () => { if (!busy && B && !B.over) { const ev = B.endTurn(); if (ev && B.kind === 'duel') Duels.sent('e'); run(ev); } };
 acts.throw = k => { if (busy || !B || !S.charms[k]) return; const ev = B.throwCharm(k); if (ev) { S.charms[k]--; save(); run(ev); } };
 acts.flee = async () => {
   if (busy || !B || B.over) return;
+  if (B.kind === 'duel') { if (await ask('<h2>Give up this duel?</h2><p>It is a friendly duel, so you lose nothing.</p>', [['no', 'Keep fighting', 'main'], ['yes', 'Give up']]) === 'yes') { Duels.close(); home(); } return; }
   if (B.kind !== 'wild' && await ask('<h2>Give up this duel?</h2><p>You keep your cards and coins, but earn nothing.</p>', [['no', 'Keep fighting', 'main'], ['yes', 'Give up']]) !== 'yes') return;
   const before = doneList(); countBattle(); settleChallenges(before); home();
 };
@@ -514,11 +523,12 @@ async function befriend(b) {
   bar.innerHTML = `<h3>Catch ${f.sp.name}?</h3><p>One throw only. If it escapes, it runs away.</p>${owned().map(k => btn('offer', `${charmIcon(k)}<span><b>${CHARMS[k].name}</b><small>${S.charms[k]} left</small></span><em>${Math.round(100 * b.catchChance(k))}%</em>`, 'offer', k)).join('')}${btn('offer', 'Let it go', '', '')}`;
   bar.querySelector('button').focus({ preventScroll: true });
   const k = await new Promise(done => { acts.offer = done; }); acts.offer = () => {}; bar.classList.add('away');
-  if (k && B === b) { S.charms[k]--; save(); for (const x of b.offer(k)) await charmAnim(x, f.sp.name); }
+  if (k && B === b) { S.charms[k]--; save(); for (const x of b.offer(k)) await (x.t === 'settle' ? settleAnim : charmAnim)(x, f.sp.name); }
   bar.remove();
 }
 async function finish() {
   const b = B, a = AREAS[S.area], before = doneList(), firstBadge = b.kind === 'boss' && !S.badges.includes(a.id); await wait(350);
+  if (b.kind === 'duel') return Duels.finish(b);
   if (b.over === 'win' && b.kind === 'wild') { await befriend(b); if (B !== b) return; }
   countBattle();
   if (b.over === 'lose') {
@@ -530,7 +540,7 @@ async function finish() {
     sfx('lose'); settleChallenges(before); save(); await ask(`<h2>${b.opp.sp.name} ran away!</h2><p>It escaped, so this one is gone. Find another and try again. Tiring it out more, or using a better star, helps.</p>`, [['ok', 'Keep looking', 'main']]); return home();
   }
   const caught = b.over === 'caught', L = a.leader;
-  const xp = Math.round(b.foes.reduce((s, f) => s + xpNeed(f.mon.lvl) * .72, 0) * (b.kind === 'wild' ? 1 : b.kind === 'trainer' ? .75 : b.kind === 'giant' ? 2 : .85)), rows = gainXp(xp);
+  const xp = Math.round(b.foes.reduce((s, f) => s + xpNeed(f.was || f.mon.lvl) * .72, 0) * (b.kind === 'wild' ? 1 : b.kind === 'trainer' ? .75 : b.kind === 'giant' ? 2 : .85)), rows = gainXp(xp);
   const coins = caught && !b.beaten ? 5 : Math.round((b.kind === 'wild' ? 10 : b.kind === 'trainer' ? 28 : 70) * (1 + S.area * .35)); S.coins += coins;
   let head = `<h2>${b.kind === 'boss' ? `${L.name} bows to you` : 'Victory!'}</h2>${b.escaped ? `<p>${b.opp.sp.name} escaped and ran away. Find another to try again.</p>` : ''}`;
   if (caught) {
