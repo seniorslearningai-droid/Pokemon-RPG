@@ -281,7 +281,7 @@ async function meet(n) {
     return;
   }
   const line = LINES[(n.name.length + S.area) % LINES.length], done = n.kind === 'guard' ? S.gym[a.id] : S.beat[n.who];
-  if (await ask(`<h2>${n.name}</h2><p class="say">“${n.kind === 'guard' && !done ? `Beat me and you may face ${L.name}.` : done ? 'Back for another round?' : line}”</p>`, [['go', 'Duel!', 'main'], ['no', 'Not now']]) === 'go') acts.duel(n.who, () => { if (n.kind === 'guard') S.gym[a.id] = 1; else S.beat[n.who] = 1; });
+  if (await ask(`<h2>${n.name}</h2><p class="say">“${n.kind === 'guard' && !done ? `Beat me and you may face ${L.name}.` : done ? 'Back for another round?' : line}”</p>`, [['go', 'Duel!', 'main'], ['no', 'Not now']]) === 'go') acts.trainer(n.who, () => { if (n.kind === 'guard') S.gym[a.id] = 1; else S.beat[n.who] = 1; });
 }
 addEventListener('pagehide', () => { if (S && app.className === 'world') save(); });
 
@@ -291,7 +291,7 @@ function mapScreen() {
   app.className = 'home'; app.innerHTML = topbar() + `
   <section class="map ${Stage.ok ? 'g3' : ''}">${Stage.ok ? '' : mapSvg()}${AREAS.map((x, i) => `<button class="node ${i === S.area ? 'on' : ''} ${S.badges.includes(x.id) ? 'done' : ''}" style="left:${x.x}%;top:${x.y}%" data-act="area" data-arg="${i}" ${i > S.unlocked ? 'disabled' : ''}><i>${i > S.unlocked ? '🔒' : x.leader.icon}</i><span>${x.name}</span></button>`).join('')}</section>
   <section class="panel"><div class="place"><h2>${a.name}</h2><p>${a.blurb} Wild Foldlings are level ${a.lv.join(' to ')}.</p>
-    <div class="acts">${World ? btn('walk', S.pos ? 'Back to walking' : `Walk around ${a.name}`, 'main') : ''}${btn('explore', 'Explore the wild', World ? '' : 'main')}${World ? '' : btn('duel', 'Trainer duel') + btn('leader', won ? `Rematch ${a.leader.name}` : `Face ${a.leader.name}`, ready && !won ? 'main hot' : '', '', !ready)}
+    <div class="acts">${World ? btn('walk', S.pos ? 'Back to walking' : `Walk around ${a.name}`, 'main') : ''}${btn('explore', 'Explore the wild', World ? '' : 'main')}${World ? '' : btn('trainer', 'Trainer duel') + btn('leader', won ? `Rematch ${a.leader.name}` : `Face ${a.leader.name}`, ready && !won ? 'main hot' : '', '', !ready)}
     ${!World && crowned && a.id === 'summit' && !S.caught.origarch ? btn('legend', 'Follow the paper trail', 'main hot') : ''}</div></div>
   <div class="chal"><h3>${won ? `${a.leader.badge} earned` : 'Challenges'}</h3><ul>${a.challenges.map((c, i) => `<li class="${chDone(a, i) ? 'ok' : ''}"><span>${c.text}</span><b>${chDone(a, i) ? '✓' : `${chVal(a, i)}/${c.n}`}</b><i style="width:${100 * chVal(a, i) / c.n}%"></i></li>`).join('')}</ul></div>
   <div class="myteam"><h3>Your team</h3><div>${team().map(x => monCard(x, { cls: 'small', act: 'detail' })).join('')}</div></div></section>`;
@@ -353,7 +353,7 @@ const tallGrass = () => {
     closeModal(); startBattle('wild', [{ sp: c.sp, lvl: c.lvl, star: 0 }], `A wild ${SPECIES[c.sp].name} unfolds!`);
   };
 };
-acts.duel = (name, onWin) => {
+acts.trainer = (name, onWin) => { // acts.duelWith, in duel.js, is a duel with another player
   const a = AREAS[S.area], n = S.area > 2 ? 3 : 2, who = name || pick(a.trainers);
   startBattle('trainer', Array.from({ length: n }, () => ({ sp: pick(a.spawns.filter(s => s !== 'bubblob')), lvl: lvlIn(a), star: 0 })), `${who} wants to duel!`, who, onWin);
 };
@@ -439,8 +439,8 @@ async function run(events) {
     if (x.t !== 'charm') paint(x.s);
     switch (x.t) {
       case 'swap': log(`${me} jumps in!`); sfx('flip'); await wait(260); break;
-      case 'play': { const d = B.def(x.card); log(x.card.owner < 0 ? `You use ${d.name}.` : `${me} uses ${d.name}!`); sfx('play'); if (d.pow) anim('me', 'lunge', 380, B.team[x.s.active].sp.type, d.cost > 1 || d.burn); await wait(170); break; }
-      case 'foePlay': { const d = B.def(x.card); log(x.card.owner < 0 ? `${B.who} uses ${d.name}.` : `${foe} uses ${d.name}!`); sfx('play'); if (d.pow) anim('foe', 'lungeL', 380, B.foes[x.s.foe].sp.type, d.cost > 1 || d.burn); await wait(450); break; }
+      case 'play': { const d = B.def(x.card); log(x.card.owner < 0 ? `You use ${d.name}.` : `${me} uses ${d.name}!`); sfx('play'); if (d.pow) anim('me', 'lunge', 380, B.team[x.s.active].sp.type, d.cost > 1 || d.burn); await wait(d.pow && Stage.ok ? Stage.attackMs(d.cost > 1 || d.burn) : 170); break; }
+      case 'foePlay': { const d = B.def(x.card); log(x.card.owner < 0 ? `${B.who} uses ${d.name}.` : `${foe} uses ${d.name}!`); sfx('play'); if (d.pow) anim('foe', 'lungeL', 380, B.foes[x.s.foe].sp.type, d.cost > 1 || d.burn); await wait(d.pow && Stage.ok ? Stage.attackMs(d.cost > 1 || d.burn) : 450); break; }
       case 'theirTurn': log(`${B.who}’s turn.`); await wait(300); break;
       case 'hitFoe': case 'hitMe': {
         const side = x.t === 'hitFoe' ? 'foe' : 'me'; Stage.ok ? Stage.hurt(side, x.type, x.eff > 1, x.n > 0) : anim(side, 'hurt'); sfx(x.n ? x.eff > 1 ? 'big' : 'hit' : 'block');
@@ -453,7 +453,7 @@ async function run(events) {
       case 'status': pop(x.foe ? 'foe' : 'me', `${STAT[x.k][0]} +${x.n}`); await wait(260); break;
       case 'tick': if (Stage.ok) Stage.hurt(x.foe ? 'foe' : 'me', x.k === 'burn' ? 'ember' : 'psn', false, true); pop(x.foe ? 'foe' : 'me', `${STAT[x.k][0]} −${x.n}`); sfx('hit'); await wait(380); break;
       case 'foeTurn': $('#hand').innerHTML = ''; await wait(160); break;
-      case 'foeMove': log(`${foe} uses ${x.label}!`); if (Stage.ok ? B.foes[x.s.foe].hp >= 0 && x.label !== 'Wobble' : true) anim('foe', 'lungeL', 380, B.foes[x.s.foe].sp.type, Object.values(MOVES).some(q => q.name === x.label && q.slot === 'strong')); await wait(300); break;
+      case 'foeMove': log(`${foe} uses ${x.label}!`); if (x.hits || !Stage.ok) anim('foe', 'lungeL', 380, B.foes[x.s.foe].sp.type, x.big); await wait(x.hits && Stage.ok ? Stage.attackMs(x.big) : 300); break;
       case 'foeFaint': log(`${foe} folds!`); anim('foe', 'faint', 900); sfx('big'); await wait(560); break;
       case 'meFaint': log(`${me} is worn out!`); anim('me', 'faint', 900); sfx('lose'); await wait(620); break;
       case 'foeIn': log(`${B.who} sends out ${foe}!`); await wait(420); break;

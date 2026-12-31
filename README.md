@@ -1,6 +1,6 @@
 # Wildfold
 
-An original 3D creature card RPG that runs in the browser. Its creatures are called Foldlings. Turn over your first partner, walk around nine island worlds, catch and battle 91 Foldlings with cards, finish each area's challenges, then beat the leader inside its gym climb to the Crown and travel on to the stars.
+An original 3D creature card RPG that runs in the browser. Its creatures are called Foldlings. Turn over your first partner, walk around nine island worlds, catch and battle 92 Foldlings with cards, finish each area's challenges, then beat the leader inside its gym climb to the Crown and travel on to the stars.
 
 **To play:** visit https://seniorslearningai-droid.github.io/Pokemon-RPG/ or open `index.html` in a browser. There is nothing to install. Your progress saves on that device and browser.
 
@@ -23,7 +23,7 @@ An original 3D creature card RPG that runs in the browser. Its creatures are cal
 ## Files
 - `js/data.js`: Foldlings, cards, elements, areas and challenges
 - `js/gl.js`: a small 3D engine (WebGL2, no libraries)
-- `js/models.js`, `js/newcomers.js` and `js/voyagers.js`: the 91 Foldlings in 3D
+- `js/models.js`, `js/newcomers.js` and `js/voyagers.js`: the 92 Foldlings in 3D
 - `js/stage.js`: battle arenas, island map and effects
 - `js/world.js`: the walkable areas, gyms, people and stars
 - `js/wilds.js`: the jumping levels
@@ -31,4 +31,5 @@ An original 3D creature card RPG that runs in the browser. Its creatures are cal
 - `js/battle.js`: battle rules
 - `js/game.js`: screens, saving and rewards
 - `tests/sim.js`: battle balance check, run with `node tests/sim.js`
+- `tests/names.js`: checks that no button action or function name is made twice, run with `node tests/names.js`
 - `tests/wilds.js`: checks that hundreds of random jumping levels can be finished, run with `node tests/wilds.js`
