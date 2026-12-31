@@ -145,6 +145,13 @@ const Stage = (() => {
   }
   const unit = {}; const shape = k => unit[k] ||= (() => { const b = new Builder(); if (k === 'bit') b.ball([0, 0, 0], [1, 1, 1], '#ffffff', { d: 0 }); if (k === 'orb') b.ball([0, 0, 0], [1, 1, 1], '#ffffff', { d: 2 });
     if (k === 'star') { const o = []; for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, r = i % 2 ? .22 : .52; o.push([Math.sin(a) * r, Math.cos(a) * r]); } b.slab([0, 0, 0], o, .2, '#ffffff', { g: .5, b: .08 }); }
+    if (k === 'flame') { b.ball([0, .1, 0], [.5, .5, .5], '#ffffff', { g: 1, f: .4, d: 1 }); b.cone([0, .25, 0], [.1, 1.5, 0], .46, 0, '#ffffff', { g: 1, n: 7, f: .6 }); }
+    if (k === 'rock') b.boulder([0, 0, 0], [1, .85, .95], '#ffffff', { d: 1 });
+    if (k === 'leaf') b.slab([0, 0, 0], [[-.6, 0], [-.25, .24], [.2, .22], [.7, 0], [.2, -.22], [-.25, -.24]], .06, '#ffffff', { b: .04, g: .25 });
+    if (k === 'bolt') b.slab([0, 0, 0], [[.1, 3], [-.42, 1.55], [-.06, 1.62], [-.36, .7], [0, .76], [-.12, 0], [.36, 1.02], [.06, .96], [.42, 1.86], [.1, 1.8], [.46, 3]], .12, '#ffffff', { g: 1, b: .03 });
+    if (k === 'hoop') b.tube(Array.from({ length: 25 }, (_, i) => [0, Math.cos(i * .2618), Math.sin(i * .2618)]), .07, '#ffffff', { k: 1, n: 6, g: 1 });
+    if (k === 'disc') b.tube(Array.from({ length: 25 }, (_, i) => [Math.cos(i * .2618), Math.sin(i * .7854) * .05, Math.sin(i * .2618)]), .09, '#ffffff', { k: 1, n: 6, g: .5 });
+    if (k === 'claw') b.slab([0, 0, 0], [[.55, 1.3], [.1, .75], [-.14, 0], [0, -.75], [.35, -1.35], [.12, -.72], [.08, 0], [.24, .72]], .08, '#ffffff', { g: 1, b: .02 });
     if (k === 'coin') { b.mat = MAT.metal; b.cone([0, 0, -.05], [0, 0, .05], .27, .27, '#e9b83c', { n: 20 }); b.cone([0, 0, -.065], [0, 0, .065], .17, .17, '#f6d67a', { n: 20 }); }
     if (k === 'charm') { b.cone([0, 0, 0], [0, .5, 0], .36, 0, '#ffffff', { n: 4 }); b.cone([0, 0, 0], [0, -.5, 0], .36, 0, '#e8e0d0', { n: 4 }); b.cone([0, -.05, 0], [0, .05, 0], .4, .4, '#efc14a', { n: 4 }); } 
     if (k === 'back') { b.box([0, 1.5, 0], [2, 2.8, .1], '#fffaf0'); for (const z of [.06, -.06]) { b.box([0, 1.5, z], [1.76, 2.56, .04], '#1f6d6c'); b.slab([0, 1.5, z * 1.5], [[0, 1.05], [-.72, 0], [0, -1.05], [.72, 0]], .05, '#2f8f8a', { b: .05 }); b.slab([0, 1.5, z * 2.2], [[0, .42], [-.29, 0], [0, -.42], [.29, 0]], .05, '#efc14a', { b: .06 }); } }
@@ -169,10 +176,59 @@ const Stage = (() => {
     if (!scene) return; const s = side === 'me' ? -1 : 1, a = actor(sp, [s * 3, 0, side === 'me' ? .9 : -.9], side === 'me' ? .95 : -.75, big); scene[side] = a;
     tween(420, k => { a.off[1] = 5 * (1 - ease(k)) ** 2; a.k = Math.min(1, .4 + k); a.sq = 1 - hop(Math.max(0, k * 2 - 1)) * .18; }, () => { a.off[1] = 0; a.sq = 1; a.k = 1; burst([a.pos[0], .1, a.pos[2]], 'plain', 10, 2.4, 1); });
   };
+  // Attacks. Every element has its own: something flies or appears, and lands after attackMs, when game.js shows the damage.
+  S3.attackMs = far => calm ? 170 : far ? 520 : 340;
+  function fx(shape, c, dur, delay, fn, end) { // one moving piece that lives for dur ms
+    const o = { fx: shape, c: hex(c), p: [0, -9, 0], yaw: 0, tip: 0, s: [1, 1, 1], al: 1 }, home = scene; let on = false;
+    tween(dur, k => { if (!on) { on = true; home.extra.push(o); } fn(o, k); }, () => { home.extra = home.extra.filter(x => x !== o); end?.(); }, delay);
+  }
+  const speck = (p, c, s = .1, life = .35, v = [0, .3, 0], g = 0) => bits.push({ p: [...p], v, g, life, t: 0, s, c: hex(c) });
+  const near = (p, r) => p.map(x => x + (Math.random() - .5) * r), jab = () => [(Math.random() - .5) * 3, Math.random() * 2, (Math.random() - .5) * 3], all = s => [s, s, s];
+  const ATTACK = { // p: from, q: to, T: when it lands, big: a strong move
+    // a flying tackle and a burst of stars
+    plain(p, q, T, big) { const n = big ? 9 : 5; for (let i = 0; i < n; i++) { const a = i / n * 6.283; fx('star', i % 2 ? '#ffffff' : '#ffe07a', 420, T, (o, k) => { const r = ease(k) * (big ? 2 : 1.4); o.p = [q[0] + Math.cos(a) * r, q[1] + Math.sin(a) * r, q[2] + 1]; o.yaw = k * 5; o.s = all((big ? .8 : .55) * (1 - k * .8)); }); } },
+    // fireballs, then a ring of flames under the target
+    ember(p, q, T, big) {
+      for (let i = 0; i < (big ? 3 : 1); i++) fx('flame', '#ff8a2c', T - i * 60, i * 60, (o, k) => { o.p = V.mix(p, q, k); o.p[1] += hop(k) * (big ? 1.3 : .5) + i * .15; o.tip = q[0] > p[0] ? 1.45 : -1.45; o.s = all((big ? .75 : .55) * (.6 + k * .4)); speck(near(o.p, .4), k < .5 ? '#ffd35c' : '#ff7a35', .13); });
+      const n = big ? 9 : 5; for (let i = 0; i < n; i++) { const a = i / n * 6.283; fx('flame', i % 2 ? '#ffd35c' : '#ff6a25', big ? 620 : 420, T + i * 18, (o, k) => { const r = big ? 1.15 : .8; o.p = [q[0] + Math.cos(a) * r, .1, q[2] + Math.sin(a) * r + .2]; o.yaw = k * 4 + i; o.s = [.6 * hop(k), (big ? 1.7 : 1) * hop(k), .6 * hop(k)]; }); }
+    },
+    // a stream of water, or a whole wave, and a splash
+    tide(p, q, T, big) {
+      for (let i = 0; i < 9; i++) fx('bit', i % 3 ? '#5bb8ea' : '#d9f3ff', T - 90, i * 11, (o, k) => { o.p = V.mix(p, q, k); o.p[1] += hop(k) * .8 + Math.sin(k * 9 + i) * .12; o.s = all(.26 - i * .015); });
+      if (big) for (let i = 0; i < 9; i++) fx('orb', ['#2f8fd0', '#5bb8ea', '#8fd8f6'][i % 3], T + 200, i * 9, (o, k) => { const m = V.mix(p, q, Math.min(1.12, k * 1.3)), u = hop(Math.min(1, k * .85 + .12)) * (1 - i * .085), dir = q[0] > p[0] ? -1 : 1; o.p = [m[0] + dir * i * .3, .1 + u * .55, m[2] + Math.sin(i * 2.2) * .65]; o.s = [.55, 1.15 * u, .5]; o.tip = dir * .35; if (i < 4) speck(near([o.p[0], o.p[1] + 1.05 * u, o.p[2]], .5), '#ffffff', .11, .35, [0, .6, 0], 3); });
+      const n = big ? 18 : 10; fx('bit', '#d9f3ff', 1, T, () => {}, () => { for (let i = 0; i < n; i++) { const a = i / n * 6.283; speck([q[0], .4, q[2] + .3], i % 2 ? '#d9f3ff' : '#5bb8ea', .15, .8, [Math.cos(a) * 2.2, big ? 6 : 4.4, Math.sin(a) * 2.2], 11); } });
+    },
+    // razor leaves that spin in and whirl around the target
+    leaf(p, q, T, big) { const n = big ? 14 : 7, more = big ? 520 : 260; for (let i = 0; i < n; i++) { const lag = i * (big ? 25 : 26), F = Math.max(120, T - lag); fx('leaf', ['#74c25a', '#a8d86a', '#4f9a45'][i % 3], F + more, lag, (o, k) => { const t = k * (F + more) / F; if (t < 1) { o.p = V.mix(p, q, t); o.p[1] += Math.sin(t * 6 + i * 2.1) * .75 * hop(t); o.p[2] += Math.cos(t * 5 + i * 2.6) * .9 * hop(t); } else { const a = i * 2.4 + (t - 1) * 7, r = 1.1 + (t - 1) * .3; o.p = [q[0] + Math.cos(a) * r, .5 + (i % 5) * .45 + (t - 1) * .7, q[2] + Math.sin(a) * r]; } o.yaw = k * 16 + i; o.tip = k * 12; o.s = all(.8 * Math.min(1, (1 - k) * 5)); }); } },
+    // lightning out of the sky
+    spark(p, q, T, big) {
+      for (let i = 0; i < 6; i++) fx('bit', '#ffe14d', T, 0, (o, k) => { const a = i * 1.05 + k * 10, r = 1.2 * (1 - k); o.p = [p[0] + Math.cos(a) * r, p[1] + Math.sin(a) * r, p[2]]; o.s = all(.11); });
+      for (let i = 0; i < (big ? 5 : 2); i++) fx('bolt', i % 2 ? '#fffbd0' : '#ffe14d', 170, T - 60 + i * 85, (o, k) => { o.p = [q[0] + (i ? Math.sin(i * 4) * .8 : 0), 0, q[2] + .5]; o.yaw = i % 2 ? 3.14 : 0; o.s = [big ? 1.5 : 1.1, 1.75, 1]; for (let j = 0; j < 2; j++) speck([o.p[0], .15, o.p[2]], '#ffe14d', .08, .4, jab(), 5); });
+    },
+    // boulders tumble down
+    stone(p, q, T, big) { for (let i = 0; i < (big ? 6 : 2); i++) { const x = Math.sin(i * 2.4) * (i ? .9 : 0), z = Math.cos(i * 2.4) * (i ? .5 : 0) + .3, r = big && !i ? .85 : .5 - i * .03; fx('rock', i % 2 ? '#8f7a5e' : '#a98a66', T, i * 55, (o, k) => { o.p = [p[0] + (q[0] + x - p[0]) * ease(k), p[1] + (q[1] - p[1]) * k + hop(k) * 1.7, p[2] + (q[2] + z - p[2]) * k]; o.yaw = k * 5 + i; o.tip = k * 8; o.s = all(r); }, () => { for (let j = 0; j < 7; j++) speck([q[0] + x, q[1], q[2] + z], j % 2 ? '#7d6650' : '#cdb594', .14, .7, jab(), 8); if (big) shake = .2; }); } },
+    // a whirlwind that crosses the field
+    gale(p, q, T, big) { const n = big ? 9 : 5, L = T + (big ? 520 : 260); for (let i = 0; i < n; i++) fx('disc', i % 2 ? '#ffffff' : '#9fdcd6', L, 0, (o, k) => { const t = Math.min(1, k * L / T), h = i / n, r = (.3 + h * (big ? 1.3 : .8)) * Math.min(1, k * 5, (1 - k) * 5); o.p = [p[0] + (q[0] - p[0]) * t + Math.sin(k * 22 + i) * .14, .15 + h * (big ? 3.6 : 2.4), p[2] + (q[2] - p[2]) * t + .1]; o.s = [r, 1.2, r]; o.yaw = k * 24 + i; o.tip = Math.sin(k * 14 + i) * .14; o.al = .8; if (!i) speck([o.p[0], .1, o.p[2]], '#d8cbb0', .1, .5, jab(), 1); }); },
+    // rings of thought that close in on the target
+    mind(p, q, T, big) {
+      for (let i = 0; i < (big ? 6 : 3); i++) fx('hoop', i % 2 ? '#ffd9ea' : '#f08fbb', T, i * 60, (o, k) => { o.p = V.mix(p, q, k); const r = .25 + k * .85 + Math.sin(k * 18) * .08; o.yaw = .5; o.s = [1, r, r]; o.al = .9; });
+      fx('orb', '#f08fbb', big ? 640 : 380, T, (o, k) => { o.p = [...q]; o.s = all((big ? 2 : 1.5) * (1.1 - k * .8)); o.al = .4 * hop(k); }); if (big) for (let i = 0; i < 6; i++) fx('star', '#ffd9ea', 640, T, (o, k) => { const a = i * 1.047 + k * 6; o.p = [q[0] + Math.cos(a) * 1.3, q[1] + 1 + Math.sin(k * 8 + i) * .2, q[2] + Math.sin(a) * 1.3]; o.yaw = k * 8; o.s = all(.5 * hop(k)); });
+    },
+    // shadows slide along the floor and rise as dark flames
+    shade(p, q, T, big) {
+      fx('orb', '#241a40', T + 460, 0, (o, k) => { const t = Math.min(1, k * (T + 460) / T), r = (.6 + t * (big ? 1.2 : .7)) * Math.min(1, (1 - k) * 4); o.p = [p[0] + (q[0] - p[0]) * t, .04, p[2] + (q[2] - p[2]) * t]; o.s = [r, .03, r * .7]; o.al = .85; });
+      const n = big ? 10 : 6; for (let i = 0; i < n; i++) { const a = i / n * 6.283; fx('flame', i % 2 ? '#7b5bc0' : '#3c2c63', big ? 700 : 460, T - 80 + i * 16, (o, k) => { const r = 1.25 * (1 - k * .75); o.p = [q[0] + Math.cos(a + k * 2.5) * r, .1 + k * 1.7, q[2] + Math.sin(a + k * 2.5) * r]; o.s = [.55 * hop(k), 1.05 * hop(k), .55 * hop(k)]; o.al = .85; }); }
+    },
+    // glowing claw marks; a strong hit adds a beam of dragon breath
+    wyrm(p, q, T, big) {
+      if (big) for (let i = 0; i < 44; i++) { const core = i % 2; fx(core ? 'flame' : 'orb', core ? '#ffe08a' : '#6f7ff0', 260, i * 6, (o, k) => { o.p = V.mix(p, q, k); o.p[1] += Math.sin(k * 7) * .12; o.p[2] += core ? .25 : 0; o.tip = q[0] > p[0] ? 1.57 : -1.57; o.s = all(core ? .24 + k * .3 : .2 + k * .42); o.al = core ? 1 : .38; if (i % 6 === 0) speck(near(o.p, .8), '#c9b4ff', .09, .4); }); }
+      const m = q[0] > p[0] ? 1 : -1; for (let i = 0; i < 3; i++) fx('claw', i === 1 ? '#f0c766' : '#8f9cff', 330, T - 40 + i * 50, (o, k) => { o.p = [q[0] + (i - 1) * .55, q[1] + .9 - ease(k) * .9, q[2] + 1.1]; o.tip = -.35 * m; o.s = [1.1, (big ? 1.5 : 1.15) * Math.min(1, k * 4), 1]; o.al = Math.min(1, (1 - k) * 2.5); });
+    },
+  };
   S3.lunge = (side, type, far) => {
     const a = scene?.[side], b = scene?.[side === 'me' ? 'foe' : 'me']; if (!a || !b) return;
-    const d = V.sub(b.pos, a.pos), go = far ? .12 : .5; tween(400, k => { const q = hop(k); a.off = [d[0] * q * go, q * .5, d[2] * q * go]; a.sq = 1 + Math.sin(k * 9) * .06; }, () => { a.off = [0, 0, 0]; a.sq = 1; });
-    if (far && !calm) for (let i = 0; i < 9; i++) { const from = mid(a), to = mid(b), o = { p: [...from], s: .13 + Math.random() * .12, c: hex(FX[type][i % 2]), fixed: true, life: 9, t: 0 }; tween(230, k => { o.p = V.mix(from, to, k); o.p[1] += hop(k) * .7 + Math.sin(k * 12 + i) * .16; if (!bits.includes(o)) bits.push(o); }, () => { o.life = 0; }, 40 + i * 16); }
+    const T = S3.attackMs(far), d = V.sub(b.pos, a.pos), tackle = type === 'plain' || (type === 'wyrm' && !far), go = tackle ? .62 : .12; tween(tackle ? T * 1.7 : 400, k => { const q = hop(k); a.off = [d[0] * q * go, q * .5, d[2] * q * go]; a.sq = 1 + Math.sin(k * 9) * .06; }, () => { a.off = [0, 0, 0]; a.sq = 1; });
+    if (!calm) ATTACK[type]?.(mid(a), mid(b), T, far); // people who ask for less motion only see the lunge and a small burst
   };
   S3.hurt = (side, type, hard, hit) => {
     const a = scene?.[side]; if (!a) return; if (!hit) return S3.guard(side); burst(mid(a), type, hard ? 28 : 14, hard ? 5 : 3); if (hard && !calm) shake = .28;
@@ -263,6 +319,7 @@ const Stage = (() => {
     }
     if (shake) cam.eye = V.add(cam.eye, [Math.sin(now * 70) * shake * .5, Math.cos(now * 57) * shake * .4, 0]);
     for (const b of bits) { const s = b.s * (b.fixed ? 1 : Math.max(.05, 1 - b.t / b.life)); items.push({ mesh: shape('bit'), m: M4.trs(b.p, now * 5, [s, s, s]), tint: [...b.c, 1], noShadow: true }); }
+    for (const o of scene.extra || []) if (o.fx) items.push({ mesh: shape(o.fx), m: M4.trs(o.p, o.yaw, o.s, o.tip), tint: [...o.c, .85], a: o.al, noShadow: o.fx !== 'rock' });
     for (const o of scene.extra || []) if (o.charm) items.push({ mesh: shape(o.star ? 'star' : 'charm'), m: M4.trs(o.p, o.rot, [o.s * 1.3, o.s * 1.3, o.s * 1.3], o.tip), tint: [...o.c, .6] });
     const dome = (a, al, k = 1) => { const r = 1.75 * a.s * k; items.push({ mesh: shape('orb'), m: M4.trs([a.pos[0], 1.2 * a.s, a.pos[2]], now * .3, [r, r, r]), tint: [.62, .85, 1, .75], a: al, noShadow: true }); };
     if (scene.kind === 'battle') { for (const k of ['me', 'foe']) if (scene.cond[k]?.block && scene[k]?.k > .9) dome(scene[k], .17); for (const o of scene.extra) if (o.side && scene[o.side]) dome(scene[o.side], o.a, o.k); }

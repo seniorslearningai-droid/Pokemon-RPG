@@ -196,7 +196,7 @@ class Battle {
   }
   foeAct() {
     const i = this.intent, f = this.opp, u = this.me;
-    this.emit('foeMove', { label: i.label });
+    this.emit('foeMove', { label: i.label, hits: !!i.pow, big: i.k === 'heavy' });
     if (i.pow) {
       const n = this.intentDamage(), stopped = Math.min(this.block, n);
       this.block -= stopped; this.count.block += stopped;
