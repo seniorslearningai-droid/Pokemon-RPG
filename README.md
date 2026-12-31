@@ -1,13 +1,14 @@
 # Wildfold
 
-An original 3D creature card RPG that runs in the browser. Its creatures are called Foldlings. Turn over your first partner, walk around six island areas, catch and battle 72 Foldlings with cards, finish each area's challenges, then beat the leader inside its gym and climb to the Crown.
+An original 3D creature card RPG that runs in the browser. Its creatures are called Foldlings. Turn over your first partner, walk around nine island worlds, catch and battle 91 Foldlings with cards, finish each area's challenges, then beat the leader inside its gym climb to the Crown and travel on to the stars.
 
 **To play:** visit https://seniorslearningai-droid.github.io/Pokemon-RPG/ or open `index.html` in a browser. There is nothing to install. Your progress saves on that device and browser.
 
 ## Exploring
 - You play as your lead Foldling. Walk with the arrow keys or WASD, or tap where you want to go. On a phone, drag to steer. `E` talks and enters.
 - **Explore the wild** opens a jumping level of floating islands, new every time. Run, double-jump (Space, or tap), bounce on mushrooms, turn over the four face-down cards to meet wild Foldlings, and reach the glowing gate for a prize.
-- Wild Foldlings also hide in tall grass and are dealt as three face-down cards. Trainers duel you, and a giant boss guards a clearing in the first five areas.
+- Three worlds lie beyond the Crown, and each changes how you jump: swim upward in Coral Deep, hop off sinking stones in Cinder Caldera, and leap wide gaps in low gravity on Starfall Isles.
+- Wild Foldlings also hide in tall grass and are dealt as three face-down cards. Trainers duel you, and a giant boss guards a clearing in every area but Crown Summit.
 - Finish all three challenges to open the gym. Beat the gym trainer, then the leader, and the bridge to the next area opens.
 - Stars catch Foldlings. Dim Stars lie near the paths; Bright, Comet and Wonder Stars are harder to find and catch better. A Wonder Star never misses. New ones appear as you battle.
 - Coins buy charms and trainer cards at the stall. Restart begins a new game.
@@ -22,7 +23,7 @@ An original 3D creature card RPG that runs in the browser. Its creatures are cal
 ## Files
 - `js/data.js`: Foldlings, cards, elements, areas and challenges
 - `js/gl.js`: a small 3D engine (WebGL2, no libraries)
-- `js/models.js` and `js/newcomers.js`: the 72 Foldlings in 3D
+- `js/models.js`, `js/newcomers.js` and `js/voyagers.js`: the 91 Foldlings in 3D
 - `js/stage.js`: battle arenas, island map and effects
 - `js/world.js`: the walkable areas, gyms, people and stars
 - `js/wilds.js`: the jumping levels

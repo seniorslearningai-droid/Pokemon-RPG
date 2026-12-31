@@ -161,3 +161,9 @@ img.art { object-fit: contain; } .cart .art { height: 58px; width: 100%; } .mon-
 /* Friends window */
 #friends .code { font-size: 28px; letter-spacing: .15em; user-select: all; } #friends input { font: inherit; width: 8em; padding: 8px 11px; border: 2px solid var(--edge); border-radius: 8px; text-transform: uppercase; letter-spacing: .1em; } #friends .note { color: #a5301a; font-weight: bold; }
 [data-act="mute"] i { display: none; font-style: normal; } @media (max-width: 700px) { .top [data-act="mute"] i { display: inline; } .top [data-act="mute"] span { display: none; } }
+@media (max-width: 700px) { .top .badges i { font-size: 14px; margin: 0; } .home .top { gap: 4px 10px; } .home .top nav { gap: 4px; } .home .top .btn { padding: 6px 8px; font-size: 13px; } }
+@media (max-width: 380px) { .home .top nav, .world .top nav { gap: 3px; } .home .top .btn, .world .top .btn { padding: 6px 6px; font-size: 12px; } }
+.stack { position: relative; } .many { position: absolute; top: -9px; right: -7px; z-index: 1; min-width: 27px; height: 27px; padding: 0 6px; border-radius: 14px; display: grid; place-items: center; font-size: 15px; line-height: 1; color: #fff; background: var(--coral); border: 2px solid var(--paper); box-shadow: 0 2px 4px #0004; pointer-events: none; }
+.stack.deep::before { content: ''; position: absolute; inset: 5px -5px -5px 5px; border-radius: 13px; background: var(--edge); } .stack.deep > button { position: relative; }
+@media (min-width: 701px) and (max-width: 1180px) { .top .badges i { font-size: 15px; margin: 0; } .top nav { gap: 5px; } .top .btn { padding: 7px 9px; font-size: 14px; } .top [data-act="mute"] i { display: inline; } .top [data-act="mute"] span { display: none; } }
+@media (max-width: 700px) { .binder .grid .mon { width: calc(40vw - 20px); } }

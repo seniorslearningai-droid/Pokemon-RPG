@@ -2,18 +2,24 @@
 
 // --- the level and its physics (no drawing, so tests/wilds.js can run it) ---------------------
 const WildPlan = (() => {
-  const RUN = 6.4, FALL = 24, JUMP = 9.6, AIR = 8.6, BOUNCE = 15.2;
+  // How it feels to move. Each of the three outer worlds changes something.
+  const BASE = { run: 6.4, fall: 24, jump: 9.6, air: 8.6, bounce: 15.2, max: 22, jumps: 2, gap: 1, lift: 3.6 };
+  const RULES = {
+    reef: { ...BASE, run: 5.6, fall: 12, jump: 6.8, air: 5.4, bounce: 11, max: 7, jumps: 5, hint: 'You are under the sea: press Jump again and again to swim up.' },
+    caldera: { ...BASE, bounce: 17.4, lift: 5, sink: 1.1, hint: 'The black stones sink into the lava. Hop off quickly! Vents blow you sky high.' },
+    starfall: { ...BASE, run: 6.8, fall: 10.5, jump: 8.2, air: 7, bounce: 12.6, max: 14, gap: 2, lift: 5, hint: 'You weigh almost nothing here. The gaps are wide, but you can leap them.' },
+  };
 
-  function layout(seed) {
+  function layout(seed, F = BASE) {
     let sd = seed % 2147483646 + 1; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 5; i++) rnd();
     const plats = [], cards = [], coins = [], stars = [], path = [];
-    const add = (from, a, gap, dy, r, kind) => { const d = from.r + gap + r, p = { x: from.x + Math.sin(a) * d, y: from.y + dy, z: from.z - Math.cos(a) * d, r, kind, amp: kind === 'move' ? 1.5 : 0, ph: rnd() * 6, dx: 0 }; plats.push(p); return p; };
+    const add = (from, a, gap, dy, r, kind) => { const d = from.r + gap + r, p = { x: from.x + Math.sin(a) * d, y: from.y + dy, z: from.z - Math.cos(a) * d, r, kind, amp: kind === 'move' && !F.sink ? 1.5 : 0, y0: from.y + dy, ph: rnd() * 6, dx: 0 }; plats.push(p); return p; };
     const start = { x: 0, y: 0, z: 0, r: 3.6, kind: 'isle', amp: 0, ph: 0, dx: 0 }; plats.push(start); path.push(start);
     let cur = start, turn = rnd() < .5 ? 1 : -1, side = 0;
     for (let n = 1; n <= 14; n++) {
       const up = cur.kind === 'bounce', big = n === 4 || n === 9, kind = big || up || n === 14 ? 'isle' : n === 6 || n === 11 ? 'bounce' : n % 4 === 3 ? 'move' : 'isle';
       const a = (side ? -side : turn) * (.15 + rnd() * .5); turn = -turn; side = 0;
-      const next = add(cur, a, up ? 1.8 : kind === 'move' ? 1.5 : 1.5 + rnd() * 1.1, up ? 3.6 : kind === 'bounce' ? -.2 : -.5 + rnd() * 1.5, n === 14 ? 3.4 : big ? 3 : kind === 'bounce' ? 1.15 : kind === 'move' ? 1.4 : 1.7 + rnd() * 1.1, kind);
+      const next = add(cur, a, (up ? 1.8 : kind === 'move' ? 1.5 : 1.5 + rnd() * 1.1) * F.gap, up ? F.lift : kind === 'bounce' ? -.2 : -.5 + rnd() * 1.5, n === 14 ? 3.4 : big ? 3 : kind === 'bounce' ? 1.15 : kind === 'move' ? 1.4 : 1.7 + rnd() * 1.1, kind);
       path.push(next); coins.push({ x: (cur.x + next.x) / 2, y: Math.max(cur.y, next.y) + 1.5, z: (cur.z + next.z) / 2 });
       if (kind === 'isle' && n < 14) for (let k = 0; k < 2; k++) { const t = rnd() * 6.28; coins.push({ x: next.x + Math.cos(t) * next.r * .55, y: next.y + .8, z: next.z + Math.sin(t) * next.r * .55 }); }
       if (big) { // a side trip for the curious: better finds, trickier jumps
@@ -26,34 +32,35 @@ const WildPlan = (() => {
     return { plats, path, cards, coins, stars, goal: { x: cur.x, y: cur.y, z: cur.z - 1.4 } };
   }
   const clear = L => L.plats.every((p, i) => L.plats.every((q, j) => j <= i || Math.hypot(p.x - q.x, p.z - q.z) > p.r + q.r + p.amp + q.amp * (p.amp ? 1 : 0) - (p.amp || q.amp ? 1.4 : 0) + .9 || (Math.abs(p.y - q.y) > 5)));
-  function make(seed) { for (let k = 0; k < 400; k++) { const L = layout(seed + k * 7919); if (clear(L)) return { ...L, t: 0, me: spawn(L.plats[0]) }; } return { ...layout(seed), t: 0, me: spawn({ x: 0, y: 0, z: 0 }) }; }
+  function make(seed, id) { const F = RULES[id] || BASE; for (let k = 0; k < 400; k++) { const L = layout(seed + k * 7919, F); if (clear(L)) return { ...L, F, t: 0, me: spawn(L.plats[0]) }; } return { ...layout(seed, F), F, t: 0, me: spawn({ x: 0, y: 0, z: 0 }) }; }
   const spawn = p => ({ x: p.x, y: p.y, z: p.z + (p.r ? p.r * .3 : 0), vy: 0, on: null, safe: p, yaw: Math.PI, jumps: 2, late: 0, want: 0 });
 
   // One tick. Returns what happened: 'jump', 'land', 'bounce', 'fall' or nothing.
   function move(L, wx, wz, jump, dt) {
-    const P = L.me; let ev = ''; L.t += dt;
+    const P = L.me, F = L.F; let ev = ''; L.t += dt;
+    if (F.sink) for (const p of L.plats) if (p.kind === 'move') { const was = p.y; p.y = P.on === p ? Math.max(p.y0 - 2, p.y - F.sink * dt) : Math.min(p.y0, p.y + dt * 1.6); if (P.on === p) P.y += p.y - was; }
     for (const p of L.plats) if (p.amp) { const x = Math.sin(L.t * 1.05 + p.ph) * p.amp, d = x - p.dx; p.dx = x; if (P.on === p) P.x += d; }
     if (jump) P.want = .13; else P.want = Math.max(0, P.want - dt); P.late = P.on ? .12 : Math.max(0, P.late - dt);
-    if (P.want && (P.late || P.jumps > 0)) { const ground = P.late > 0; P.vy = ground ? JUMP : AIR; P.jumps = ground ? 1 : P.jumps - 1; P.on = null; P.late = 0; P.want = 0; ev = 'jump'; }
-    P.x += wx * RUN * dt; P.z += wz * RUN * dt; const was = P.y; if (!P.on) { P.vy = Math.max(-22, P.vy - FALL * dt); P.y += P.vy * dt; }
+    if (P.want && (P.late || P.jumps > 0)) { const ground = P.late > 0; P.vy = ground ? F.jump : F.air; P.jumps = ground ? F.jumps - 1 : P.jumps - 1; P.on = null; P.late = 0; P.want = 0; ev = 'jump'; }
+    P.x += wx * F.run * dt; P.z += wz * F.run * dt; const was = P.y; if (!P.on) { P.vy = Math.max(-F.max, P.vy - F.fall * dt); P.y += P.vy * dt; }
     let on = null;
     for (const p of L.plats) {
       const dx = P.x - p.x - p.dx, dz = P.z - p.z, d = Math.hypot(dx, dz);
       if (d < p.r + .12 && P.vy <= 0 && P.y <= p.y + .02 && Math.max(was, P.y) >= p.y - .34) { on = p; P.y = p.y; }
       else if (d < p.r + .32 && P.y < p.y - .3 && P.y > p.y - 2 && d > .01) { P.x += dx / d * (p.r + .32 - d); P.z += dz / d * (p.r + .32 - d); }
     }
-    if (on?.kind === 'bounce') { P.vy = BOUNCE; P.on = null; P.jumps = 1; P.late = 0; return 'bounce'; }
-    if (on) { if (!P.on && P.vy < -3) ev ||= 'land'; P.on = on; P.vy = 0; P.jumps = 2; if (on.kind === 'isle') P.safe = on; } else if (P.on) { P.on = null; P.jumps = 1; }
+    if (on?.kind === 'bounce') { P.vy = F.bounce; P.on = null; P.jumps = F.jumps - 1; P.late = 0; return 'bounce'; }
+    if (on) { if (!P.on && P.vy < -3) ev ||= 'land'; P.on = on; P.vy = 0; P.jumps = F.jumps; if (on.kind === 'isle') P.safe = on; } else if (P.on) { P.on = null; P.jumps = F.jumps - 1; }
     if (P.y < P.safe.y - 9) { Object.assign(P, spawn(P.safe), { yaw: P.yaw }); ev = 'fall'; }
     return ev;
   }
-  return { make, move, layout };
+  return { make, move, layout, RULES };
 })();
 
 // --- drawing and controls ---------------------------------------------------------------------------
 const Wilds = typeof World !== 'undefined' && World ? (() => {
-  const { R, put, lawn, peak, LIGHT, D, BIOME, actor, actorItem, shape, burst, disc } = Stage.kit, { trot, ang } = World.kit, ID = M4.trs([0, 0, 0], 0, [1, 1, 1]), CUT = [0, 1, 0, 1.4];
-  const ROCK = { meadow: '#7d6a52', cavern: '#6f5b4a', shore: '#a08c6a', works: '#6c6a6e', hollow: '#4d485c', summit: '#7d8796' };
+  const { air, seaDisc, planet, R, put, lawn, peak, LIGHT, D, BIOME, actor, actorItem, shape, burst, disc } = Stage.kit, { trot, ang } = World.kit, ID = M4.trs([0, 0, 0], 0, [1, 1, 1]), CUT = [0, 1, 0, 1.4];
+  const ROCK = { meadow: '#7d6a52', cavern: '#6f5b4a', shore: '#a08c6a', works: '#6c6a6e', hollow: '#4d485c', summit: '#7d8796', reef: '#8c8068', caldera: '#3c3336', starfall: '#5d5888' };
   let L, soon, el, api, area, keys = new Set(), stick = null, hop = false, cam, hero, busy = 0, squash = 0;
 
   function island(b, p, id, start) { // ground on top, rock hanging below
@@ -69,13 +76,19 @@ const Wilds = typeof World !== 'undefined' && World ? (() => {
     for (const p of L.plats) {
       const b = new Builder(); b.seed = 50 + Math.floor(Math.abs(p.x * 31 + p.z * 17)); b.mat = MAT.skin;
       if (p.kind === 'isle') island(b, p, id, p === L.plats[0]);
+      else if (p.kind === 'move' && L.F.sink) { b.mat = MAT.stone; b.cone([0, -.6, 0], [0, 0, 0], p.r * .8, p.r, '#3a3236', { n: 7 }); b.cone([0, 0, 0], [0, .01, 0], p.r, .01, '#4c4246', { n: 7 }); b.mat = MAT.skin; for (let i = 0; i < 3; i++) { const a = i * 2.1; b.tube([[0, .02, 0], [Math.cos(a) * p.r * .5, .03, Math.sin(a + .3) * p.r * .5], [Math.cos(a) * p.r * .93, .02, Math.sin(a) * p.r * .93]], .045, '#ff7a26', { n: 5, g: 1 }); } b.cone([0, -.66, 0], [0, -.55, 0], p.r * .7, p.r * .84, '#ff7a26', { n: 7, g: .9 }); }
+      else if (p.kind === 'move' && id === 'reef') { b.slab([0, -.12, 0], Array.from({ length: 15 }, (_, i) => { const a = i * .4488; return [Math.cos(a) * p.r * (i % 2 ? 1 : 1.09), Math.sin(a) * p.r * (i % 2 ? 1 : 1.09)]; }), .2, '#f0b8a4', { r: [90, 0, 0], f: .2 }); for (let i = -3; i <= 3; i++) b.tube([[0, .0, p.r * .85], [i * p.r * .14, .02, 0], [i * p.r * .27, .0, -p.r * Math.sqrt(1 - (i * .27) ** 2) * .93]], .04, '#fff0e4', { n: 5 }); b.ball([0, -.4, 0], [.35, .22, .35], '#8fe3f0', { g: .7 }); }
+      else if (p.kind === 'move' && id === 'starfall') { b.cone([0, -.16, 0], [0, 0, 0], p.r * .92, p.r, '#8f84e0', { n: 6, g: .25 }); b.cone([0, 0, 0], [0, .01, 0], p.r, .01, '#c4bcff', { n: 6, g: .2 }); b.cone([0, -1.1, 0], [0, -.16, 0], 0, p.r * .6, '#a89cff', { n: 6, g: .5 }); }
       else if (p.kind === 'move') { b.mat = MAT.wood; for (let i = -3; i <= 3; i++) { const w = Math.sqrt(1.02 - (i / 3.6) ** 2) * p.r * 2; b.box([0, -.1, i * p.r / 3.5], [w, .2, p.r / 3.7], i % 2 ? '#a5835c' : '#94734e'); } b.cone([0, -.35, 0], [0, -.2, 0], p.r * .5, p.r * .7, '#6b513c', { n: 14 }); b.ball([0, -.42, 0], [.3, .2, .3], '#8fe3f0', { g: .8 }); }
+      else if (id === 'caldera') { b.mat = MAT.stone; b.cone([0, -2.2, 0], [0, -.05, 0], .5, p.r * .95, '#463a3c', { n: 12 }); for (let i = 0; i < 9; i++) { const a = i * .698; b.boulder([Math.cos(a) * p.r * .9, -.08, Math.sin(a) * p.r * .9], [.26, .2, .26], '#564648', { d: 1 }); } b.mat = MAT.skin; b.ball([0, -.06, 0], [p.r * .74, .1, p.r * .74], '#ffa23a', { g: 1, f: .3 }); }
+      else if (id === 'starfall') { b.slab([0, -.12, 0], Array.from({ length: 10 }, (_, i) => { const a = i * .6283; return [Math.cos(a) * p.r * (i % 2 ? .62 : 1.2), Math.sin(a) * p.r * (i % 2 ? .62 : 1.2)]; }), .22, '#ffe07a', { r: [90, 0, 0], g: .7, f: .2 }); b.ball([0, -.02, 0], [p.r * .4, .1, p.r * .4], '#fff6d0', { g: .9 }); b.cone([0, -.9, 0], [0, -.2, 0], 0, p.r * .4, '#ffd04a', { n: 5, g: .6 }); }
+      else if (id === 'reef') { b.cone([0, -1.8, 0], [0, -.3, 0], .5, p.r * .8, '#b5527a', { n: 14 }); b.ball([0, -.26, 0], [p.r * .95, .28, p.r * .95], '#d4709a', { d: 2 }); for (let i = 0; i < 22; i++) { const a = i * 2.4, r = p.r * (.45 + .5 * Math.sqrt(i / 22)); b.tube([[Math.cos(a) * r, -.2, Math.sin(a) * r], [Math.cos(a) * r * 1.12, .02, Math.sin(a) * r * 1.12], [Math.cos(a) * r * 1.3, .1, Math.sin(a) * r * 1.3]], [.07, .045], '#f3a0b4', { n: 5, k: 2 }); b.ball([Math.cos(a) * r * 1.3, .13, Math.sin(a) * r * 1.3], [.07, .07, .07], '#fff0c8', { d: 0, g: .3 }); } }
       else { b.cone([0, -2.4, 0], [0, -.3, 0], .16, .42, '#e6dcc8', { n: 14 }); b.ball([0, -.34, 0], [p.r * 1.05, .36, p.r * 1.05], '#c8463a', { d: 3 }); for (let i = 0; i < 6; i++) { const a = i * 1.047; b.ball([Math.cos(a) * p.r * .62, -.1, Math.sin(a) * p.r * .62], [.17, .07, .17], '#f6efe0'); } b.ball([0, .0, 0], [.22, .05, .22], '#f6efe0'); }
       p.mesh = R.mesh(b);
     }
     const g = new Builder(); g.mat = MAT.stone; for (const s of [-1, 1]) { for (let i = 0; i < 5; i++) g.boulder([s * (1.35 - (i > 3 ? .25 : 0)), .3 + i * .58, 0], [.36, .36, .36], '#8d8880', { d: 1 }); } g.boulder([0, 3.1, 0], [1.35, .3, .36], '#8d8880'); g.mat = MAT.skin; g.ball([0, 1.5, 0], [1, 1.35, .06], '#ffe9a8', { g: 1, f: .3 }); L.gate = R.mesh(g);
-    const far = new Builder(), end = L.path.at(-1); far.seed = 31; const cx = end.x / 2, cz = end.z / 2, reach = Math.hypot(end.x, end.z) / 2; for (let i = 0; i < 17; i++) { const a = i / 17 * 6.283, d = reach + 46 + far.rnd() * 16; peak(far, cx + Math.sin(a) * d, cz + Math.cos(a) * d, 13 + far.rnd() * 8, 14 + far.rnd() * 20, id === 'summit' ? '#7d8796' : id === 'meadow' || id === 'shore' ? '#6d8064' : ROCK[id], id === 'summit' || id === 'cavern'); } L.far = R.mesh(far);
-    const sea = new Builder(); disc(sea, [0, 12, 24, 40, 60, 90, 130], 44, () => 0, (r, q) => q.rnd() < .25 ? '#36879c' : '#2c7a90', { m: MAT.water }); L.sea = R.mesh(sea); L.mid = [cx, cz];
+    const far = new Builder(), end = L.path.at(-1); far.seed = 31; const cx = end.x / 2, cz = end.z / 2, reach = Math.hypot(end.x, end.z) / 2; if (id === 'starfall') for (let i = 0; i < 9; i++) { const a = i * .698, d = reach + 50 + far.rnd() * 14; planet(far, [cx + Math.sin(a) * d, 16 + far.rnd() * 22, cz + Math.cos(a) * d], 3 + far.rnd() * 6, ['#d89a7a', '#7fb0e0', '#e0b8f0', '#8fd0b0'][i % 4], i % 2 ? '' : '#f3dcb0'); } else for (let i = 0; i < 17; i++) { const a = i / 17 * 6.283, d = reach + 46 + far.rnd() * 16; peak(far, cx + Math.sin(a) * d, cz + Math.cos(a) * d, 13 + far.rnd() * 8, 14 + far.rnd() * 20, id === 'summit' ? '#7d8796' : id === 'meadow' || id === 'shore' ? '#6d8064' : ROCK[id], id === 'summit' || id === 'cavern'); } L.far = R.mesh(far);
+    L.sea = seaDisc(id, [0, 6, 12, 18, 24, 32, 40, 50, 60, 75, 90, 130], 0); L.mid = [cx, cz];
   }
   function free() { if (!L?.far) return; for (const p of L.plats) { R.free(p.mesh); p.mesh = null; } for (const k of ['gate', 'far', 'sea']) R.free(L[k]); L.far = null; }
 
@@ -104,6 +117,7 @@ const Wilds = typeof World !== 'undefined' && World ? (() => {
     // a round shadow straight below shows where you will land
     let under = null; for (const p of L.plats) if (Math.hypot(P.x - p.x - p.dx, P.z - p.z) < p.r && p.y <= P.y + .1 && (!under || p.y > under.y)) under = p;
     if (under && P.y - under.y > .15) { const s = Math.max(.22, .46 - (P.y - under.y) * .05); items.push({ mesh: shape('orb'), m: M4.trs([P.x, under.y + .03, P.z], 0, [s, .02, s]), tint: [.05, .06, .1, 1], a: .45, noShadow: true }); }
+    air(area.id, [P.x, P.y, P.z], dt);
     // you are your lead creature
     hero.pos = [P.x, P.y, P.z]; hero.yaw = P.yaw; if (P.on) trot(hero, P); else { hero.off[1] = 0; hero.turn = 0; hero.sq = 1; } hero.sq *= 1 - squash; items.push(actorItem(hero));
     const close = (o, r, h = 1.7) => Math.hypot(o.x - P.x, o.z - P.z) < r && Math.abs(o.y - P.y - .5) < h;
@@ -120,7 +134,7 @@ const Wilds = typeof World !== 'undefined' && World ? (() => {
 
   return {
     // the old level stays on screen until enter() swaps the new one in
-    make(i, spawns) { soon = WildPlan.make(Math.floor(Math.random() * 1e9)); soon.area = i; soon.cards.forEach((c, k) => Object.assign(c, spawns[k])); return soon; },
+    make(i, spawns) { soon = WildPlan.make(Math.floor(Math.random() * 1e9), AREAS[i].id); soon.area = i; soon.cards.forEach((c, k) => Object.assign(c, spawns[k])); return soon; },
     enter(node, level, hooks) {
       el = node; api = hooks; if (L !== level) free(); L = level; soon = null; area = AREAS[L.area]; keys.clear(); stick = null; hop = false; cam = null; busy = 0; squash = 0; if (!L.far) draw3D(area.id);
       const P = L.me; L.goal.y = L.path.at(-1).y; P.v = 0; hero = actor(api.lead(), [P.x, P.y, P.z], P.yaw, .74); pointers();

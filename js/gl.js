@@ -191,7 +191,9 @@ const SKYF = `#version 300 es
 precision highp float; in vec2 uv; out vec4 o; uniform vec3 X, Y, Z, S, top, low; uniform float T; uniform sampler2D nz;
 void main() { vec3 d = normalize(X * uv.x + Y * uv.y - Z); float h = max(d.y, 0.); vec3 c = mix(low, top, pow(clamp(h * 1.7, 0., 1.), .6)); vec2 p = d.xz / (h + .16) * .1;
   float n = texture(nz, p + T * .0016).r * .62 + texture(nz, p * 2.7 - T * .001).r * .38, k = smoothstep(.5, .74, n) * smoothstep(.0, .16, h), lum = dot(mix(low, vec3(1.), .5), vec3(.33));
-  c = mix(c, mix(low, vec3(1.), .75) * mix(1., .84, smoothstep(.62, .9, n)) * min(1., lum * 1.25), k * .85); float s = max(dot(d, S), 0.); c += vec3(1., .85, .6) * (pow(s, 300.) * .8 + pow(s, 12.) * .13); o = vec4(c, 1.); }`;
+  c = mix(c, mix(low, vec3(1.), .75) * mix(1., .84, smoothstep(.62, .9, n)) * min(1., lum * 1.25), k * .85); float s = max(dot(d, S), 0.); c += vec3(1., .85, .6) * (pow(s, 300.) * .8 + pow(s, 12.) * .13);
+  float dark = smoothstep(.2, .08, dot(top, vec3(.33))); if (dark > 0.) { vec2 g = vec2(atan(d.x, d.z) * 26., d.y * 34.), id = floor(g), f = fract(g) - .5; vec3 r = fract(sin(vec3(dot(id, vec2(12.7, 78.2)), dot(id, vec2(39.3, 11.1)), dot(id, vec2(73.1, 52.2)))) * 43758.5); float tw = .7 + .3 * sin(T * 2. + r.z * 40.); c += dark * step(.45, r.z) * tw * mix(vec3(.7, .8, 1.), vec3(1., .85, .7), r.x) * smoothstep(.13, .0, length(f - (r.xy - .5) * .6)); }
+  o = vec4(c, 1.); }`;
 
 const DAY = { sun: [1.5, 1.32, 1.05], sky: [.5, .58, .7], gnd: [.27, .25, .2] };
 

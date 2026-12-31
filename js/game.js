@@ -11,7 +11,7 @@ let S = null, B = null, busy = false, acts = {}, binderTab = 'team', draft = nul
 // --- saving -----------------------------------------------------------------
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch { toast('Could not save on this device'); } };
 const noCharms = () => Object.fromEntries(Object.keys(CHARMS).map(k => [k, 0]));
-const load = () => { try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s) s.charms = { ...noCharms(), ...s.charms }; return s; } catch { return null; } };
+const load = () => { try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s) { s.charms = { ...noCharms(), ...s.charms }; for (const b of s.badges) s.unlocked = Math.max(s.unlocked, Math.min(LAST, AREAS.findIndex(a => a.id === b) + 1)); } return s; /* older saves can cross to newly added worlds */ } catch { return null; } };
 function newGame(name, starter) {
   S = { name, next: 1, mons: [], team: [], coins: 60, charms: { ...noCharms(), paper: 6 },
     items: { tonic: 2, notes: 1 }, eq: ['tonic', 'tonic', 'notes'], unlocked: 0, area: 0, badges: [], prog: {}, seen: {}, caught: {}, sound: true, tips: {}, starter };
@@ -208,6 +208,7 @@ function mapSvg() {
   return `<svg viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true"><rect width="1000" height="400" fill="#5fb0c9"/>
     <path d="M0 40 L160 0 L1000 0 L1000 400 L560 400 L520 330 L400 340 L340 400 L0 400Z" fill="#f0dfa9"/><path d="M0 60 L170 10 L1000 0 L1000 385 L590 385 L545 300 L390 300 L320 385 L0 385Z" fill="#9ccc77"/>
     <path d="M150 0 L390 0 L370 180 L200 190Z" fill="#c4a983"/><path d="M500 0 L720 0 L700 170 L520 180Z" fill="#a9adbb"/><path d="M660 200 L880 190 L870 350 L680 360Z" fill="#8677a8"/><path d="M800 0 L1000 0 L1000 190 L830 170Z" fill="#e4ecf5"/>
+    <path d="M840 310 L1000 300 L1000 400 L820 400Z" fill="#3f9fb0"/><path d="M530 320 L740 330 L730 400 L520 400Z" fill="#6a4442"/><path d="M230 320 L420 325 L400 400 L220 400Z" fill="#5a4f98"/>
     ${peak(200, 80, .8, '#a58763', '#876b4b')}${peak(330, 70, .7, '#a58763', '#876b4b')}${peak(840, 130, .8, '#b9c8dc', '#93a6c0', 1)}${peak(970, 180, .8, '#b9c8dc', '#93a6c0', 1)}
     ${[[40, 330], [70, 350], [190, 340], [180, 230], [30, 200], [230, 300]].map(([x, y]) => tree(x, y)).join('')}${[[690, 330], [830, 330], [850, 260], [690, 240]].map(([x, y]) => `<g style="filter:hue-rotate(150deg) brightness(.7)">${tree(x, y, 1.2)}</g>`).join('')}
     <path d="M530 70 L530 30 L548 30 L548 50 L570 36 L570 50 L592 36 L592 70Z" fill="#646a7e"/><path d="M400 370 q12 -10 24 0 t24 0 M480 380 q12 -10 24 0 t24 0" stroke="#fff9" stroke-width="4" fill="none"/>
@@ -222,7 +223,7 @@ acts.walk = () => { place = 'world'; walk(); };
 const LINES = ['My cards have been itching for this.', 'You look like someone who shuffles properly.', 'One duel. Loser waters the tall grass.', 'I practised this pose all morning. Ready?', 'Your partner has kind eyes. Mine has better cards.'];
 function questPanel() {
   const a = AREAS[S.area], won = S.badges.includes(a.id), left = a.challenges.filter((_, i) => !chDone(a, i)).length;
-  const goal = won ? (S.area < 5 ? `${a.leader.badge} earned. Cross the bridge to ${AREAS[S.area + 1].name}.` : S.caught.origarch ? 'You are the Champion.' : 'You are the Champion. Something stirs in the clearing…') : left ? 'Finish the challenges to open the gym.' : S.gym?.[a.id] ? `Beat ${a.leader.name} in the gym!` : 'The gym is open. Go inside!';
+  const goal = won ? ((a.id === 'summit' && !S.caught.origarch ? 'Something stirs in the clearing… ' : `${a.leader.badge} earned. `) + (S.area < LAST ? `Cross the bridge to ${AREAS[S.area + 1].name}.` : 'You have beaten every leader!')) : left ? 'Finish the challenges to open the gym.' : S.gym?.[a.id] ? `Beat ${a.leader.name} in the gym!` : 'The gym is open. Go inside!';
   return `<details class="quest" ${innerWidth > 700 ? 'open' : ''}><summary>${a.name} <b>${won ? '✓' : `${3 - left}/3`}</b></summary><ul>${a.challenges.map((c, i) => `<li class="${chDone(a, i) ? 'ok' : ''}"><span>${c.text}</span><b>${chDone(a, i) ? '✓' : `${chVal(a, i)}/${c.n}`}</b></li>`).join('')}</ul><p>${goal}</p><p id="stars"></p></details>`;
 }
 // Stars hide in new places each time they come back.
@@ -308,13 +309,13 @@ function wildBar() {
 }
 function wild() {
   B = null; busy = false; const L = Wilds.level, a = AREAS[L.area], bar = () => { app.querySelector('.top').outerHTML = wildBar(); }; settleChallenges(doneList()); save();
-  app.className = 'world wild'; app.innerHTML = `<div class="ground" id="ground" style="--s1:${a.sky[0]};--s2:${a.sky[1]}"></div>${wildBar()}${S.tips.wild ? '' : '<p class="hint" id="hint"><b>Run</b> with the arrow keys or WASD, or drag. <b>Jump</b> with Space or a tap, and again in mid-air to go higher. Turn over the cards, then reach the glowing gate.</p>'}<div id="stick" hidden><i></i></div><button class="btn main" id="jump" aria-label="Jump">Jump</button>`;
-  const st = $('#stick'); $('#jump').onpointerdown = e => { e.preventDefault(); Wilds.jump(); }; if (!S.tips.wild) setTimeout(() => $('#hint')?.remove(), 12000);
+  app.className = 'world wild'; app.innerHTML = `<div class="ground" id="ground" style="--s1:${a.sky[0]};--s2:${a.sky[1]}"></div>${wildBar()}${S.tips.wild ? '' : '<p class="hint" id="hint"><b>Run</b> with the arrow keys or WASD, or drag. <b>Jump</b> with Space or a tap, and again in mid-air to go higher. Turn over the cards, then reach the glowing gate.</p>'}${S.tips.wild && L.F.hint && !S.tips[a.id] ? `<p class="hint" id="hint">${L.F.hint}</p>` : ''}<div id="stick" hidden><i></i></div><button class="btn main" id="jump" aria-label="Jump">Jump</button>`;
+  const st = $('#stick'); $('#jump').onpointerdown = e => { e.preventDefault(); Wilds.jump(); }; if ($('#hint')) setTimeout(() => $('#hint')?.remove(), 12000);
   Wilds.enter($('#ground'), L, {
     free: () => modalEl.hidden, lead: () => team()[0].sp, sound: sfx, note: toast,
     stick: p => { st.hidden = !p; if (p) { st.style.left = p[0] + 'px'; st.style.top = p[1] + 'px'; st.firstChild.style.transform = `translate(${p[2]}px, ${p[3]}px)`; } },
     coin: () => { S.coins += 2 + S.area; sfx('block'); bar(); }, star: k => { S.charms[k]++; sfx('caught'); toast(`${CHARMS[k].name} found! Catches ${CHARMS[k].mult}× better than a Paper Charm.`); bar(); save(); },
-    meet: c => { c.done = true; S.tips.wild = 1; startBattle('wild', [{ sp: c.sp, lvl: c.lvl, star: 0 }], `A wild ${SPECIES[c.sp].name} unfolds!`); },
+    meet: c => { c.done = true; S.tips.wild = S.tips[a.id] = 1; startBattle('wild', [{ sp: c.sp, lvl: c.lvl, star: 0 }], `A wild ${SPECIES[c.sp].name} unfolds!`); },
     goal: async () => {
       const coins = 20 + S.area * 12, q = Math.random(), k = q < .08 ? 'wonder' : q < .35 ? 'comet' : 'bright'; S.coins += coins; S.charms[k]++; S.tips.wild = 1; save(); const left = L.cards.filter(c => !c.done).length; await wait(700);
       const v = await ask(`<h2>You made it!</h2><p>The gate gives you ${coins} coins and a ${CHARMS[k].name}.${left ? ` ${left} card${left > 1 ? 's are' : ' is'} still face down back there.` : ' You turned over every card!'}</p>`, [['again', 'Explore another level', 'main'], ['no', 'Back to walking']]);
@@ -532,13 +533,14 @@ async function finish() {
     b.onWin?.(); if (b.kind === 'trainer') bump('trainer'); if (b.turn <= 3) bump('fast'); if (!b.count.fainted) bump('flawless');
     if (!caught) sfx('win');
   }
-  if (firstBadge) { S.badges.push(a.id); S.unlocked = Math.max(S.unlocked, Math.min(AREAS.length - 1, S.area + 1)); S.charms.silver += 3; }
+  if (firstBadge) { S.badges.push(a.id); S.unlocked = Math.max(S.unlocked, Math.min(LAST, S.area + 1)); S.charms.silver += 3; }
   settleChallenges(before); save();
-  const badge = firstBadge ? `<p class="badge">${L.icon}<b>${L.badge}</b><span>${a.id === 'summit' ? 'You are the Champion.' : `The bridge to ${AREAS[S.area + 1].name} is open.`} +3 Silver Charms</span></p>` : '';
+  const badge = firstBadge ? `<p class="badge">${L.icon}<b>${L.badge}</b><span>${a.id === 'summit' ? 'You are the Champion. ' : ''}${S.area < LAST ? `The bridge to ${AREAS[S.area + 1].name} is open.` : 'Every leader is beaten!'} +3 Silver Charms</span></p>` : '';
   await ask(`${head}${badge}<p>+${coins} coins, +${xp} XP</p>${xpRows(rows)}`, [['ok', 'Continue', 'main']]);
   await growUps();
   if (b.kind !== 'wild') await reward();
-  if (firstBadge && a.id === 'summit') await ask(`<h2>Champion ${esc(S.name)}</h2><p>From one folded partner to the Crown. ${dexCount()} of ${Object.keys(SPECIES).length} Foldlings know your name.</p><div class="foes">${team().map(x => monCard(x, { cls: 'small' })).join('')}</div><p>One more thing. A trail of paper scraps leads higher up the summit…</p>`, [['ok', 'Take the Crown', 'main']], 'wide');
+  if (firstBadge && a.id === 'summit') await ask(`<h2>Champion ${esc(S.name)}</h2><p>From one folded partner to the Crown. ${dexCount()} of ${Object.keys(SPECIES).length} Foldlings know your name.</p><div class="foes">${team().map(x => monCard(x, { cls: 'small' })).join('')}</div><p>But the road goes on. A trail of paper scraps leads higher up the summit, and a new bridge runs down to Coral Deep, the first of three worlds beyond the Crown.</p>`, [['ok', 'Take the Crown', 'main']], 'wide');
+  if (firstBadge && S.area === LAST) await ask(`<h2>${esc(S.name)}, Star of Wildfold</h2><p>From the sea floor to the stars, no leader is left to beat. ${dexCount()} of ${Object.keys(SPECIES).length} Foldlings know your name. Can you find the rest?</p><div class="foes">${team().map(x => monCard(x, { cls: 'small' })).join('')}</div>`, [['ok', 'Wear the Star Crown', 'main']], 'wide');
   else if (firstBadge && !World) S.area++;
   if (b.foes[0].mon.sp === 'origarch' && caught) await ask('<h2>The first fold</h2><p>Origarch, the Foldling every other was folded from, walks beside you now. The rest of the Almanac is yours to fill.</p>', [['ok', 'Onward', 'main']]);
   save(); home();
@@ -564,14 +566,19 @@ acts.buy = k => {
 };
 
 // --- cards, trainer deck and almanac ----------------------------------------------------------
+// One card per kind, with a little number on top for how many you have
+const stacked = (n, card) => `<div class="stack${n > 1 ? ' deep' : ''}">${card}<b class="many" title="You have ${n}">${n}</b></div>`;
+const countOf = list => list.reduce((m, k) => m.set(k, (m.get(k) || 0) + 1), new Map());
+const resting = sp => S.mons.filter(x => !S.team.includes(x.uid) && (!sp || x.sp === sp)).sort((x, y) => y.lvl - x.lvl || y.star - x.star);
+acts.kind = async sp => { const l = resting(sp); if (l.length < 2) return acts.detail(l[0].uid); const v = await ask(`<h2>Which ${SPECIES[sp].name}?</h2><div class="foes">${l.map(x => monCard(x, { cls: 'small', act: 'answer' })).join('')}</div>`, [['x', 'Close']], 'wide'); if (v !== 'x') acts.detail(v); };
 acts.binder = tab => {
   if (tab) binderTab = tab; const all = Object.values(SPECIES);
   const tabs = [['team', 'Foldlings'], ['deck', 'Trainer cards'], ['dex', `Almanac ${dexCount()}/${all.length}`]];
   let body = '';
-  if (binderTab === 'team') body = `<h3>On your team</h3><div class="grid">${team().map(x => monCard(x, { act: 'detail' })).join('')}</div>${S.mons.length > S.team.length ? `<h3>Resting</h3><div class="grid">${S.mons.filter(x => !S.team.includes(x.uid)).sort((x, y) => y.lvl - x.lvl).map(x => monCard(x, { act: 'detail' })).join('')}</div>` : '<p>Foldlings you catch will appear here.</p>'}`;
+  if (binderTab === 'team') body = `<h3>On your team</h3><div class="grid">${team().map(x => monCard(x, { act: 'detail' })).join('')}</div>${S.mons.length > S.team.length ? `<h3>Resting</h3><div class="grid">${[...countOf(resting().map(x => x.sp))].map(([sp, n]) => stacked(n, monCard(resting(sp)[0], { act: 'kind' }).replace(/data-arg="[^"]*"/, `data-arg="${sp}"`))).join('')}</div>` : '<p>Foldlings you catch will appear here.</p>'}`;
   if (binderTab === 'deck') {
     const spare = Object.keys(S.items).flatMap(k => Array(Math.max(0, S.items[k] - S.eq.filter(x => x === k).length)).fill(k));
-    body = `<h3>In your deck (${S.eq.length} of ${MAX_ITEMS})</h3><div class="grid">${S.eq.map(k => itemCard(k, 'unequip', '<span class="swap">take out</span>')).join('') || '<p>No trainer cards packed.</p>'}</div><h3>Spare</h3><div class="grid">${spare.map(k => itemCard(k, 'equip', '<span class="swap">pack it</span>')).join('') || '<p>No spares. Win duels or visit the shop for more.</p>'}</div>`;
+    body = `<h3>In your deck (${S.eq.length} of ${MAX_ITEMS})</h3><div class="grid">${[...countOf(S.eq)].map(([k, n]) => stacked(n, itemCard(k, 'unequip', '<span class="swap">take out</span>'))).join('') || '<p>No trainer cards packed.</p>'}</div><h3>Spare</h3><div class="grid">${[...countOf(spare)].map(([k, n]) => stacked(n, itemCard(k, 'equip', '<span class="swap">pack it</span>'))).join('') || '<p>No spares. Win duels or visit the shop for more.</p>'}</div>`;
   }
   if (binderTab === 'dex') body = `<div class="grid dex">${all.map(s => `<div class="${S.caught[s.id] ? '' : S.seen[s.id] ? 'seen' : 'unseen'}"><small>No. ${s.no}</small>${art(s.id)}<b>${S.seen[s.id] ? s.name : '???'}</b></div>`).join('')}</div>`;
   app.className = 'binder'; app.innerHTML = `<header class="top"><nav>${btn('home', '← Back')}${tabs.map(([k, n]) => btn('binder', n, binderTab === k ? 'main' : '', k)).join('')}</nav></header><section class="pages">${body}</section>`;

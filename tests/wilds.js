@@ -8,7 +8,7 @@ function go(L, to) { // steer to one island; true when standing on it (or bounce
   const P = L.me; let falls = 0, held = 0;
   for (let i = 0; i < 60 * 25; i++) {
     const tx = to.x + to.dx, dx = tx - P.x, dz = to.z - P.z, d = Math.hypot(dx, dz) || 1, on = P.on; let jump = false, k = d < .3 ? 0 : 1;
-    if (on && on !== to) { const ex = P.x - on.x - on.dx, ez = P.z - on.z, edge = Math.hypot(ex, ez) > on.r - .35 && ex * dx + ez * dz > 0; if (edge) { if (d - to.r > 3.6) k = 0; else jump = true; } }
+    if (on && on !== to) { const ex = P.x - on.x - on.dx, ez = P.z - on.z, edge = Math.hypot(ex, ez) > on.r - .35 && ex * dx + ez * dz > 0; if (edge) { if (d - to.r > 3.6 * L.F.gap) k = 0; else jump = true; } }
     else if (!on && P.vy < 0 && P.jumps > 0 && d > to.r - .2 && P.y < Math.max(to.y + .5, P.safe.y + .4)) jump = held++ % 4 === 0;
     const ev = W.move(L, dx / d * k, dz / d * k, jump, dt);
     if (ev === 'fall') { if (++falls > 3) return false; }
@@ -16,11 +16,13 @@ function go(L, to) { // steer to one island; true when standing on it (or bounce
   }
   return false;
 }
+for (const id of ['meadow', ...Object.keys(W.RULES)]) {
 let bad = 0, N = 400, side = 0;
 for (let s = 1; s <= N; s++) {
-  const L = W.make(s * 104729); let ok = true;
+  const L = W.make(s * 104729, id); let ok = true;
   for (const p of L.path.slice(1)) { if (!go(L, p)) { ok = false; console.log('stuck', s, L.path.indexOf(p), p.kind); break; } const i = L.plats.indexOf(p); // try the side trip too
     if (L.plats[i + 1]?.side) { const [a, b] = [L.plats[i + 1], L.plats[i + 2]]; if (!(go(L, a) && go(L, b) && go(L, a) && go(L, p))) { ok = false; console.log('side trip', s, i); break; } side++; } }
   if (!ok) bad++;
 }
-console.log(`${N - bad} of ${N} levels finished, ${side} side trips made`); process.exit(bad ? 1 : 0);
+console.log(`${id}: ${N - bad} of ${N} levels finished, ${side} side trips made`); if (bad) process.exitCode = 1;
+}
