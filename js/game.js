@@ -186,7 +186,7 @@ acts.close = closeModal; acts.help = help;
 function topbar() {
   return `<header class="top"><b class="who">${esc(S.name)}</b><span class="badges">${AREAS.map(a => `<i class="${S.badges.includes(a.id) ? 'got' : ''}" title="${a.leader.badge}">${a.leader.icon}</i>`).join('')}</span>
     <span class="purse">🪙 ${S.coins}</span><span class="purse">${Object.keys(CHARMS).filter(k => S.charms[k] || k === 'paper').map(k => `<span title="${CHARMS[k].name}">${charmIcon(k)}${S.charms[k]}</span>`).join(' ')}</span>
-    <nav>${place === 'world' ? btn('map', 'Map') : ''}${btn('binder', 'Cards')}${place === 'world' ? '' : btn('shop', 'Shop')}${btn('help', 'Help')}${btn('mute', S.sound ? 'Sound on' : 'Sound off')}${fullBtn()}${btn('restart', 'Restart')}</nav></header>`;
+    <nav>${place === 'world' ? btn('map', 'Map') : ''}${btn('binder', 'Cards')}${place === 'world' ? '' : btn('shop', 'Shop')}${btn('friends', 'Friends')}${btn('help', 'Help')}${btn('mute', S.sound ? 'Sound on' : 'Sound off')}${fullBtn()}${btn('restart', 'Restart')}</nav></header>`;
 }
 // The old save stays until a new partner is picked, so closing the page by mistake loses nothing.
 acts.restart = async () => {
