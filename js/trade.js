@@ -1,19 +1,21 @@
-// Trading Foldlings with the friend in your room.
-// Each player puts one Foldling on the table (rooms/CODE/trade) and agrees to the other's exact offer.
+// Trading Foldlings with a friend in your room. A room can hold many players, but a trade is always between two.
+// Each player offers one Foldling to one other player (rooms/CODE/trade) and agrees to the other's exact offer.
 // The database accepts a deal (rooms/CODE/deals) only while both have agreed, then each game carries out its own half once.
 const Trade = {
-  open: false, mine: null, theirs: null, busy: new Set(), queue: [], note: '',
+  open: false, mine: null, offers: new Map(), told: new Map(), busy: new Set(), queue: [], note: '',
 
+  get theirs() { return this.offers.get(this.mine?.to || Online.pick) || null; }, // what the friend we are trading with offers us
   enter() {
     const o = Online, f = o.f; this.leave(); f.remove(this.node()).catch(() => {});
     o.stops.push(
       f.onValue(o.at('/trade'), s => {
-        const all = s.val() || {}, id = Object.keys(all).find(k => k !== o.uid); this.mine = all[o.uid] || null; this.theirs = this.valid(all[id]) ? all[id] : null;
-        if (this.iAgree() && this.theyAgree()) this.settle(); if (this.open) o.changed();
+        const all = s.val() || {}; this.mine = all[o.uid] || null; this.offers = new Map(Object.entries(all).filter(([id, t]) => id !== o.uid && t.to === o.uid && this.valid(t)));
+        for (const id of this.offers.keys()) if (!(this.open && o.pick === id) && !(Date.now() - this.told.get(id) < 60000)) { this.told.set(id, Date.now()); toast(`${o.nameOf(id)} wants to trade with you! Open Friends to look.`); }
+        if (this.iAgree() && this.theyAgree()) this.settle(); o.changed();
       }),
       f.onChildAdded(o.at('/deals'), s => this.deal(s.key, s.val(), s.ref)));
   },
-  leave() { this.open = false; this.mine = this.theirs = null; this.note = ''; },
+  leave() { this.open = false; this.mine = null; this.offers = new Map(); this.note = ''; },
   node() { return Online.at(`/trade/${Online.uid}`); },
   valid: t => !!t && typeof t.v === 'string' && Object.hasOwn(SPECIES, t.sp) && Number.isInteger(t.l) && t.l >= 1 && t.l <= 50 && Number.isInteger(t.s) && t.s >= 0 && t.s <= 5,
   iAgree() { return !!this.mine && !!this.theirs && this.mine.ok === this.theirs.v; },
@@ -23,20 +25,20 @@ const Trade = {
     try { if (t) { await Online.f.set(this.node(), t); Online.f.onDisconnect(this.node()).remove().catch(() => {}); } else await Online.f.remove(this.node()); this.note = ''; }
     catch { this.note = 'That did not go through. The database rules may need updating.'; } if ($('#friends')) friendsPanel();
   },
-  offer(uid) { const m = monOf(uid); if (m) this.put({ v: Array.from(crypto.getRandomValues(new Uint8Array(8)), n => CODE_LETTERS[n % 32]).join(''), m: m.uid, sp: m.sp, l: m.lvl, s: m.star, ok: '' }); },
+  offer(uid) { const m = monOf(uid); if (m && Online.friend) this.put({ to: Online.pick, v: Array.from(crypto.getRandomValues(new Uint8Array(8)), n => CODE_LETTERS[n % 32]).join(''), m: m.uid, sp: m.sp, l: m.lvl, s: m.star, ok: '' }); },
   agree(yes) {
     const t = this.mine, m = t && monOf(t.m); if (!t || !this.theirs) return;
     if (!m || m.sp !== t.sp || m.lvl !== t.l || m.star !== t.s) return this.put(null); // it changed since it was offered
     this.put({ ...t, ok: yes ? this.theirs.v : '' });
   },
   settle() { // both games try this; the database keeps the first and refuses the second
-    const host = Online.host === Online.uid, h = host ? this.mine : this.theirs, g = host ? this.theirs : this.mine, half = t => ({ m: t.m, sp: t.sp, l: t.l, s: t.s });
-    Online.f.set(Online.at(`/deals/${h.v + g.v}`), { h: half(h), g: half(g) }).catch(() => {});
+    const me = Online.uid, to = this.mine.to, half = (u, t) => ({ u, m: t.m, sp: t.sp, l: t.l, s: t.s }), [a, b] = [[me, this.mine], [to, this.theirs]].sort((x, y) => x[0] < y[0] ? -1 : 1);
+    Online.f.set(Online.at(`/deals/${a[1].v + b[1].v}`), { a: half(...a), b: half(...b) }).catch(() => {});
   },
   async deal(id, d, ref) {
-    const me = Online.uid, host = Online.host === me, f = Online.f; if (!d?.h || !d.g || d.done?.[me] || this.busy.has(id)) return;
+    const me = Online.uid, f = Online.f, first = d?.a?.u === me; if (!d?.a || !d.b || !(first || d.b.u === me) || d.done?.[me] || this.busy.has(id)) return;
     // Our own copy may show a deal before the database has accepted it, so ask first: this is refused unless the deal is real.
-    this.busy.add(id); try { await f.set(f.child(ref, `seen/${me}`), true); this.queue.push({ id, give: host ? d.h : d.g, get: host ? d.g : d.h, done: () => f.set(f.child(ref, `done/${me}`), true).catch(() => {}) }); this.tick(); } catch { /* not a real deal */ } this.busy.delete(id);
+    this.busy.add(id); try { await f.set(f.child(ref, `seen/${me}`), true); this.queue.push({ id, give: first ? d.a : d.b, get: first ? d.b : d.a, done: () => f.set(f.child(ref, `done/${me}`), true).catch(() => {}) }); this.tick(); } catch { /* not a real deal */ } this.busy.delete(id);
   },
   tick() {
     if (!S) return; if (this.mine && this.open && !$('#friends')) { this.open = false; this.put(null); } // closing the window takes your offer back
@@ -50,7 +52,7 @@ const Trade = {
     const r = addMon(get.sp, get.l), u = r.mon.uid; if (!r.dupe) r.mon.star = get.s;
     if (spot >= 0 && (!r.dupe || !S.team.includes(u))) { S.team = S.team.filter(x => x !== u); S.team.splice(spot, 0, u); } // it takes the empty place on your team
     did.push(id); if (did.length > 200) did.shift(); save(); done(); this.put(null); this.open = false; sfx('caught');
-    const who = esc(Online.friend?.name || 'Your friend'), name = SPECIES[get.sp].name;
+    const who = esc(Online.friends.get(get.u)?.name || 'Your friend'), name = SPECIES[get.sp].name;
     if ($('#friends') || modalEl.hidden) modal(`<h2>${name} joins you!</h2><div class="center">${monCard(r.mon, { cls: 'shine', spin: 1 })}</div><p>${who} now looks after your ${SPECIES[old.sp].name}.${r.dupe ? ` You already had a ${name}, so your bond grew to ${r.mon.star} of 5 stars.` : ''}</p><div class="row">${btn('home2', 'Wonderful', 'main')}</div>`);
     else toast(`Trade complete: ${name} joins you!`);
   },
@@ -64,7 +66,7 @@ const Trade = {
       <div class="row">${a && b ? this.iAgree() ? btn('tradeNo', 'Wait, I changed my mind') : btn('tradeYes', 'Agree to swap', 'main', '', !on) : ''}${a ? btn('tradeClear', 'Offer a different one') : ''}${btn('tradeBack', 'Back')}</div>${mine}`;
   },
 };
-acts.trade = () => { Trade.open = true; Trade.note = ''; friendsPanel(); };
+acts.trade = id => { if (Trade.mine && Trade.mine.to !== id) Trade.put(null); Online.pick = id; Trade.open = true; Trade.note = ''; friendsPanel(); };
 acts.tradePick = uid => Trade.offer(+uid);
 acts.tradeYes = () => Trade.agree(true); acts.tradeNo = () => Trade.agree(false); acts.tradeClear = () => Trade.put(null);
 acts.tradeBack = () => { Trade.open = false; if (Trade.mine) Trade.put(null); else friendsPanel(); };

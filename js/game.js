@@ -149,7 +149,7 @@ function starter() {
   const draw = () => {
     app.innerHTML = `<h1>Turn over your first partner</h1><p>Three cards, face down. The one you turn over is yours for the whole journey.</p>
     <div class="starters">${ids.map((s, i) => sel === null || sel === s ? `<div class="pickme ${sel ? 'on' : ''}">${sel ? monCard({ sp: s, lvl: 5, star: 0 }) + `<p>${STARTERS[s]}</p>` : backCard('choose', i)}</div>` : '').join('')}</div>
-    <form id="go"><label>Your name <input id="nm" maxlength="14" autocomplete="off" placeholder="Robin"></label>
+    <form id="go"><label>Your name <input id="nm" maxlength="14" autocomplete="off" placeholder="Robin"><small> Other players can see this name.</small></label>
     <button class="btn main" ${sel ? '' : 'disabled'}>${sel ? `Set off with ${SPECIES[sel].name}` : 'Turn over a card'}</button></form>`;
     $('#go').onsubmit = ev => { ev.preventDefault(); if (!sel) return; newGame($('#nm').value.trim() || 'Robin', sel); sfx('caught'); home(); help(); };
   };
@@ -159,7 +159,7 @@ function starter3() {
   const ids = shuffled(Object.keys(STARTERS)); let sel = null; app.className = 'starter g3';
   app.innerHTML = `<div class="backdrop" id="line"></div><div class="over"><h1>Turn over your first partner</h1><p>Three cards, face down. The one you turn over is yours.</p></div>
     ${ids.map((s, i) => `<button class="pick3" data-act="choose" data-arg="${i}" aria-label="Face-down card ${i + 1}"><b>Card ${i + 1}</b></button>`).join('')}
-    <form id="go"><p id="about">Tap a card to turn it over.</p><label>Your name <input id="nm" maxlength="14" autocomplete="off" placeholder="Robin"></label><button class="btn main" disabled>Turn over a card</button></form>`;
+    <form id="go"><p id="about">Tap a card to turn it over.</p><label>Your name <input id="nm" maxlength="14" autocomplete="off" placeholder="Robin"><small> Other players can see this name.</small></label><button class="btn main" disabled>Turn over a card</button></form>`;
   const bs = [...app.querySelectorAll('.pick3')];
   Stage.onPlace = (m, w, h) => bs.forEach((b, i) => { b.style.left = m[i][0] + '%'; b.style.top = Math.min(h - 14, m[i][1] / 100 * h) + 'px'; });
   Stage.trio($('#line'), ids, true);
@@ -251,7 +251,7 @@ function walk(at) {
     stick: p => { st.hidden = !p; if (p) { st.style.left = p[0] + 'px'; st.style.top = p[1] + 'px'; st.firstChild.style.transform = `translate(${p[2]}px, ${p[3]}px)`; } },
     state: n => n.kind === 'giant' ? legendary ? { sp: 'origarch', name: 'Origarch', verb: 'Approach Origarch', mark: '#e9c7ff' } : !giant || S.giants[a.id] ? { gone: true } : { sp: giant.sp, name: `${giant.name}, Lv ${giant.lvl}`, verb: `Face ${giant.name}`, mark: '#dd5438' }
       : n.kind === 'boss' ? { mark: S.badges.includes(a.id) ? null : S.gym[a.id] ? '#dd5438' : null } : n.kind === 'guard' ? { mark: S.gym[a.id] ? null : '#efc14a' } : n.who ? { mark: S.beat[n.who] ? null : '#efc14a' } : n.kind === 'gym' ? { mark: allDone(a) && !S.badges.includes(a.id) ? '#dd5438' : null } : {},
-    place: (m, w, h) => { for (const [k, t] of tags) if (!m[k]) { t.remove(); tags.delete(k); } for (const k in m) { let t = tags.get(k); if (!t) { t = document.createElement('span'); t.textContent = Z.ents[k]?.name; box.append(t); tags.set(k, t); } if (!Z.ents[k]) { const nm = Online.nameOf(k); if (t.textContent !== nm) { t.textContent = nm; t.className = k === Online.friend?.id ? 'pal friend' : 'pal'; } } t.style.transform = `translate(-50%, -100%) translate(${m[k][0] / 100 * w}px, ${m[k][1] / 100 * h}px)`; } },
+    place: (m, w, h) => { for (const [k, t] of tags) if (!m[k]) { t.remove(); tags.delete(k); } for (const k in m) { let t = tags.get(k); if (!t) { t = document.createElement('span'); t.textContent = Z.ents[k]?.name; box.append(t); tags.set(k, t); } if (!Z.ents[k]) { const nm = Online.nameOf(k); const cl = Online.friends.has(k) ? 'pal friend' : 'pal'; if (t.textContent !== nm || t.className !== cl) { t.textContent = nm; t.className = cl; } } t.style.transform = `translate(-50%, -100%) translate(${m[k][0] / 100 * w}px, ${m[k][1] / 100 * h}px)`; } },
   }, at);
   if (Z.inside) $('#stars').remove(); else { stars = starList(Z); save(); $('#stars').textContent = starsLeft(); }
 }

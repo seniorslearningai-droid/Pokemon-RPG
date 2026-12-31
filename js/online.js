@@ -6,13 +6,13 @@ const FIREBASE = {
 };
 const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no I, O, 0 or 1, which look alike
-const NICK = [['Sunny', 'Brave', 'Misty', 'Lucky', 'Quiet', 'Merry', 'Swift', 'Cosy', 'Bright', 'Gentle', 'Jolly', 'Curious', 'Silver', 'Golden', 'Mossy', 'Breezy'],
-  ['Wanderer', 'Explorer', 'Rambler', 'Scout', 'Traveller', 'Pathfinder', 'Hiker', 'Stargazer', 'Folder', 'Collector', 'Voyager', 'Ranger', 'Dreamer', 'Climber', 'Seeker', 'Roamer']];
 const GIFT_MAX = { coins: 500, charm: 10, item: 3 };     // most in one gift; the database rules check these too
 
 const Online = {
-  state: 'off', // off, busy, waiting (alone in a room), together
-  code: '', uid: '', host: '', friend: null, live: false, stops: [],
+  state: 'off', // off, busy, room
+  friends: new Map(), pick: '', view: '', // everyone else in our room, and the one we are giving to or trading with
+  get friend() { const f = this.friends.get(this.pick); return f ? { id: this.pick, ...f } : null; },
+  code: '', uid: '', live: false, stops: [],
   crowd: new Map(), area: null, sent: null, sentAt: 0, mute: false, retryAt: 0, unwatch: null, // everyone in our area, and what we last told them
 
   start() { return this.starting ||= this.connect().catch(e => { this.starting = null; throw e; }); },
@@ -28,23 +28,20 @@ const Online = {
     await this.start();
     this.code = Array.from(crypto.getRandomValues(new Uint8Array(6)), n => CODE_LETTERS[n % 32]).join('');
     await this.f.set(this.at(), { host: this.uid, created: this.f.serverTimestamp() });
-    this.host = this.uid; this.enter();
+    await this.arrive(); this.enter();
   },
   async join(code) {
     await this.start(); this.code = code;
-    // Members may read the room. Anyone else has to take the empty guest seat first.
-    let mine = false; try { mine = (await this.f.get(this.at('/host'))).exists(); } catch { /* not a member yet */ }
-    if (!mine) await this.f.set(this.at('/guest'), this.uid);
-    this.host = (await this.f.get(this.at('/host'))).val();
+    await this.arrive(); // refused if there is no such room
     this.enter();
   },
   enter() {
-    S.room = this.code; save(); this.state = 'waiting'; this.arrive();
+    S.room = this.code; save(); this.state = 'room'; let first = true;
     this.stops = [
       this.f.onValue(this.at('/players'), s => {
-        const all = s.val() || {}, id = Object.keys(all).find(k => k !== this.uid), was = this.friend?.on;
-        this.friend = id ? { id, ...all[id] } : null; this.state = this.friend ? 'together' : 'waiting';
-        if (this.friend?.on && !was) { toast(`${this.friend.name} is here!`); sfx('win'); }
+        const all = s.val() || {}, was = this.friends; delete all[this.uid]; this.friends = new Map(Object.entries(all));
+        const here = [...this.friends].filter(([id, f]) => f.on && !was.get(id)?.on).map(([, f]) => f.name);
+        if (here.length) { toast(here.length > 1 ? `${here.length} friends are here!` : `${here[0]} is here!`); if (!first) sfx('win'); } first = false;
         this.changed();
       }, () => this.leave()),
       this.f.onChildAdded(this.f.query(this.at('/gifts'), this.f.orderByChild('to'), this.f.equalTo(this.uid)), s => this.receive(s.key, s.val())),
@@ -52,14 +49,15 @@ const Online = {
     Trade.enter();
   },
   arrive() { // the database marks us as away by itself if the page closes
-    const me = this.at(`/players/${this.uid}`), name = String(S.name).trim().slice(0, 20) || 'Friend';
+    const me = this.at(`/players/${this.uid}`), name = this.myName();
     const here = this.f.set(me, { name, on: true, ...(this.area === null ? {} : { area: this.area }) });
     here.then(() => this.f.onDisconnect(this.f.child(me, 'on')).set(false)).catch(() => {}); // only after our entry exists, or the rules refuse it
+    return here;
   },
   leave() {
     if (Trade.mine) Trade.put(null); Trade.leave(); this.stops.forEach(f => f()); this.stops = [];
     if (this.code && this.db) this.f.set(this.at(`/players/${this.uid}/on`), false).catch(() => {});
-    this.code = ''; this.friend = null; this.state = 'off'; this.changed();
+    this.code = ''; this.friends = new Map(); this.pick = this.view = ''; this.state = 'off'; this.changed();
   },
 
   // --- everyone playing now ---
@@ -70,7 +68,7 @@ const Online = {
     if (!this.db) { if (now > this.retryAt) { this.retryAt = now + 30000; this.start().catch(() => {}); } return []; }
     if (this.mute) return [];
     if (this.area !== me.area) this.goTo(me.area);
-    const p = { g: me.inside, x: r(me.x), z: r(me.z), y: r(Math.atan2(Math.sin(me.yaw), Math.cos(me.yaw))), sp: team()[0].sp }, o = this.sent;
+    const p = { g: me.inside, x: r(me.x), z: r(me.z), y: r(Math.atan2(Math.sin(me.yaw), Math.cos(me.yaw))), sp: team()[0].sp, n: this.myName() }, o = this.sent;
     if (this.live && now - this.sentAt > 200 && (!o || Object.keys(p).some(k => p[k] !== o[k]))) { this.sent = p; this.sentAt = now; this.f.set(this.mine(), p).catch(() => this.refused()); }
     return [...this.crowd.values()].filter(q => q.inside === me.inside);
   },
@@ -82,7 +80,7 @@ const Online = {
     const f = this.f, q = f.query(f.ref(this.db, `world/${area}`), f.limitToLast(20)), crowd = this.crowd = new Map(); // at most 20 others at once
     const see = s => {
       const w = s.val(); if (s.key === this.uid) return;
-      if (w && Object.hasOwn(SPECIES, w.sp) && [w.x, w.z, w.y].every(Number.isFinite)) crowd.set(s.key, { id: s.key, inside: !!w.g, x: w.x, z: w.z, yaw: w.y, sp: w.sp }); else crowd.delete(s.key);
+      if (w && Object.hasOwn(SPECIES, w.sp) && [w.x, w.z, w.y].every(Number.isFinite)) crowd.set(s.key, { id: s.key, inside: !!w.g, x: w.x, z: w.z, yaw: w.y, sp: w.sp, name: typeof w.n === 'string' ? w.n.slice(0, 20) : '' }); else crowd.delete(s.key);
     };
     const stops = [f.onChildAdded(q, see, () => this.refused()), f.onChildChanged(q, see), f.onChildRemoved(q, s => crowd.delete(s.key))]; this.unwatch = () => stops.forEach(x => x());
   },
@@ -90,11 +88,8 @@ const Online = {
     this.unwatch?.(); this.unwatch = null; this.crowd = new Map(); if (this.area === null || !this.db) return;
     this.f.onDisconnect(this.mine()).cancel().catch(() => {}); this.f.remove(this.mine()).catch(() => {}); this.area = this.sent = null;
   },
-  // Strangers get a made-up nickname, so nobody's typed name is ever shown to people they did not give a code to.
-  nameOf(id) {
-    if (id === this.friend?.id) return this.friend.name;
-    let h = 7; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return `${NICK[0][h % 16]} ${NICK[1][(h >>> 8) % 16]}`;
-  },
+  myName: () => String(S.name).trim().slice(0, 20) || 'Player',
+  nameOf(id) { return this.friends.get(id)?.name || this.crowd.get(id)?.name || 'Player'; }, // the name they typed at the start of their game
 
   // Gifts leave your bag first and come back if the database refuses them.
   async send(kind, k, n) {
@@ -107,7 +102,7 @@ const Online = {
     const got = S.gifts ||= [];
     if (!got.includes(id) && Gifts.valid(g)) {
       Gifts.add(g.kind, g.k, g.n); got.push(id); if (got.length > 200) got.shift(); save(); sfx('caught');
-      toast(`🎁 ${this.friend?.name || 'Your friend'} sent you ${Gifts.text(g.kind, g.k, g.n)}!`);
+      toast(`🎁 ${this.friends.get(g.from)?.name || 'A friend'} sent you ${Gifts.text(g.kind, g.k, g.n)}!`);
     }
     this.f.remove(this.at(`/gifts/${id}`)).catch(() => {}); this.changed();
   },
@@ -135,15 +130,20 @@ function refreshPurse() { // updates the numbers without redrawing the screen
 function friendsPanel(note = '') {
   const o = Online, f = o.friend, typed = $('#code')?.value || '', y = modalEl.scrollTop, held = modalEl.contains(document.activeElement) ? document.activeElement.dataset : null, done = btn('close', 'Close', 'main'); let body;
   if (o.state === 'busy') body = '<p>Connecting…</p>';
-  else if (o.state === 'off') body = `<p>To trade or send gifts, one of you makes a room and the other types in its code.</p><div class="row">${btn('roomNew', 'Make a room', 'main')}${S.room ? btn('roomBack', `Go back to ${S.room}`) : ''}</div>
+  else if (o.state === 'off') body = `<p>To trade or send gifts, one of you makes a room and everyone else types in its code. Any number of friends can join.</p><div class="row">${btn('roomNew', 'Make a room', 'main')}${S.room ? btn('roomBack', `Go back to ${S.room}`) : ''}</div>
     <p><label>Friend's code <input id="code" maxlength="6" autocomplete="off" spellcheck="false" value="${esc(typed)}"></label> ${btn('roomJoin', 'Join')}</p>`;
   else if (Trade.open && f) { body = Trade.panel(); note ||= Trade.note; }
-  else {
+  else if (o.view && f) {
     const line = (kind, k, icon, name, steps) => { const own = Gifts.own(kind, k); return own ? `<li><span class="sic">${icon}</span><span><b>${name}</b><small>You own ${own}</small></span>${steps.map(n => btn('gift', `Give ${n}`, '', `${kind}:${k}:${n}`, !f?.on || !o.live || own < n)).join('')}</li>` : ''; };
-    body = `<p>Room code <b class="code">${o.code}</b></p><p>${!o.live ? 'Connection lost. Trying again…' : !f ? 'Waiting for your friend to join. Tell them the code.' : f.on ? `<b>${esc(f.name)}</b> is here${AREAS[f.area] ? `, exploring ${AREAS[f.area].name}` : ''}. You can trade, or choose a gift to send.` : `<b>${esc(f.name)}</b> is away right now.`}</p>
-      ${f ? `<div class="row">${btn('trade', 'Trade Foldlings', 'main', '', !f.on || !o.live)}</div><ul class="shop">${line('coins', 'coins', '🪙', 'Coins', [10, 50])}${Object.keys(CHARMS).map(k => line('charm', k, charmIcon(k), CHARMS[k].name, [1])).join('')}${Object.keys(ITEMS).map(k => line('item', k, ITEMS[k].icon, ITEMS[k].name, [1])).join('')}</ul>` : ''}<div class="row">${btn('roomLeave', 'Leave room')}</div>`;
+    body = `<p>${!o.live ? 'Connection lost. Trying again…' : f.on ? 'Choose a gift to send.' : `${esc(f.name)} is away right now.`}</p>
+      <ul class="shop">${line('coins', 'coins', '🪙', 'Coins', [10, 50])}${Object.keys(CHARMS).map(k => line('charm', k, charmIcon(k), CHARMS[k].name, [1])).join('')}${Object.keys(ITEMS).map(k => line('item', k, ITEMS[k].icon, ITEMS[k].name, [1])).join('')}</ul><div class="row">${btn('room', 'Back')}</div>`;
+  } else {
+    const all = [...o.friends], here = all.filter(([, x]) => x.on), away = all.filter(([, x]) => !x.on);
+    body = `<p>Room code <b class="code">${o.code}</b></p><p>${!o.live ? 'Connection lost. Trying again…' : here.length ? 'Choose a friend to trade with or send a gift to.' : all.length ? 'Your friends are away right now.' : 'Waiting for friends to join. Tell them the code.'}</p>
+      ${here.length ? `<ul class="shop pals">${here.map(([id, x]) => `<li><span><b>${esc(x.name)}</b><small>${Trade.offers.has(id) ? 'Wants to trade with you!' : AREAS[x.area] ? `Exploring ${AREAS[x.area].name}` : 'Playing now'}</small></span>${btn('trade', 'Trade', Trade.offers.has(id) ? 'main' : '', id, !o.live)}${btn('gifts', 'Give', '', id, !o.live)}</li>`).join('')}</ul>` : ''}
+      ${away.length ? `<p class="away">Away: ${away.slice(0, 12).map(([, x]) => esc(x.name)).join(', ')}${away.length > 12 ? ` and ${away.length - 12} more` : ''}</p>` : ''}<div class="row">${btn('roomLeave', 'Leave room')}</div>`;
   }
-  modal(`<div id="friends">${Trade.open && f ? '' : '<h2>Friends</h2>'}${note ? `<p class="note" role="alert">${note}</p>` : ''}${body}<p class="crowd">${S.solo ? 'Other players are hidden, and they cannot see you.' : 'You can see other people who are playing. They see your lead Foldling and a made-up nickname.'} ${btn('crowd', S.solo ? 'Show other players' : 'Hide other players')}</p><div class="row">${done}</div></div>`, 'wide');
+  modal(`<div id="friends">${Trade.open && f ? '' : `<h2>${o.view && f ? `Gifts for ${esc(f.name)}` : 'Friends'}</h2>`}${note ? `<p class="note" role="alert">${note}</p>` : ''}${body}<p class="crowd">${S.solo ? 'Other players are hidden, and they cannot see you.' : `You can see other people who are playing. They see your lead Foldling and your name, ${esc(o.myName())}.`} ${btn('crowd', S.solo ? 'Show other players' : 'Hide other players')}</p><div class="row">${done}</div></div>`, 'wide');
   modalEl.scrollTop = y; if (held?.act) modalEl.querySelector(`[data-act="${held.act}"][data-arg="${held.arg}"]`)?.focus({ preventScroll: true });
 }
 async function roomTry(go, sorry) {
@@ -151,8 +151,10 @@ async function roomTry(go, sorry) {
   try { await go(); if ($('#friends')) friendsPanel(); }
   catch (e) { console.warn('Friends:', e.code || e.message); Online.code = ''; Online.state = 'off'; if ($('#friends')) friendsPanel(/PERMISSION/i.test(e.code || e.message) ? sorry : 'Could not connect. Check the internet and try again.'); }
 }
-const joinRoom = c => roomTry(() => Online.join(c), 'That room was not found, or it already has two players.');
-acts.friends = () => friendsPanel();
+const joinRoom = c => roomTry(() => Online.join(c), 'That room was not found. Check the code and try again.');
+acts.friends = () => { Online.view = ''; if (Trade.open) { Trade.open = false; if (Trade.mine) Trade.put(null); } friendsPanel(); };
+acts.room = () => { Online.view = ''; friendsPanel(); };
+acts.gifts = id => { Trade.open = false; Online.pick = id; Online.view = 'gifts'; friendsPanel(); };
 acts.crowd = () => { S.solo = !S.solo; if (S.solo) Online.goAway(); save(); friendsPanel(); };
 acts.roomNew = () => roomTry(() => Online.create(), 'The room could not be made. The database rules may not be set up yet.');
 acts.roomBack = () => joinRoom(S.room);
