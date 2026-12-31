@@ -4,7 +4,8 @@ const app = $('#app'), modalEl = $('#modal');
 const SAVE = 'wildfold-save-1';
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const wait = ms => new Promise(r => setTimeout(r, FAST ? 0 : ms));
+const rest = ms => new Promise(r => setTimeout(r, FAST ? 0 : ms)), halted = () => !!document.getElementById('paused');
+const wait = async ms => { do { while (halted()) await rest(100); await rest(ms); } while (halted()); }; // battles hold still while the game is paused
 let FAST = false; // tests can switch this on to skip animation pauses
 let S = null, B = null, busy = false, acts = {}, binderTab = 'team', draft = null;
 
@@ -81,6 +82,7 @@ const stars = n => n ? `<span class="stars" title="Bond ${n}">${'★'.repeat(n)}
 const canFull = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled), isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
 const fullText = () => { const on = isFull(), tx = on ? 'Exit full screen' : 'Full screen'; return `<svg viewBox="0 0 16 16" role="img" aria-label="${tx}"><path d="${on ? 'M6 1v5H1M10 1v5h5M6 15v-5H1M10 15v-5h5' : 'M1 6V1h5M10 1h5v5M1 10v5h5M10 15h5v-5'}" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>${tx}</span>`; };
 const fullBtn = () => canFull ? btn('full', fullText()) : '';
+const pauseBtn = (cls = '') => btn('pause', '<svg viewBox="0 0 16 16" role="img" aria-label="Pause"><path d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z" fill="currentColor"/></svg><span>Pause</span>', cls);
 const soundText = () => { const tx = S.sound ? 'Sound on' : 'Sound off'; return `<i role="img" aria-label="${tx}">${S.sound ? '🔊' : '🔇'}</i><span>${tx}</span>`; };
 const charmIcon = k => `<i class="${CHARMS[k].star ? 'star' : 'charm'}" style="--c:${CHARMS[k].c}"></i>`;
 function monCard(mon, { cls = '', act = '', hp, spin } = {}) {
@@ -178,16 +180,21 @@ function help() {
     <li><b>Play a teammate’s card to swap them in.</b> The first swap each turn is free, later swaps cost 1 extra.</li>
     <li><b>Elements matter.</b> ▲ means a strong hit, ▼ a weak one. Whoever is in front takes the foe’s hit.</li>
     <li><b>To catch a wild Foldling,</b> tire it out and throw a charm (1 energy), or beat it and pick a star from the side bar. You get one throw. If it escapes, it runs away and you must find another.</li>
-    <li><b>Finish an area’s 3 challenges</b> to open its gym. Beat the leader inside to cross to the next area.</li>${canFull ? '<li><b>Full screen:</b> use the button at the top, or press F at any time. Esc goes back.</li>' : ''}</ul>
+    <li><b>Finish an area’s 3 challenges</b> to open its gym. Beat the leader inside to cross to the next area.</li>${canFull ? '<li><b>Full screen:</b> use the button at the top, or press F at any time. Esc goes back.</li>' : ''}<li><b>Pause:</b> use the button at the top, or press P. Press P again to carry on.</li></ul>
     <div class="row">${btn('close', 'Got it', 'main')}</div>`);
 }
+// Everything of ours stops while this window is open: see halted() here and in stage.js.
+acts.pause = () => {
+  if (!modalEl.hidden) return;
+  modal(`<div id="paused"><h2>Paused</h2><p>Your game will wait right here until you come back.${place === 'world' && !B && !S.solo ? ' Other players can still walk around.' : ''}</p><div class="row">${btn('close', 'Keep playing', 'main')}</div></div>`);
+};
 acts.close = closeModal; acts.help = help;
 
 // --- map ---------------------------------------------------------------------------
 function topbar() {
   return `<header class="top"><b class="who">${esc(S.name)}</b><span class="badges">${AREAS.map(a => `<i class="${S.badges.includes(a.id) ? 'got' : ''}" title="${a.leader.badge}">${a.leader.icon}</i>`).join('')}</span>
     <span class="purse">🪙 ${S.coins}</span><span class="purse">${Object.keys(CHARMS).filter(k => S.charms[k] || k === 'paper').map(k => `<span title="${CHARMS[k].name}">${charmIcon(k)}${S.charms[k]}</span>`).join(' ')}</span>
-    <nav>${place === 'world' ? btn('map', 'Map') : ''}${btn('binder', 'Cards')}${place === 'world' ? '' : btn('shop', 'Shop')}${btn('friends', 'Friends')}${btn('help', 'Help')}${btn('mute', soundText())}${fullBtn()}${btn('restart', 'Restart')}</nav></header>`;
+    <nav>${pauseBtn()}${place === 'world' ? btn('map', 'Map') : ''}${btn('binder', 'Cards')}${place === 'world' ? '' : btn('shop', 'Shop')}${btn('friends', 'Friends')}${btn('help', 'Help')}${btn('mute', soundText())}${fullBtn()}${btn('restart', 'Restart')}</nav></header>`;
 }
 // The old save stays until a new partner is picked, so closing the page by mistake loses nothing.
 acts.restart = async () => {
@@ -306,7 +313,7 @@ acts.explore = () => {
   place = 'wild'; closeModal(); app.classList.add('fade'); sfx('flip'); setTimeout(wild, FAST ? 0 : 240);
 };
 function wildBar() {
-  const L = Wilds.level; return `<header class="top"><b class="who">${AREAS[L.area].name} wilds</b><span class="purse">🪙 ${S.coins}</span><span class="purse">${Object.keys(CHARMS).filter(k => S.charms[k] || k === 'paper').map(k => `<span title="${CHARMS[k].name}">${charmIcon(k)}${S.charms[k]}</span>`).join(' ')}</span><span class="purse">Cards found ${L.cards.filter(c => c.done).length}/${L.cards.length}</span><nav>${fullBtn()}${btn('leave', 'Leave')}</nav></header>`;
+  const L = Wilds.level; return `<header class="top"><b class="who">${AREAS[L.area].name} wilds</b><span class="purse">🪙 ${S.coins}</span><span class="purse">${Object.keys(CHARMS).filter(k => S.charms[k] || k === 'paper').map(k => `<span title="${CHARMS[k].name}">${charmIcon(k)}${S.charms[k]}</span>`).join(' ')}</span><span class="purse">Cards found ${L.cards.filter(c => c.done).length}/${L.cards.length}</span><nav>${pauseBtn()}${fullBtn()}${btn('leave', 'Leave')}</nav></header>`;
 }
 function wild() {
   B = null; busy = false; const L = Wilds.level, a = AREAS[L.area], bar = () => { app.querySelector('.top').outerHTML = wildBar(); }; settleChallenges(doneList()); save();
@@ -361,7 +368,7 @@ async function startBattle(kind, foes, intro, who, onWin) {
   foes.forEach(f => S.seen[f.sp] = 1); save(); closeModal();
   B = new Battle({ team: team(), items: S.eq, foes, kind }); S.fought = (S.fought || 0) + 1; B.who = who; B.onWin = onWin; const a = AREAS[S.area];
   app.className = Stage.ok ? 'battle g3' : 'battle'; app.innerHTML = `<section class="field" style="--s1:${a.sky[0]};--s2:${a.sky[1]};--g:${a.ground}">
-    <div class="log" role="status" aria-live="polite">${intro}</div>${btn('flee', kind === 'wild' ? 'Run away' : 'Give up', 'flee')}
+    <div class="log" role="status" aria-live="polite">${intro}</div>${pauseBtn('hold')}${btn('flee', kind === 'wild' ? 'Run away' : 'Give up', 'flee')}
     <div class="side me"><div class="slot" id="me"></div><div class="stat" id="mestat"></div><div class="bench" id="bench"></div></div>
     <div class="side foe"><div class="intent" id="intent"></div><div class="slot" id="foe"></div><div class="stat" id="foestat"></div><div class="pips" id="pips"></div></div></section>
     <section class="tray"><div class="left"><div class="orb" id="orb"></div><small id="piles"></small></div><div class="hand" id="hand"></div>
@@ -612,6 +619,7 @@ document.addEventListener('click', ev => {
 });
 document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape' && !modalEl.hidden && modalEl.querySelector('[data-act=close]')) return closeModal();
+  if (ev.key.toLowerCase() === 'p' && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !/INPUT/.test(ev.target.tagName)) { if (halted()) return closeModal(); if (app.querySelector('[data-act=pause]')) return acts.pause(); }
   if (ev.key.toLowerCase() === 'f' && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !/INPUT/.test(ev.target.tagName)) return acts.full();
   if (!B || busy || !modalEl.hidden || ev.ctrlKey || ev.metaKey || ev.altKey) return;
   if (/^[1-9]$/.test(ev.key) && B.hand[ev.key - 1]) acts.play(B.hand[ev.key - 1].uid);

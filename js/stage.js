@@ -231,7 +231,7 @@ const Stage = (() => {
     const gap = last ? (ms - last) / 1000 : 0; if (gap > 0 && gap < .15) pace += (gap - pace) * .05; // slow machine: draw fewer pixels
     if (++held > 60 && pace > .022 && sharp > .5) { sharp -= .17; held = 0; pace = .016; }
     const q = Math.min(devicePixelRatio || 1, 1.75) * sharp, W = Math.round(w * q), H = Math.round(h * q); if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
-    const dt = last ? Math.min(.05, (ms - last) / 1000) : .016; last = ms; now += dt; shake = Math.max(0, shake - dt);
+    const real = last ? Math.min(.05, (ms - last) / 1000) : .016, dt = document.getElementById('paused') ? 0 : real; last = ms; now += dt; shake = Math.max(0, shake - dt);
     for (const t of [...tweens]) { const k = (now - t.t) / t.dur; if (k < 0) continue; t.fn(Math.min(1, k)); if (k >= 1) { tweens.splice(tweens.indexOf(t), 1); t.end?.(); } }
     bits = bits.filter(b => { if (!b.fixed) { b.t += dt; b.v[1] -= b.g * dt; b.p = V.add(b.p, V.mul(b.v, dt)); if (b.p[1] < .04 && b.g > 0) { b.p[1] = .04; b.v = [b.v[0] * .5, 0, b.v[2] * .5]; } } return b.t < b.life; });
     const asp = w / h, items = [], cam = { t: calm ? 0 : now, fov: .6 }, tan = Math.tan(.3), drift = calm ? 0 : Math.sin(now * .25) * .35, marks = {};
@@ -242,7 +242,7 @@ const Stage = (() => {
         const c = scene.cond[k] || {}; if (a.k > .9 && !calm && Math.random() < dt * 9) for (const [on, ty] of [[c.burn, 'ember'], [c.psn, 'psn'], [c.weak, 'spark']]) if (on) bits.push({ p: [a.pos[0] + (Math.random() - .5) * 1.4, .5 + Math.random() * 1.4, a.pos[2] + .7], v: [0, .9, 0], g: -.5, life: .7, t: 0, s: .08, c: hex(FX[ty][0]) });
       }
       if (scene.id) air(scene.id, [0, .3, -1], dt, 7); cam.eye = [drift, 2.2 + dist * .2, dist]; cam.at = [0, 1.75, 0]; cam.fog = [dist + 14, dist + 58]; cam.R = 9;
-    } else if (scene.kind === 'world') scene.step(dt, asp, items, cam, marks, now);
+    } else if (scene.kind === 'world') scene.step(dt, asp, items, cam, marks, now, real);
     else if (scene.kind === 'trio') {
       const tall = asp < 1, sep = tall ? 1.75 : Math.min(3.3, asp * 1.75), dist = Math.max((sep + 1.25) / (tan * asp), 8.6); items.push(scene.land);
       scene.cast.forEach((a, i) => { a.pos[0] = (i - 1) * sep; a.pos[2] = i === 1 ? (tall ? 2.6 : .7) : tall ? -1.4 : 0; const ps = tall ? .8 : 1; if (scene.ped) items.push({ mesh: scene.ped, m: M4.trs([a.pos[0], 0, a.pos[2]], 0, [ps, 1, ps]) }); if (scene.blind && !a.open) {

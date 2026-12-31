@@ -8,6 +8,8 @@ const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no I, O, 0 or 1, which look alike
 const GIFT_MAX = { coins: 500, charm: 10, item: 3 };     // most in one gift; the database rules check these too
 
+const BEAT = 15000, SILENT = 45000;                       // we say we are still here this often, and hide players not heard from for this long
+
 const Online = {
   state: 'off', // off, busy, room
   friends: new Map(), pick: '', view: '', // everyone else in our room, and the one we are giving to or trading with
@@ -69,18 +71,22 @@ const Online = {
     if (this.mute) return [];
     if (this.area !== me.area) this.goTo(me.area);
     const p = { g: me.inside, x: r(me.x), z: r(me.z), y: r(Math.atan2(Math.sin(me.yaw), Math.cos(me.yaw))), sp: team()[0].sp, n: this.myName() }, o = this.sent;
-    if (this.live && now - this.sentAt > 200 && (!o || Object.keys(p).some(k => p[k] !== o[k]))) { this.sent = p; this.sentAt = now; this.f.set(this.mine(), p).catch(() => this.refused()); }
-    return [...this.crowd.values()].filter(q => q.inside === me.inside);
+    if (this.live && now - this.sentAt > 200 && (!o || Object.keys(p).some(k => p[k] !== o[k]))) { this.sent = p; this.sentAt = now; this.tilt = false; this.f.set(this.mine(), p).catch(() => this.refused()); }
+    return [...this.crowd.values()].filter(q => q.inside === me.inside && now - q.at < SILENT).slice(0, 20); // at most 20 others at once
   },
   mine() { return this.f.ref(this.db, `world/${this.area}/${this.uid}`); },
   stand() { this.sent = null; this.f.onDisconnect(this.mine()).remove().catch(() => {}); }, // the database removes us by itself if the page closes
+  beat() { // a tiny turn is enough to tell everyone we are still here, also while we stand still, battle or pause
+    if (!this.sent || !this.live || this.mute || document.hidden) return;
+    this.tilt = !this.tilt; this.f.set(this.mine(), { ...this.sent, y: this.sent.y + (this.tilt ? .01 : 0) }).catch(() => {});
+  },
   refused() { this.goAway(); this.mute = true; }, // the rules said no: stop asking and play on alone
   goTo(area) {
     this.goAway(); this.area = area; this.stand(); if (this.code) this.arrive();
-    const f = this.f, q = f.query(f.ref(this.db, `world/${area}`), f.limitToLast(20)), crowd = this.crowd = new Map(); // at most 20 others at once
+    const f = this.f, q = f.query(f.ref(this.db, `world/${area}`), f.limitToLast(60)), crowd = this.crowd = new Map(); // some may be silent
     const see = s => {
       const w = s.val(); if (s.key === this.uid) return;
-      if (w && Object.hasOwn(SPECIES, w.sp) && [w.x, w.z, w.y].every(Number.isFinite)) crowd.set(s.key, { id: s.key, inside: !!w.g, x: w.x, z: w.z, yaw: w.y, sp: w.sp, name: typeof w.n === 'string' ? w.n.slice(0, 20) : '' }); else crowd.delete(s.key);
+      if (w && Object.hasOwn(SPECIES, w.sp) && [w.x, w.z, w.y].every(Number.isFinite)) crowd.set(s.key, { id: s.key, inside: !!w.g, x: w.x, z: w.z, yaw: w.y, sp: w.sp, name: typeof w.n === 'string' ? w.n.slice(0, 20) : '', at: performance.now() }); else crowd.delete(s.key);
     };
     const stops = [f.onChildAdded(q, see, () => this.refused()), f.onChildChanged(q, see), f.onChildRemoved(q, s => crowd.delete(s.key))]; this.unwatch = () => stops.forEach(x => x());
   },
@@ -166,5 +172,11 @@ acts.gift = async arg => {
   refreshPurse(); if ($('#friends')) friendsPanel(ok ? '' : 'That gift did not go through, so you still have it.');
 };
 // Browsers may keep a closed page asleep, so hang up at once and reconnect if the player comes back to it.
-addEventListener('pagehide', () => { if (Online.db) Online.f.goOffline(Online.db); });
+// Say goodbye ourselves first: a step sent just before closing can otherwise reach the database after it has removed us.
+addEventListener('pagehide', () => {
+  const o = Online; if (!o.db) return;
+  if (o.area !== null) o.f.remove(o.mine()).catch(() => {}); if (o.code) o.f.set(o.at(`/players/${o.uid}/on`), false).catch(() => {});
+  o.f.goOffline(o.db);
+});
+setInterval(() => Online.beat(), BEAT); document.addEventListener('visibilitychange', () => Online.beat());
 addEventListener('pageshow', e => { if (e.persisted && Online.db) Online.f.goOnline(Online.db); });

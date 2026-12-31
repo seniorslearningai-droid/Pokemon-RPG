@@ -171,3 +171,6 @@ img.art { object-fit: contain; } .cart .art { height: 58px; width: 100%; } .mon-
 .tradebox { display: flex; justify-content: center; align-items: center; gap: 16px; } .tradebox > b { font-size: 30px; } .tradebox h3 { margin: 4px 0 8px; } .tradebox .mon, .tradebox .tradeslot { width: 150px; } .tradebox .tradeslot { height: 190px; display: grid; place-items: center; border: 3px dashed var(--edge); border-radius: 13px; }
 @media (max-width: 700px) { .tradebox { gap: 6px; } .tradebox .mon, .tradebox .tradeslot { width: 34vw; } #friends .grid .mon { width: 36vw; } }
 #friends .pals span { flex: 1; text-align: left; } #go small { display: block; }
+[data-act="pause"] svg { width: 13px; height: 13px; vertical-align: -1px; margin-right: 5px; } .hold { position: absolute; top: 8px; right: 110px; padding: 5px 11px; font-size: 14px; z-index: 3; }
+@media (max-width: 1180px) { .top [data-act="pause"] svg { margin: 0; } .top [data-act="pause"] span { display: none; } }
+.log { max-width: calc(100% - 420px); } @media (max-width: 900px) { .hold svg { margin: 0 !important; } .hold span { display: none; } .log, .battle.g3 .log { top: 8px; left: 8px; transform: none; max-width: calc(100% - 172px); } }

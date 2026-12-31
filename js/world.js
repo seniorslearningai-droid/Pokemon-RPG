@@ -142,7 +142,7 @@ const World = (() => {
     if (goal) { const dx = goal[0] - P.x, dz = goal[1] - P.z, l = Math.hypot(dx, dz); if (l < .25) { goal = null; return [0, 0]; } return [dx / l, dz / l]; }
     return [0, 0];
   }
-  function step(dt, asp, items, C, marks, now) {
+  function step(dt, asp, items, C, marks, now, real = dt) {
     const calmly = paused(), [wx, wz] = calmly ? [0, 0] : wish(), sp = 6.4; if (calmly) { keys.clear(); goal = null; }
     if (wx || wz) {
       let nx = P.x + wx * sp * dt, nz = P.z + wz * sp * dt; [nx, nz] = collide(nx, nz); if (!Z.ok(nx, nz)) { if (Z.ok(nx, P.z)) nz = P.z; else if (Z.ok(P.x, nz)) nx = P.x; else { nx = P.x; nz = P.z; } }
@@ -159,7 +159,7 @@ const World = (() => {
     if (Z.sea) { air(Z.a.id, [P.x, .2, P.z], dt); items.push({ mesh: seas[Z.a.id], m: ID, noShadow: true }); } if (Z.bar && api.locked()) items.push({ mesh: Z.bar, m: ID });
     // you are your lead creature
     if (F) { F.pos = pos; F.yaw = P.yaw; trot(F, P); items.push(actorItem(F)); }
-    others(dt, items, marks);
+    others(real, items, marks); // they keep moving while we are paused
     let best = null, bd = 99; Z.ents.forEach((n, k) => {
       const st = api.state(n); n.gone = st.gone; if (n.gone) return; const d = Math.hypot(n.x - P.x, n.z - P.z), h = n.tall || 2.3;
       if (n.folk) { const face = d < 5 ? Math.atan2(P.x - n.x, P.z - n.z) : n.yaw; n.now = (n.now ?? n.yaw) + ang(n.now ?? n.yaw, face) * Math.min(1, dt * 5); human(items, n.folk, n.x, n.y || 0, n.z, n.now, now * .1, 0, n.size || 1); }
