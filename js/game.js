@@ -245,12 +245,13 @@ function walk(at) {
   const legendary = a.id === 'summit' && S.badges.includes('summit') && !S.caught.origarch;
   let stars = [];
   const Z = World.enter($('#ground'), S.area, {
+    others: me => typeof Online === 'undefined' ? [] : Online.walk(me),
     stars: () => stars, star: foundStar, free: () => modalEl.hidden && !busy, lead: () => team()[0].sp, locked: () => S.unlocked <= S.area, rustle: () => { sfx('shake'); tallGrass(); }, use: meet,
     near: n => { use.hidden = !n; if (n) use.innerHTML = `${n.verb} <kbd>E</kbd>`; },
     stick: p => { st.hidden = !p; if (p) { st.style.left = p[0] + 'px'; st.style.top = p[1] + 'px'; st.firstChild.style.transform = `translate(${p[2]}px, ${p[3]}px)`; } },
     state: n => n.kind === 'giant' ? legendary ? { sp: 'origarch', name: 'Origarch', verb: 'Approach Origarch', mark: '#e9c7ff' } : !giant || S.giants[a.id] ? { gone: true } : { sp: giant.sp, name: `${giant.name}, Lv ${giant.lvl}`, verb: `Face ${giant.name}`, mark: '#dd5438' }
       : n.kind === 'boss' ? { mark: S.badges.includes(a.id) ? null : S.gym[a.id] ? '#dd5438' : null } : n.kind === 'guard' ? { mark: S.gym[a.id] ? null : '#efc14a' } : n.who ? { mark: S.beat[n.who] ? null : '#efc14a' } : n.kind === 'gym' ? { mark: allDone(a) && !S.badges.includes(a.id) ? '#dd5438' : null } : {},
-    place: (m, w, h) => { for (const [k, t] of tags) if (!m[k]) { t.remove(); tags.delete(k); } for (const k in m) { let t = tags.get(k); if (!t) { t = document.createElement('span'); t.textContent = Z.ents[k].name; box.append(t); tags.set(k, t); } t.style.transform = `translate(-50%, -100%) translate(${m[k][0] / 100 * w}px, ${m[k][1] / 100 * h}px)`; } },
+    place: (m, w, h) => { for (const [k, t] of tags) if (!m[k]) { t.remove(); tags.delete(k); } for (const k in m) { let t = tags.get(k); if (!t) { t = document.createElement('span'); t.textContent = Z.ents[k]?.name; box.append(t); tags.set(k, t); } if (!Z.ents[k]) { const nm = Online.nameOf(k); if (t.textContent !== nm) { t.textContent = nm; t.className = k === Online.friend?.id ? 'pal friend' : 'pal'; } } t.style.transform = `translate(-50%, -100%) translate(${m[k][0] / 100 * w}px, ${m[k][1] / 100 * h}px)`; } },
   }, at);
   if (Z.inside) $('#stars').remove(); else { stars = starList(Z); save(); $('#stars').textContent = starsLeft(); }
 }

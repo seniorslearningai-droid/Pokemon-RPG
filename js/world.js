@@ -159,6 +159,7 @@ const World = (() => {
     if (Z.sea) { air(Z.a.id, [P.x, .2, P.z], dt); items.push({ mesh: seas[Z.a.id], m: ID, noShadow: true }); } if (Z.bar && api.locked()) items.push({ mesh: Z.bar, m: ID });
     // you are your lead creature
     if (F) { F.pos = pos; F.yaw = P.yaw; trot(F, P); items.push(actorItem(F)); }
+    others(dt, items, marks);
     let best = null, bd = 99; Z.ents.forEach((n, k) => {
       const st = api.state(n); n.gone = st.gone; if (n.gone) return; const d = Math.hypot(n.x - P.x, n.z - P.z), h = n.tall || 2.3;
       if (n.folk) { const face = d < 5 ? Math.atan2(P.x - n.x, P.z - n.z) : n.yaw; n.now = (n.now ?? n.yaw) + ang(n.now ?? n.yaw, face) * Math.min(1, dt * 5); human(items, n.folk, n.x, n.y || 0, n.z, n.now, now * .1, 0, n.size || 1); }
@@ -172,6 +173,19 @@ const World = (() => {
       if (c.star > 2 && Math.random() < dt * 5) burst([t.x, c.star > 3 ? 4.6 : 1.4, t.z], c.star > 3 ? 'mind' : 'tide', 1, 1, 1); if (d < 1.1 && !calmly) { burst([t.x, .9, t.z], 'spark', 16, 3, 2.5); api.star(t); }
     }
     if (best !== near) { near = best; api.near(near); } S.pos = { x: +P.x.toFixed(1), z: +P.z.toFixed(1), in: !!Z.inside };
+  }
+  // other people playing now, shown as their lead creatures; they glide between the spots we hear about
+  let mates = new Map();
+  function others(dt, items, marks) {
+    const list = api.others?.({ area: Z.i, inside: !!Z.inside, x: P.x, z: P.z, yaw: P.yaw }) || [], ids = new Set(list.map(o => o.id));
+    for (const id of mates.keys()) if (!ids.has(id)) mates.delete(id);
+    for (const o of list) {
+      let M = mates.get(o.id); if (!M || M.sp !== o.sp) mates.set(o.id, M = { sp: o.sp, x: o.x, z: o.z, yaw: o.yaw, walk: 0, v: 0, F: actor(o.sp, [o.x, 0, o.z], o.yaw, .74) });
+      const dx = o.x - M.x, dz = o.z - M.z, l = Math.hypot(dx, dz);
+      if (l > 8) { M.x = o.x; M.z = o.z; } else if (l > .06) { const mv = Math.min(l, Math.max(6.4, l * 4) * dt); M.x += dx / l * mv; M.z += dz / l * mv; M.walk += mv * 2.6; M.v = Math.min(1, M.v + dt * 8); } else M.v = Math.max(0, M.v - dt * 8);
+      M.yaw += ang(M.yaw, l > .3 ? Math.atan2(dx, dz) : o.yaw) * Math.min(1, dt * 10); M.F.pos = [M.x, 0, M.z]; M.F.yaw = M.yaw; trot(M.F, M);
+      if (Math.hypot(M.x - P.x, M.z - P.z) < 30) { items.push(actorItem(M.F)); marks[o.id] = [M.x, 2.1, M.z]; }
+    }
   }
   function tapTo(px, py) { // screen point to ground
     const v = Z.view, r = el.getBoundingClientRect(), nx = ((px - r.left) / r.width * 2 - 1) * Math.tan(.41) * v.asp, ny = (1 - (py - r.top) / r.height * 2) * Math.tan(.41), f = V.norm(V.sub(v.at, v.eye)), rt = V.norm(V.cross(f, [0, 1, 0])), u = V.cross(rt, f), d = V.add(f, V.add(V.mul(rt, nx), V.mul(u, ny)));
@@ -188,12 +202,12 @@ const World = (() => {
   return {
     kit: { trot, ang },
     enter(node, i, hooks, at) {
-      el = node; api = hooks; keys.clear(); stick = null; goal = null; near = null; cam = null; const p = S.pos, inside = at === 'gym' || (!at && !!p?.in); Z = zone(i, inside);
+      el = node; api = hooks; mates.clear(); keys.clear(); stick = null; goal = null; near = null; cam = null; const p = S.pos, inside = at === 'gym' || (!at && !!p?.in); Z = zone(i, inside);
       seas[Z.a.id] ||= seaDisc(Z.a.id, [0, 8, 16, 24, 27, 30, 33, 36, 40, 45, 50, 57, 64, 90], -.75);
       const from = at === 'east' ? Z.east : at === 'door' ? Z.door : !at && p ? [p.x, p.z, P?.yaw ?? 0] : Z.start; P = { x: from[0], z: from[1], yaw: from[2], walk: 0, v: 0 }; if (!Z.ok(P.x, P.z)) [P.x, P.z] = Z.start;
       const lead = api.lead(); F = lead && actor(lead, [P.x, 0, P.z], P.yaw, .74); pointers();
       Stage.world(el, { step, cut: CUT, light: LIGHT[Z.inside ? 'hall' : Z.a.id], sky: !Z.inside && Z.a.sky.map(hex), fogCol: hex(Z.sky[1]), place: api.place }); return Z;
     },
-    use: () => near && api.use(near), get zone() { return Z; }, get me() { return P; }, go: (x, z) => { goal = [x, z]; },
+    use: () => near && api.use(near), get mates() { return mates; }, get zone() { return Z; }, get me() { return P; }, go: (x, z) => { goal = [x, z]; },
   };
 })();

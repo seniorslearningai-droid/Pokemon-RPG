@@ -1,23 +1,26 @@
-// Playing with a friend: room codes and gifts, through Firebase.
-// Firebase is only downloaded when someone opens Friends, so solo play still works offline.
+// Playing online, through Firebase: everyone sees everyone else walking around, and friends with a room code can swap gifts.
+// If Firebase cannot be reached the game carries on as a solo game.
 const FIREBASE = {
   apiKey: 'AIzaSyAXKDE1lZcxl3J2VdXoHv4PRM4Fpb4bJnk', authDomain: 'wildfold.firebaseapp.com', databaseURL: 'https://wildfold-default-rtdb.firebaseio.com',
   projectId: 'wildfold', storageBucket: 'wildfold.firebasestorage.app', messagingSenderId: '1020679073936', appId: '1:1020679073936:web:0293de55db5be7af55e815',
 };
 const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no I, O, 0 or 1, which look alike
+const NICK = [['Sunny', 'Brave', 'Misty', 'Lucky', 'Quiet', 'Merry', 'Swift', 'Cosy', 'Bright', 'Gentle', 'Jolly', 'Curious', 'Silver', 'Golden', 'Mossy', 'Breezy'],
+  ['Wanderer', 'Explorer', 'Rambler', 'Scout', 'Traveller', 'Pathfinder', 'Hiker', 'Stargazer', 'Folder', 'Collector', 'Voyager', 'Ranger', 'Dreamer', 'Climber', 'Seeker', 'Roamer']];
 const GIFT_MAX = { coins: 500, charm: 10, item: 3 };     // most in one gift; the database rules check these too
 
 const Online = {
   state: 'off', // off, busy, waiting (alone in a room), together
   code: '', uid: '', friend: null, live: false, stops: [],
+  crowd: new Map(), area: null, sent: null, sentAt: 0, mute: false, retryAt: 0, unwatch: null, // everyone in our area, and what we last told them
 
-  async start() {
-    if (this.db) return;
+  start() { return this.starting ||= this.connect().catch(e => { this.starting = null; throw e; }); },
+  async connect() {
     const [a, u, d] = await Promise.all(['app', 'auth', 'database'].map(m => import(`${SDK}firebase-${m}.js`)));
     const site = a.initializeApp(FIREBASE), who = await u.signInAnonymously(u.getAuth(site));
     this.uid = who.user.uid; this.f = d; this.db = d.getDatabase(site);
-    d.onValue(d.ref(this.db, '.info/connected'), s => { this.live = !!s.val(); if (this.live && this.code) this.arrive(); this.changed(); });
+    d.onValue(d.ref(this.db, '.info/connected'), s => { this.live = !!s.val(); if (this.live && this.code) this.arrive(); if (this.live && this.area !== null) this.stand(); this.changed(); });
   },
   at(path = '') { return this.f.ref(this.db, `rooms/${this.code}${path}`); },
 
@@ -48,12 +51,47 @@ const Online = {
   },
   arrive() { // the database marks us as away by itself if the page closes
     const me = this.at(`/players/${this.uid}`), name = String(S.name).trim().slice(0, 20) || 'Friend';
-    this.f.onDisconnect(this.f.child(me, 'on')).set(false).catch(() => {}); this.f.set(me, { name, on: true }).catch(() => {});
+    const here = this.f.set(me, { name, on: true, ...(this.area === null ? {} : { area: this.area }) });
+    here.then(() => this.f.onDisconnect(this.f.child(me, 'on')).set(false)).catch(() => {}); // only after our entry exists, or the rules refuse it
   },
   leave() {
     this.stops.forEach(f => f()); this.stops = [];
     if (this.code && this.db) this.f.set(this.at(`/players/${this.uid}/on`), false).catch(() => {});
     this.code = ''; this.friend = null; this.state = 'off'; this.changed();
+  },
+
+  // --- everyone playing now ---
+  // Called on every frame of the walking world: shares where we are and returns who else is here.
+  walk(me) {
+    if (S.solo) return [];
+    const now = performance.now(), r = n => Math.round(n * 100) / 100;
+    if (!this.db) { if (now > this.retryAt) { this.retryAt = now + 30000; this.start().catch(() => {}); } return []; }
+    if (this.mute) return [];
+    if (this.area !== me.area) this.goTo(me.area);
+    const p = { g: me.inside, x: r(me.x), z: r(me.z), y: r(Math.atan2(Math.sin(me.yaw), Math.cos(me.yaw))), sp: team()[0].sp }, o = this.sent;
+    if (this.live && now - this.sentAt > 200 && (!o || Object.keys(p).some(k => p[k] !== o[k]))) { this.sent = p; this.sentAt = now; this.f.set(this.mine(), p).catch(() => this.refused()); }
+    return [...this.crowd.values()].filter(q => q.inside === me.inside);
+  },
+  mine() { return this.f.ref(this.db, `world/${this.area}/${this.uid}`); },
+  stand() { this.sent = null; this.f.onDisconnect(this.mine()).remove().catch(() => {}); }, // the database removes us by itself if the page closes
+  refused() { this.goAway(); this.mute = true; }, // the rules said no: stop asking and play on alone
+  goTo(area) {
+    this.goAway(); this.area = area; this.stand(); if (this.code) this.arrive();
+    const f = this.f, q = f.query(f.ref(this.db, `world/${area}`), f.limitToLast(20)), crowd = this.crowd = new Map(); // at most 20 others at once
+    const see = s => {
+      const w = s.val(); if (s.key === this.uid) return;
+      if (w && Object.hasOwn(SPECIES, w.sp) && [w.x, w.z, w.y].every(Number.isFinite)) crowd.set(s.key, { id: s.key, inside: !!w.g, x: w.x, z: w.z, yaw: w.y, sp: w.sp }); else crowd.delete(s.key);
+    };
+    const stops = [f.onChildAdded(q, see, () => this.refused()), f.onChildChanged(q, see), f.onChildRemoved(q, s => crowd.delete(s.key))]; this.unwatch = () => stops.forEach(x => x());
+  },
+  goAway() {
+    this.unwatch?.(); this.unwatch = null; this.crowd = new Map(); if (this.area === null || !this.db) return;
+    this.f.onDisconnect(this.mine()).cancel().catch(() => {}); this.f.remove(this.mine()).catch(() => {}); this.area = this.sent = null;
+  },
+  // Strangers get a made-up nickname, so nobody's typed name is ever shown to people they did not give a code to.
+  nameOf(id) {
+    if (id === this.friend?.id) return this.friend.name;
+    let h = 7; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return `${NICK[0][h % 16]} ${NICK[1][(h >>> 8) % 16]}`;
   },
 
   // Gifts leave your bag first and come back if the database refuses them.
@@ -95,14 +133,14 @@ function refreshPurse() { // updates the numbers without redrawing the screen
 function friendsPanel(note = '') {
   const o = Online, f = o.friend, typed = $('#code')?.value || '', y = modalEl.scrollTop, held = modalEl.contains(document.activeElement) ? document.activeElement.dataset : null, done = btn('close', 'Close', 'main'); let body;
   if (o.state === 'busy') body = '<p>Connecting…</p>';
-  else if (o.state === 'off') body = `<p>Play with one friend. One of you makes a room, and the other types in its code.</p><div class="row">${btn('roomNew', 'Make a room', 'main')}${S.room ? btn('roomBack', `Go back to ${S.room}`) : ''}</div>
+  else if (o.state === 'off') body = `<p>To send gifts to a friend, one of you makes a room and the other types in its code.</p><div class="row">${btn('roomNew', 'Make a room', 'main')}${S.room ? btn('roomBack', `Go back to ${S.room}`) : ''}</div>
     <p><label>Friend's code <input id="code" maxlength="6" autocomplete="off" spellcheck="false" value="${esc(typed)}"></label> ${btn('roomJoin', 'Join')}</p>`;
   else {
     const line = (kind, k, icon, name, steps) => { const own = Gifts.own(kind, k); return own ? `<li><span class="sic">${icon}</span><span><b>${name}</b><small>You own ${own}</small></span>${steps.map(n => btn('gift', `Give ${n}`, '', `${kind}:${k}:${n}`, !f?.on || !o.live || own < n)).join('')}</li>` : ''; };
-    body = `<p>Room code <b class="code">${o.code}</b></p><p>${!o.live ? 'Connection lost. Trying again…' : !f ? 'Waiting for your friend to join. Tell them the code.' : f.on ? `<b>${esc(f.name)}</b> is here. Choose a gift to send.` : `<b>${esc(f.name)}</b> is away right now.`}</p>
+    body = `<p>Room code <b class="code">${o.code}</b></p><p>${!o.live ? 'Connection lost. Trying again…' : !f ? 'Waiting for your friend to join. Tell them the code.' : f.on ? `<b>${esc(f.name)}</b> is here${AREAS[f.area] ? `, exploring ${AREAS[f.area].name}` : ''}. Choose a gift to send.` : `<b>${esc(f.name)}</b> is away right now.`}</p>
       ${f ? `<ul class="shop">${line('coins', 'coins', '🪙', 'Coins', [10, 50])}${Object.keys(CHARMS).map(k => line('charm', k, charmIcon(k), CHARMS[k].name, [1])).join('')}${Object.keys(ITEMS).map(k => line('item', k, ITEMS[k].icon, ITEMS[k].name, [1])).join('')}</ul>` : ''}<div class="row">${btn('roomLeave', 'Leave room')}</div>`;
   }
-  modal(`<div id="friends"><h2>Friends</h2>${note ? `<p class="note" role="alert">${note}</p>` : ''}${body}<div class="row">${done}</div></div>`, 'wide');
+  modal(`<div id="friends"><h2>Friends</h2>${note ? `<p class="note" role="alert">${note}</p>` : ''}${body}<p class="crowd">${S.solo ? 'Other players are hidden, and they cannot see you.' : 'You can see other people who are playing. They see your lead Foldling and a made-up nickname.'} ${btn('crowd', S.solo ? 'Show other players' : 'Hide other players')}</p><div class="row">${done}</div></div>`, 'wide');
   modalEl.scrollTop = y; if (held?.act) modalEl.querySelector(`[data-act="${held.act}"][data-arg="${held.arg}"]`)?.focus({ preventScroll: true });
 }
 async function roomTry(go, sorry) {
@@ -112,6 +150,7 @@ async function roomTry(go, sorry) {
 }
 const joinRoom = c => roomTry(() => Online.join(c), 'That room was not found, or it already has two players.');
 acts.friends = () => friendsPanel();
+acts.crowd = () => { S.solo = !S.solo; if (S.solo) Online.goAway(); save(); friendsPanel(); };
 acts.roomNew = () => roomTry(() => Online.create(), 'The room could not be made. The database rules may not be set up yet.');
 acts.roomBack = () => joinRoom(S.room);
 acts.roomJoin = () => { const c = $('#code').value.trim().toUpperCase(); if (/^[A-HJ-NP-Z2-9]{6}$/.test(c)) joinRoom(c); else friendsPanel('A code has 6 letters and numbers.'); };

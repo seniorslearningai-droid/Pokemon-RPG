@@ -2,6 +2,22 @@
   "rules": {
     ".read": false,
     ".write": false,
+    "world": {
+      "$area": {
+        ".read": "auth != null",
+        ".validate": "$area.matches(/^[0-9]$/)",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.hasChildren(['g', 'x', 'z', 'y', 'sp'])",
+          "g": { ".validate": "newData.isBoolean()" },
+          "x": { ".validate": "newData.isNumber() && newData.val() >= -60 && newData.val() <= 60" },
+          "z": { ".validate": "newData.isNumber() && newData.val() >= -60 && newData.val() <= 60" },
+          "y": { ".validate": "newData.isNumber() && newData.val() >= -4 && newData.val() <= 4" },
+          "sp": { ".validate": "newData.isString() && newData.val().length <= 20" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
     "rooms": {
       "$code": {
         ".read": "auth != null && (data.child('host').val() === auth.uid || data.child('guest').val() === auth.uid)",
@@ -18,6 +34,7 @@
             ".validate": "newData.hasChildren(['name', 'on'])",
             "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20" },
             "on": { ".validate": "newData.isBoolean()" },
+            "area": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 9" },
             "$other": { ".validate": false }
           }
         },
