@@ -160,3 +160,4 @@ img.art { object-fit: contain; } .cart .art { height: 58px; width: 100%; } .mon-
 @media (max-width: 700px) { .world .top nav { gap: 4px; } .world .top .btn { padding: 6px 8px; font-size: 13px; } }
 /* Friends window */
 #friends .code { font-size: 28px; letter-spacing: .15em; user-select: all; } #friends input { font: inherit; width: 8em; padding: 8px 11px; border: 2px solid var(--edge); border-radius: 8px; text-transform: uppercase; letter-spacing: .1em; } #friends .note { color: #a5301a; font-weight: bold; }
+[data-act="mute"] i { display: none; font-style: normal; } @media (max-width: 700px) { .top [data-act="mute"] i { display: inline; } .top [data-act="mute"] span { display: none; } }

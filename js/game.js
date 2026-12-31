@@ -81,6 +81,7 @@ const stars = n => n ? `<span class="stars" title="Bond ${n}">${'★'.repeat(n)}
 const canFull = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled), isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
 const fullText = () => { const on = isFull(), tx = on ? 'Exit full screen' : 'Full screen'; return `<svg viewBox="0 0 16 16" role="img" aria-label="${tx}"><path d="${on ? 'M6 1v5H1M10 1v5h5M6 15v-5H1M10 15v-5h5' : 'M1 6V1h5M10 1h5v5M1 10v5h5M10 15h5v-5'}" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>${tx}</span>`; };
 const fullBtn = () => canFull ? btn('full', fullText()) : '';
+const soundText = () => { const tx = S.sound ? 'Sound on' : 'Sound off'; return `<i role="img" aria-label="${tx}">${S.sound ? '🔊' : '🔇'}</i><span>${tx}</span>`; };
 const charmIcon = k => `<i class="${CHARMS[k].star ? 'star' : 'charm'}" style="--c:${CHARMS[k].c}"></i>`;
 function monCard(mon, { cls = '', act = '', hp, spin } = {}) {
   const sp = SPECIES[mon.sp], ty = TYPES[sp.type], mx = maxHp(mon);
@@ -186,7 +187,7 @@ acts.close = closeModal; acts.help = help;
 function topbar() {
   return `<header class="top"><b class="who">${esc(S.name)}</b><span class="badges">${AREAS.map(a => `<i class="${S.badges.includes(a.id) ? 'got' : ''}" title="${a.leader.badge}">${a.leader.icon}</i>`).join('')}</span>
     <span class="purse">🪙 ${S.coins}</span><span class="purse">${Object.keys(CHARMS).filter(k => S.charms[k] || k === 'paper').map(k => `<span title="${CHARMS[k].name}">${charmIcon(k)}${S.charms[k]}</span>`).join(' ')}</span>
-    <nav>${place === 'world' ? btn('map', 'Map') : ''}${btn('binder', 'Cards')}${place === 'world' ? '' : btn('shop', 'Shop')}${btn('friends', 'Friends')}${btn('help', 'Help')}${btn('mute', S.sound ? 'Sound on' : 'Sound off')}${fullBtn()}${btn('restart', 'Restart')}</nav></header>`;
+    <nav>${place === 'world' ? btn('map', 'Map') : ''}${btn('binder', 'Cards')}${place === 'world' ? '' : btn('shop', 'Shop')}${btn('friends', 'Friends')}${btn('help', 'Help')}${btn('mute', soundText())}${fullBtn()}${btn('restart', 'Restart')}</nav></header>`;
 }
 // The old save stays until a new partner is picked, so closing the page by mistake loses nothing.
 acts.restart = async () => {
@@ -198,7 +199,7 @@ acts.full = async () => {
   try { await (isFull() ? (d.exitFullscreen || d.webkitExitFullscreen).call(d) : (r.requestFullscreen || r.webkitRequestFullscreen).call(r)); } catch { toast('This browser would not switch to full screen.'); }
 };
 for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => document.querySelectorAll('[data-act=full]').forEach(b => { b.innerHTML = fullText(); }));
-acts.mute = () => { S.sound = !S.sound; save(); app.querySelector('[data-act=mute]').textContent = S.sound ? 'Sound on' : 'Sound off'; };
+acts.mute = () => { S.sound = !S.sound; save(); app.querySelector('[data-act=mute]').innerHTML = soundText(); };
 function mapSvg() {
   const pts = AREAS.map(a => [a.x * 10, a.y * 4]);
   let d = `M${pts[0]}`; for (let i = 1; i < pts.length; i++) { const [x0, y0] = pts[i - 1], [x, y] = pts[i], mx = (x0 + x) / 2; d += ` C${mx} ${y0} ${mx} ${y} ${x} ${y}`; }
