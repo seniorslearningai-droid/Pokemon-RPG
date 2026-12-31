@@ -168,3 +168,5 @@ img.art { object-fit: contain; } .cart .art { height: 58px; width: 100%; } .mon-
 @media (min-width: 701px) and (max-width: 1180px) { .top .badges i { font-size: 15px; margin: 0; } .top nav { gap: 5px; } .top .btn { padding: 7px 9px; font-size: 14px; } .top [data-act="mute"] i { display: inline; } .top [data-act="mute"] span { display: none; } }
 @media (max-width: 700px) { .binder .grid .mon { width: calc(40vw - 20px); } }
 #tags .pal { background: var(--teal); } #tags .friend { background: var(--coral); } #friends .crowd { border-top: 1px solid var(--edge); padding-top: 14px; font-size: 15px; }
+.tradebox { display: flex; justify-content: center; align-items: center; gap: 16px; } .tradebox > b { font-size: 30px; } .tradebox h3 { margin: 4px 0 8px; } .tradebox .mon, .tradebox .tradeslot { width: 150px; } .tradebox .tradeslot { height: 190px; display: grid; place-items: center; border: 3px dashed var(--edge); border-radius: 13px; }
+@media (max-width: 700px) { .tradebox { gap: 6px; } .tradebox .mon, .tradebox .tradeslot { width: 34vw; } #friends .grid .mon { width: 36vw; } }

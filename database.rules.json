@@ -21,7 +21,7 @@
     "rooms": {
       "$code": {
         ".read": "auth != null && (data.child('host').val() === auth.uid || data.child('guest').val() === auth.uid)",
-        ".write": "auth != null && !data.exists() && newData.child('host').val() === auth.uid && !newData.child('guest').exists() && !newData.child('players').exists() && !newData.child('gifts').exists()",
+        ".write": "auth != null && !data.exists() && newData.child('host').val() === auth.uid && !newData.child('guest').exists() && !newData.child('players').exists() && !newData.child('gifts').exists() && !newData.child('trade').exists() && !newData.child('deals').exists()",
         ".validate": "$code.matches(/^[A-HJ-NP-Z2-9][A-HJ-NP-Z2-9][A-HJ-NP-Z2-9][A-HJ-NP-Z2-9][A-HJ-NP-Z2-9][A-HJ-NP-Z2-9]$/) && newData.hasChildren(['host', 'created'])",
         "host": { ".validate": "newData.isString()" },
         "created": { ".validate": "newData.val() === now" },
@@ -49,6 +49,51 @@
             "k": { ".validate": "newData.isString() && newData.val().length <= 12" },
             "n": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() % 1 === 0 && ((newData.parent().child('kind').val() === 'coins' && newData.val() <= 500) || (newData.parent().child('kind').val() === 'charm' && newData.val() <= 10) || (newData.parent().child('kind').val() === 'item' && newData.val() <= 3))" },
             "at": { ".validate": "newData.val() === now" },
+            "$other": { ".validate": false }
+          }
+        },
+        "trade": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && (root.child('rooms').child($code).child('host').val() === auth.uid || root.child('rooms').child($code).child('guest').val() === auth.uid)",
+            ".validate": "newData.hasChildren(['v', 'm', 'sp', 'l', 's', 'ok'])",
+            "v": { ".validate": "newData.isString() && newData.val().length === 8" },
+            "ok": { ".validate": "newData.isString() && newData.val().length <= 8" },
+            "m": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+            "sp": { ".validate": "newData.isString() && newData.val().length <= 20" },
+            "l": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 50 && newData.val() % 1 === 0" },
+            "s": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5 && newData.val() % 1 === 0" },
+            "$other": { ".validate": false }
+          }
+        },
+        "deals": {
+          "$deal": {
+            ".write": "auth != null && !data.exists() && (root.child('rooms').child($code).child('host').val() === auth.uid || root.child('rooms').child($code).child('guest').val() === auth.uid) && root.child('rooms').child($code).child('trade').child(root.child('rooms').child($code).child('host').val()).child('v').exists() && root.child('rooms').child($code).child('trade').child(root.child('rooms').child($code).child('guest').val()).child('v').exists() && root.child('rooms').child($code).child('trade').child(root.child('rooms').child($code).child('host').val()).child('v').val() + root.child('rooms').child($code).child('trade').child(root.child('rooms').child($code).child('guest').val()).child('v').val() === $deal && root.child('rooms').child($code).child('trade').child(root.child('rooms').child($code).child('host').val()).child('ok').val() === root.child('rooms').child($code).child('trade').child(root.child('rooms').child($code).child('guest').val()).child('v').val() && root.child('rooms').child($code).child('trade').child(root.child('rooms').child($code).child('guest').val()).child('ok').val() === root.child('rooms').child($code).child('trade').child(root.child('rooms').child($code).child('host').val()).child('v').val() && newData.child('h').child('m').val() === root.child('rooms').child($code).child('trade').child(root.child('rooms').child($code).child('host').val()).child('m').val() && newData.child('h').child('sp').val() === root.child('rooms').child($code).child('trade').child(root.child('rooms').child($code).child('host').val()).child('sp').val() && newData.child('h').child('l').val() === root.child('rooms').child($code).child('trade').child(root.child('rooms').child($code).child('host').val()).child('l').val() && newData.child('h').child('s').val() === root.child('rooms').child($code).child('trade').child(root.child('rooms').child($code).child('host').val()).child('s').val() && newData.child('g').child('m').val() === root.child('rooms').child($code).child('trade').child(root.child('rooms').child($code).child('guest').val()).child('m').val() && newData.child('g').child('sp').val() === root.child('rooms').child($code).child('trade').child(root.child('rooms').child($code).child('guest').val()).child('sp').val() && newData.child('g').child('l').val() === root.child('rooms').child($code).child('trade').child(root.child('rooms').child($code).child('guest').val()).child('l').val() && newData.child('g').child('s').val() === root.child('rooms').child($code).child('trade').child(root.child('rooms').child($code).child('guest').val()).child('s').val() && !newData.child('seen').exists() && !newData.child('done').exists()",
+            "h": {
+              "m": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+              "sp": { ".validate": "newData.isString() && newData.val().length <= 20" },
+              "l": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 50 && newData.val() % 1 === 0" },
+              "s": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5 && newData.val() % 1 === 0" },
+              "$other": { ".validate": false }
+            },
+            "g": {
+              "m": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+              "sp": { ".validate": "newData.isString() && newData.val().length <= 20" },
+              "l": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 50 && newData.val() % 1 === 0" },
+              "s": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5 && newData.val() % 1 === 0" },
+              "$other": { ".validate": false }
+            },
+            "seen": {
+              "$uid": {
+                ".write": "auth != null && auth.uid === $uid && (root.child('rooms').child($code).child('host').val() === auth.uid || root.child('rooms').child($code).child('guest').val() === auth.uid) && root.child('rooms').child($code).child('deals').child($deal).child('h').exists()",
+                ".validate": "newData.val() === true"
+              }
+            },
+            "done": {
+              "$uid": {
+                ".write": "auth != null && auth.uid === $uid && (root.child('rooms').child($code).child('host').val() === auth.uid || root.child('rooms').child($code).child('guest').val() === auth.uid) && root.child('rooms').child($code).child('deals').child($deal).child('h').exists()",
+                ".validate": "newData.val() === true"
+              }
+            },
             "$other": { ".validate": false }
           }
         },

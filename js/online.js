@@ -1,4 +1,4 @@
-// Playing online, through Firebase: everyone sees everyone else walking around, and friends with a room code can swap gifts.
+// Playing online, through Firebase: everyone sees everyone else walking around, and friends with a room code can send gifts and trade (js/trade.js).
 // If Firebase cannot be reached the game carries on as a solo game.
 const FIREBASE = {
   apiKey: 'AIzaSyAXKDE1lZcxl3J2VdXoHv4PRM4Fpb4bJnk', authDomain: 'wildfold.firebaseapp.com', databaseURL: 'https://wildfold-default-rtdb.firebaseio.com',
@@ -12,7 +12,7 @@ const GIFT_MAX = { coins: 500, charm: 10, item: 3 };     // most in one gift; th
 
 const Online = {
   state: 'off', // off, busy, waiting (alone in a room), together
-  code: '', uid: '', friend: null, live: false, stops: [],
+  code: '', uid: '', host: '', friend: null, live: false, stops: [],
   crowd: new Map(), area: null, sent: null, sentAt: 0, mute: false, retryAt: 0, unwatch: null, // everyone in our area, and what we last told them
 
   start() { return this.starting ||= this.connect().catch(e => { this.starting = null; throw e; }); },
@@ -28,13 +28,14 @@ const Online = {
     await this.start();
     this.code = Array.from(crypto.getRandomValues(new Uint8Array(6)), n => CODE_LETTERS[n % 32]).join('');
     await this.f.set(this.at(), { host: this.uid, created: this.f.serverTimestamp() });
-    this.enter();
+    this.host = this.uid; this.enter();
   },
   async join(code) {
     await this.start(); this.code = code;
     // Members may read the room. Anyone else has to take the empty guest seat first.
     let mine = false; try { mine = (await this.f.get(this.at('/host'))).exists(); } catch { /* not a member yet */ }
     if (!mine) await this.f.set(this.at('/guest'), this.uid);
+    this.host = (await this.f.get(this.at('/host'))).val();
     this.enter();
   },
   enter() {
@@ -48,6 +49,7 @@ const Online = {
       }, () => this.leave()),
       this.f.onChildAdded(this.f.query(this.at('/gifts'), this.f.orderByChild('to'), this.f.equalTo(this.uid)), s => this.receive(s.key, s.val())),
     ];
+    Trade.enter();
   },
   arrive() { // the database marks us as away by itself if the page closes
     const me = this.at(`/players/${this.uid}`), name = String(S.name).trim().slice(0, 20) || 'Friend';
@@ -55,7 +57,7 @@ const Online = {
     here.then(() => this.f.onDisconnect(this.f.child(me, 'on')).set(false)).catch(() => {}); // only after our entry exists, or the rules refuse it
   },
   leave() {
-    this.stops.forEach(f => f()); this.stops = [];
+    if (Trade.mine) Trade.put(null); Trade.leave(); this.stops.forEach(f => f()); this.stops = [];
     if (this.code && this.db) this.f.set(this.at(`/players/${this.uid}/on`), false).catch(() => {});
     this.code = ''; this.friend = null; this.state = 'off'; this.changed();
   },
@@ -133,14 +135,15 @@ function refreshPurse() { // updates the numbers without redrawing the screen
 function friendsPanel(note = '') {
   const o = Online, f = o.friend, typed = $('#code')?.value || '', y = modalEl.scrollTop, held = modalEl.contains(document.activeElement) ? document.activeElement.dataset : null, done = btn('close', 'Close', 'main'); let body;
   if (o.state === 'busy') body = '<p>Connecting…</p>';
-  else if (o.state === 'off') body = `<p>To send gifts to a friend, one of you makes a room and the other types in its code.</p><div class="row">${btn('roomNew', 'Make a room', 'main')}${S.room ? btn('roomBack', `Go back to ${S.room}`) : ''}</div>
+  else if (o.state === 'off') body = `<p>To trade or send gifts, one of you makes a room and the other types in its code.</p><div class="row">${btn('roomNew', 'Make a room', 'main')}${S.room ? btn('roomBack', `Go back to ${S.room}`) : ''}</div>
     <p><label>Friend's code <input id="code" maxlength="6" autocomplete="off" spellcheck="false" value="${esc(typed)}"></label> ${btn('roomJoin', 'Join')}</p>`;
+  else if (Trade.open && f) { body = Trade.panel(); note ||= Trade.note; }
   else {
     const line = (kind, k, icon, name, steps) => { const own = Gifts.own(kind, k); return own ? `<li><span class="sic">${icon}</span><span><b>${name}</b><small>You own ${own}</small></span>${steps.map(n => btn('gift', `Give ${n}`, '', `${kind}:${k}:${n}`, !f?.on || !o.live || own < n)).join('')}</li>` : ''; };
-    body = `<p>Room code <b class="code">${o.code}</b></p><p>${!o.live ? 'Connection lost. Trying again…' : !f ? 'Waiting for your friend to join. Tell them the code.' : f.on ? `<b>${esc(f.name)}</b> is here${AREAS[f.area] ? `, exploring ${AREAS[f.area].name}` : ''}. Choose a gift to send.` : `<b>${esc(f.name)}</b> is away right now.`}</p>
-      ${f ? `<ul class="shop">${line('coins', 'coins', '🪙', 'Coins', [10, 50])}${Object.keys(CHARMS).map(k => line('charm', k, charmIcon(k), CHARMS[k].name, [1])).join('')}${Object.keys(ITEMS).map(k => line('item', k, ITEMS[k].icon, ITEMS[k].name, [1])).join('')}</ul>` : ''}<div class="row">${btn('roomLeave', 'Leave room')}</div>`;
+    body = `<p>Room code <b class="code">${o.code}</b></p><p>${!o.live ? 'Connection lost. Trying again…' : !f ? 'Waiting for your friend to join. Tell them the code.' : f.on ? `<b>${esc(f.name)}</b> is here${AREAS[f.area] ? `, exploring ${AREAS[f.area].name}` : ''}. You can trade, or choose a gift to send.` : `<b>${esc(f.name)}</b> is away right now.`}</p>
+      ${f ? `<div class="row">${btn('trade', 'Trade Foldlings', 'main', '', !f.on || !o.live)}</div><ul class="shop">${line('coins', 'coins', '🪙', 'Coins', [10, 50])}${Object.keys(CHARMS).map(k => line('charm', k, charmIcon(k), CHARMS[k].name, [1])).join('')}${Object.keys(ITEMS).map(k => line('item', k, ITEMS[k].icon, ITEMS[k].name, [1])).join('')}</ul>` : ''}<div class="row">${btn('roomLeave', 'Leave room')}</div>`;
   }
-  modal(`<div id="friends"><h2>Friends</h2>${note ? `<p class="note" role="alert">${note}</p>` : ''}${body}<p class="crowd">${S.solo ? 'Other players are hidden, and they cannot see you.' : 'You can see other people who are playing. They see your lead Foldling and a made-up nickname.'} ${btn('crowd', S.solo ? 'Show other players' : 'Hide other players')}</p><div class="row">${done}</div></div>`, 'wide');
+  modal(`<div id="friends">${Trade.open && f ? '' : '<h2>Friends</h2>'}${note ? `<p class="note" role="alert">${note}</p>` : ''}${body}<p class="crowd">${S.solo ? 'Other players are hidden, and they cannot see you.' : 'You can see other people who are playing. They see your lead Foldling and a made-up nickname.'} ${btn('crowd', S.solo ? 'Show other players' : 'Hide other players')}</p><div class="row">${done}</div></div>`, 'wide');
   modalEl.scrollTop = y; if (held?.act) modalEl.querySelector(`[data-act="${held.act}"][data-arg="${held.arg}"]`)?.focus({ preventScroll: true });
 }
 async function roomTry(go, sorry) {
