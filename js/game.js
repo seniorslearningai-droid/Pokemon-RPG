@@ -281,7 +281,7 @@ async function meet(n) {
     return;
   }
   const line = LINES[(n.name.length + S.area) % LINES.length], done = n.kind === 'guard' ? S.gym[a.id] : S.beat[n.who];
-  if (await ask(`<h2>${n.name}</h2><p class="say">“${n.kind === 'guard' && !done ? `Beat me and you may face ${L.name}.` : done ? 'Back for another round?' : line}”</p>`, [['go', 'Duel!', 'main'], ['no', 'Not now']]) === 'go') acts.duel(n.who, () => { if (n.kind === 'guard') S.gym[a.id] = 1; else S.beat[n.who] = 1; });
+  if (await ask(`<h2>${n.name}</h2><p class="say">“${n.kind === 'guard' && !done ? `Beat me and you may face ${L.name}.` : done ? 'Back for another round?' : line}”</p>`, [['go', 'Duel!', 'main'], ['no', 'Not now']]) === 'go') acts.trainer(n.who, () => { if (n.kind === 'guard') S.gym[a.id] = 1; else S.beat[n.who] = 1; });
 }
 addEventListener('pagehide', () => { if (S && app.className === 'world') save(); });
 
@@ -291,7 +291,7 @@ function mapScreen() {
   app.className = 'home'; app.innerHTML = topbar() + `
   <section class="map ${Stage.ok ? 'g3' : ''}">${Stage.ok ? '' : mapSvg()}${AREAS.map((x, i) => `<button class="node ${i === S.area ? 'on' : ''} ${S.badges.includes(x.id) ? 'done' : ''}" style="left:${x.x}%;top:${x.y}%" data-act="area" data-arg="${i}" ${i > S.unlocked ? 'disabled' : ''}><i>${i > S.unlocked ? '🔒' : x.leader.icon}</i><span>${x.name}</span></button>`).join('')}</section>
   <section class="panel"><div class="place"><h2>${a.name}</h2><p>${a.blurb} Wild Foldlings are level ${a.lv.join(' to ')}.</p>
-    <div class="acts">${World ? btn('walk', S.pos ? 'Back to walking' : `Walk around ${a.name}`, 'main') : ''}${btn('explore', 'Explore the wild', World ? '' : 'main')}${World ? '' : btn('duel', 'Trainer duel') + btn('leader', won ? `Rematch ${a.leader.name}` : `Face ${a.leader.name}`, ready && !won ? 'main hot' : '', '', !ready)}
+    <div class="acts">${World ? btn('walk', S.pos ? 'Back to walking' : `Walk around ${a.name}`, 'main') : ''}${btn('explore', 'Explore the wild', World ? '' : 'main')}${World ? '' : btn('trainer', 'Trainer duel') + btn('leader', won ? `Rematch ${a.leader.name}` : `Face ${a.leader.name}`, ready && !won ? 'main hot' : '', '', !ready)}
     ${!World && crowned && a.id === 'summit' && !S.caught.origarch ? btn('legend', 'Follow the paper trail', 'main hot') : ''}</div></div>
   <div class="chal"><h3>${won ? `${a.leader.badge} earned` : 'Challenges'}</h3><ul>${a.challenges.map((c, i) => `<li class="${chDone(a, i) ? 'ok' : ''}"><span>${c.text}</span><b>${chDone(a, i) ? '✓' : `${chVal(a, i)}/${c.n}`}</b><i style="width:${100 * chVal(a, i) / c.n}%"></i></li>`).join('')}</ul></div>
   <div class="myteam"><h3>Your team</h3><div>${team().map(x => monCard(x, { cls: 'small', act: 'detail' })).join('')}</div></div></section>`;
@@ -353,7 +353,7 @@ const tallGrass = () => {
     closeModal(); startBattle('wild', [{ sp: c.sp, lvl: c.lvl, star: 0 }], `A wild ${SPECIES[c.sp].name} unfolds!`);
   };
 };
-acts.duel = (name, onWin) => {
+acts.trainer = (name, onWin) => { // acts.duel, in duel.js, is a duel with another player
   const a = AREAS[S.area], n = S.area > 2 ? 3 : 2, who = name || pick(a.trainers);
   startBattle('trainer', Array.from({ length: n }, () => ({ sp: pick(a.spawns.filter(s => s !== 'bubblob')), lvl: lvlIn(a), star: 0 })), `${who} wants to duel!`, who, onWin);
 };

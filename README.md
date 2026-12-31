@@ -31,4 +31,5 @@ An original 3D creature card RPG that runs in the browser. Its creatures are cal
 - `js/battle.js`: battle rules
 - `js/game.js`: screens, saving and rewards
 - `tests/sim.js`: battle balance check, run with `node tests/sim.js`
+- `tests/names.js`: checks that no button action is made twice, run with `node tests/names.js`
 - `tests/wilds.js`: checks that hundreds of random jumping levels can be finished, run with `node tests/wilds.js`
