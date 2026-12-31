@@ -179,7 +179,7 @@ function help() {
     <li><b>You get 3 energy a turn.</b> Spend it on cards, then end your turn. The foe’s next move is always shown.</li>
     <li><b>Play a teammate’s card to swap them in.</b> The first swap each turn is free, later swaps cost 1 extra.</li>
     <li><b>Elements matter.</b> ▲ means a strong hit, ▼ a weak one. Whoever is in front takes the foe’s hit.</li>
-    <li><b>To catch a wild Foldling,</b> tire it out and throw a charm (1 energy), or beat it and pick a star from the side bar. You get one throw. If it escapes, it runs away and you must find another. Wild Foldlings above level ${CATCH_LEVEL} drop to level ${CATCH_LEVEL} when you try to catch them.</li>
+    <li><b>To catch a wild Foldling,</b> tire it out and throw a charm (1 energy), or beat it and pick a star from the side bar. You get one throw. If it escapes, it runs away and you must find another. Wild Foldlings above level ${CATCH_LEVEL} drop to level ${CATCH_LEVEL} when you try to catch them.</li><li><b>Growing:</b> only Foldlings that battle earn XP, level up and grow up. The highest level is ${MAX_LEVEL}.</li>
     <li><b>Finish an area’s 3 challenges</b> to open its gym. Beat the leader inside to cross to the next area.</li>${canFull ? '<li><b>Full screen:</b> use the button at the top, or press F at any time. Esc goes back.</li>' : ''}<li><b>Other players:</b> walk right up to someone to duel, trade or give them a gift. The Friends button lets you do the same from far away, with a room code.</li><li><b>Pause:</b> use the button at the top, or press P. Press P again to carry on.</li></ul>
     <div class="row">${btn('close', 'Got it', 'main')}</div>`);
 }
@@ -497,20 +497,20 @@ acts.flee = async () => {
 
 // --- after the battle ----------------------------------------------------------------------
 function countBattle() { for (const k of ['block', 'super', 'swap', 'status']) bump(k, B.count[k]); }
-function gainXp(total) {
+const fighters = b => b.team.filter(u => u.fought).map(u => u.mon);
+function gainXp(total, b) { // only the Foldlings that fought learn anything
   const out = [];
-  for (const mon of S.mons) {
-    const inTeam = S.team.includes(mon.uid); let xp = Math.round(total * (inTeam ? 1 : .4)); const from = mon.lvl;
-    while (xp > 0 && mon.lvl < 50) { const need = xpNeed(mon.lvl) - mon.xp; if (xp < need) { mon.xp += xp; break; } xp -= need; mon.xp = 0; mon.lvl++; }
-    if (inTeam) out.push({ mon, from });
+  for (const mon of fighters(b)) {
+    let xp = total; const from = mon.lvl;
+    while (xp > 0 && mon.lvl < MAX_LEVEL) { const need = xpNeed(mon.lvl) - mon.xp; if (xp < need) { mon.xp += xp; break; } xp -= need; mon.xp = 0; mon.lvl++; }
+    out.push({ mon, from });
   }
   return out;
 }
-async function growUps() {
-  for (const mon of S.mons) {
+async function growUps(b) {
+  for (const mon of fighters(b)) {
     const sp = SPECIES[mon.sp]; if (!sp.evoTo || mon.lvl < sp.evoLvl) continue;
     const from = mon.sp; mon.sp = sp.evoTo; S.seen[mon.sp] = S.caught[mon.sp] = 1; save();
-    if (!S.team.includes(mon.uid)) { toast(`${sp.name} grew into ${SPECIES[mon.sp].name}!`); continue; }
     sfx('caught'); await ask(`<h2>${sp.name} is refolding…</h2><div class="grow"><div class="old">${art(from)}</div><div class="new">${monCard(mon, { spin: 1 })}</div></div><p>It grew into <b>${SPECIES[mon.sp].name}</b>!</p>`, [['ok', 'Wonderful', 'main']]);
   }
 }
@@ -532,15 +532,15 @@ async function finish() {
   if (b.over === 'win' && b.kind === 'wild') { await befriend(b); if (B !== b) return; }
   countBattle();
   if (b.over === 'lose') {
-    sfx('lose'); const rows = gainXp(Math.round(b.foes.filter(f => f.hp <= 0).reduce((s, f) => s + xpNeed(f.mon.lvl) * .5, 6))); settleChallenges(before); save();
-    await ask(`<h2>Time to rest</h2><p>Your team is worn out, but they learned something. Everyone is healed. Try a better element match, or explore to level up.</p>${xpRows(rows)}`, [['ok', 'Head back', 'main']]);
-    await growUps(); if (place === 'wild') return acts.leave(); return home();
+    sfx('lose'); const rows = gainXp(Math.round(b.foes.filter(f => f.hp <= 0).reduce((s, f) => s + xpNeed(f.mon.lvl) * .5, 6)), b); settleChallenges(before); save();
+    await ask(`<h2>Time to rest</h2><p>Your team is worn out, but the ones who battled learned something. Everyone is healed. Try a better element match, or explore to level up.</p>${xpRows(rows)}`, [['ok', 'Head back', 'main']]);
+    await growUps(b); if (place === 'wild') return acts.leave(); return home();
   }
   if (b.over === 'fled') {
     sfx('lose'); settleChallenges(before); save(); await ask(`<h2>${b.opp.sp.name} ran away!</h2><p>It escaped, so this one is gone. Find another and try again. Tiring it out more, or using a better star, helps.</p>`, [['ok', 'Keep looking', 'main']]); return home();
   }
   const caught = b.over === 'caught', L = a.leader;
-  const xp = Math.round(b.foes.reduce((s, f) => s + xpNeed(f.was || f.mon.lvl) * .72, 0) * (b.kind === 'wild' ? 1 : b.kind === 'trainer' ? .75 : b.kind === 'giant' ? 2 : .85)), rows = gainXp(xp);
+  const xp = Math.round(b.foes.reduce((s, f) => s + xpNeed(f.was || f.mon.lvl) * .72, 0) * (b.kind === 'wild' ? 1 : b.kind === 'trainer' ? .75 : b.kind === 'giant' ? 2 : .85)), rows = gainXp(xp, b);
   const coins = caught && !b.beaten ? 5 : Math.round((b.kind === 'wild' ? 10 : b.kind === 'trainer' ? 28 : 70) * (1 + S.area * .35)); S.coins += coins;
   let head = `<h2>${b.kind === 'boss' ? `${L.name} bows to you` : 'Victory!'}</h2>${b.escaped ? `<p>${b.opp.sp.name} escaped and ran away. Find another to try again.</p>` : ''}`;
   if (caught) {
@@ -555,7 +555,7 @@ async function finish() {
   settleChallenges(before); save();
   const badge = firstBadge ? `<p class="badge">${L.icon}<b>${L.badge}</b><span>${a.id === 'summit' ? 'You are the Champion. ' : ''}${S.area < LAST ? `The bridge to ${AREAS[S.area + 1].name} is open.` : 'Every leader is beaten!'} +3 Silver Charms</span></p>` : '';
   await ask(`${head}${badge}<p>+${coins} coins, +${xp} XP</p>${xpRows(rows)}`, [['ok', 'Continue', 'main']]);
-  await growUps();
+  await growUps(b);
   if (b.kind !== 'wild') await reward();
   if (firstBadge && a.id === 'summit') await ask(`<h2>Champion ${esc(S.name)}</h2><p>From one folded partner to the Crown. ${dexCount()} of ${Object.keys(SPECIES).length} Foldlings know your name.</p><div class="foes">${team().map(x => monCard(x, { cls: 'small' })).join('')}</div><p>But the road goes on. A trail of paper scraps leads higher up the summit, and a new bridge runs down to Coral Deep, the first of three worlds beyond the Crown.</p>`, [['ok', 'Take the Crown', 'main']], 'wide');
   if (firstBadge && S.area === LAST) await ask(`<h2>${esc(S.name)}, Star of Wildfold</h2><p>From the sea floor to the stars, no leader is left to beat. ${dexCount()} of ${Object.keys(SPECIES).length} Foldlings know your name. Can you find the rest?</p><div class="foes">${team().map(x => monCard(x, { cls: 'small' })).join('')}</div>`, [['ok', 'Wear the Star Crown', 'main']], 'wide');
@@ -606,9 +606,9 @@ acts.unequip = k => { S.eq.splice(S.eq.indexOf(k), 1); save(); acts.binder(); };
 acts.detail = async uid => {
   const x = monOf(+uid), sp = SPECIES[x.sp], inT = S.team.includes(x.uid), cnt = {}; movesFor(x).forEach(k => cnt[k] = (cnt[k] || 0) + 1);
   const [st, wk] = CHART[sp.type], names = l => l.map(k => TYPES[k].name).join(', ') || 'nothing';
-  const next = [x.lvl < STRONG_LVL && x.sp !== 'bubblob' && `New card at level ${STRONG_LVL}`, x.lvl >= STRONG_LVL && x.lvl < ULT_LVL && x.sp !== 'bubblob' && `New card at level ${ULT_LVL}`, sp.evoTo && `Grows up at level ${sp.evoLvl}`].filter(Boolean).join('. ');
+  const next = [x.lvl < STRONG_LVL && x.sp !== 'bubblob' && `New card at level ${STRONG_LVL}`, x.lvl >= STRONG_LVL && x.lvl < ULT_LVL && x.sp !== 'bubblob' && `New card at level ${ULT_LVL}`, sp.evoTo && (x.lvl < sp.evoLvl ? `Grows up at level ${sp.evoLvl}` : 'Ready to grow up after its next battle')].filter(Boolean).join('. ');
   const b = []; if (inT && S.team[0] !== x.uid) b.push(['lead', 'Make leader', 'main']); if (!inT) b.push(['add', S.team.length < 3 ? 'Add to team' : 'Swap onto team', 'main']); if (inT && S.team.length > 1) b.push(['drop', 'Rest']); b.push(['x', 'Close']);
-  const v = await ask(`<div class="detail">${monCard(x, { spin: 1 })}<div><p>${typeTag(sp.type)} ${RARITY[sp.rarity]}</p><p>Strong against ${names(st)}. Weak against ${names(wk)}.</p><p>XP ${x.xp}/${xpNeed(x.lvl)}. ${next}${next ? '.' : ''}</p>
+  const v = await ask(`<div class="detail">${monCard(x, { spin: 1 })}<div><p>${typeTag(sp.type)} ${RARITY[sp.rarity]}</p><p>Strong against ${names(st)}. Weak against ${names(wk)}.</p><p>${x.lvl < MAX_LEVEL ? `XP ${x.xp}/${xpNeed(x.lvl)}` : 'Top level'}. ${next}${next ? '.' : ''}</p>
     <ul class="moves">${Object.keys(cnt).map(k => `<li><i>${MOVES[k].cost}</i><b>${MOVES[k].name}</b> ×${cnt[k]}<small>${effText(MOVES[k]).replace(/<br>/g, ', ')}</small></li>`).join('')}</ul></div></div>`, b, 'wide');
   if (v === 'lead') S.team = [x.uid, ...S.team.filter(u => u !== x.uid)];
   if (v === 'drop') S.team = S.team.filter(u => u !== x.uid);

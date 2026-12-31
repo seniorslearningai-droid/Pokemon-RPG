@@ -1,6 +1,7 @@
 // Battle rules. No drawing in here, so battles can also be simulated (see tests/sim.js).
 
 const HAND = 5, ENERGY = 3;
+const MAX_LEVEL = 80; // the highest level a Foldling can reach
 const CATCH_LEVEL = 30, ANY_LEVEL = ['origarch']; // wild Foldlings above this level drop to it when you try to catch them, except these
 const FOE_POWER = { wild: 1.15, trainer: 1.45, boss: 1.5, giant: 1.5 };
 const scale = l => 1 + 0.08 * (l - 1);
@@ -15,7 +16,7 @@ class Battle {
     this.foes = foes.map(m => this.unit(m));
     if (kind === 'boss') this.foes.forEach(f => { f.max = f.hp = Math.round(f.max * 1.15); });
     if (kind === 'giant') this.foes.forEach(f => { f.max = f.hp = f.max * 2; });
-    this.active = 0; this.foe = 0; this.turn = 0;
+    this.active = 0; this.foe = 0; this.turn = 0; this.team[0].fought = true; // only Foldlings that fight can grow
     this.block = 0; this.foeBlock = 0; this.boost = 0;
     this.energy = 0; this.swapped = false; this.over = null;
     this.hand = []; this.discard = []; this.uid = 0; this.events = [];
@@ -109,7 +110,7 @@ class Battle {
     this.hand.splice(idx, 1);
     if (c.owner >= 0) this.discard.push(c); // trainer cards are used up
     if (c.owner >= 0 && c.owner !== this.active) {
-      this.active = c.owner; this.swapped = true; this.count.swap++; this.emit('swap');
+      this.active = c.owner; this.me.fought = true; this.swapped = true; this.count.swap++; this.emit('swap');
     }
     const u = this.me, foe = this.opp, item = c.owner < 0;
     this.emit('play', { card: c });
@@ -218,7 +219,7 @@ class Battle {
     this.emit('meFaint');
     const next = this.team.findIndex(u => u.hp > 0);
     if (next < 0) { this.over = 'lose'; this.emit('over'); }
-    else { this.active = next; this.emit('swap'); }
+    else { this.active = next; this.me.fought = true; this.emit('swap'); }
   }
 }
 

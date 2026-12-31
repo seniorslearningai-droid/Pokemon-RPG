@@ -16,7 +16,7 @@ const Trade = {
   check() { if (this.iAgree() && this.theyAgree()) this.settle(); },
   dealId() { return (Online.uid < this.mine.to ? [this.mine, this.theirs] : [this.theirs, this.mine]).map(t => t.v).join(''); },
   watchDeal(id) { if (this.seen.has(id)) return; this.seen.add(id); const r = Online.ref(`swaps/${id}`); Online.f.onValue(r, s => this.deal(id, s.val(), r), () => this.seen.delete(id)); },
-  valid: t => !!t && typeof t.v === 'string' && Object.hasOwn(SPECIES, t.sp) && Number.isInteger(t.l) && t.l >= 1 && t.l <= 50 && Number.isInteger(t.s) && t.s >= 0 && t.s <= 5,
+  valid: t => !!t && typeof t.v === 'string' && Object.hasOwn(SPECIES, t.sp) && Number.isInteger(t.l) && t.l >= 1 && t.l <= MAX_LEVEL && Number.isInteger(t.s) && t.s >= 0 && t.s <= 5,
   iAgree() { return !!this.mine && !!this.theirs && this.mine.ok === this.theirs.v; },
   theyAgree() { return !!this.mine && !!this.theirs && this.theirs.ok === this.mine.v; },
 
