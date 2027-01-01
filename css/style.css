@@ -184,3 +184,11 @@ img.art { object-fit: contain; } .cart .art { height: 58px; width: 100%; } .mon-
 .quest h4 { margin: 8px 0 2px; font-size: 15px; }
 .quest { max-height: calc(100% - var(--bar, 54px) - 24px); overflow-y: auto; }
 @media (max-width: 700px) { .quest[open] { max-height: calc(100% - var(--bar, 102px) - 72px); } }
+/* trainer cards: a painted scene, a kind label and a line of story */
+.card.item { background: linear-gradient(#fffdf5, #f6e9c9); box-shadow: 0 0 0 3px var(--d), inset 0 0 0 2px #e2bd63, 0 5px 12px #0006; } .item .cname { background: linear-gradient(#a07c40, #7c5c2a); text-shadow: 0 1px 1px #0005; }
+.item .cart { position: relative; padding: 0; overflow: hidden; border: 2px solid #c79b45; } .cart svg.scene { width: 100%; height: 100%; display: block; }
+.kind { position: absolute; right: 0; bottom: 0; padding: 2px 6px; border-radius: 6px 0 0 0; background: var(--k); color: #fff; font-size: 10.5px; line-height: 1.15; font-weight: 700; }
+.lore { display: block; margin-top: 5px; padding-top: 5px; border-top: 1px solid #dcc48c; font-size: 12px; line-height: 1.25; font-style: italic; color: #6b563a; }
+.card.item.flat { width: 152px; height: auto; min-height: 222px; } .card.item.flat .cart { height: 78px; } .sic:has(.scene) { width: 74px; } .sic .scene { display: block; width: 74px; height: 42px; border-radius: 6px; box-shadow: 0 0 0 2px #c79b45; }
+@media (max-width: 700px) { .card.item.flat { width: 128px; min-height: 212px; } .card.item.flat .cart { height: 66px; } .hand .kind { display: none; } .sic:has(.scene) { width: 58px; } .sic .scene { width: 58px; height: 36px; } }
+.card.item.flat { display: flex; flex-direction: column; align-items: stretch; padding-bottom: 8px; } .card.item.flat > * { flex: none; } .card.item.flat .swap { position: static; margin-top: auto; padding-top: 6px; transform: none; text-align: center; }

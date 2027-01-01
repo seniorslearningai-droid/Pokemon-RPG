@@ -1,19 +1,14 @@
-// Item check: node tests/items.js
-// At most 6 trainer cards come into a battle, each works once, and saving them never keeps your moves away.
+// Trainer card check: node tests/items.js  (plays every trainer card from a hurt, sick team and checks what it promises)
 const fs = require('fs'), path = require('path'), vm = require('vm');
-vm.runInThisContext(['data.js', 'battle.js'].map(f => fs.readFileSync(path.join(__dirname, '../js', f), 'utf8')).join('\n') + '\n;globalThis.G={Battle,ITEMS,MAX_ITEMS};');
-const { Battle, ITEMS, MAX_ITEMS } = globalThis.G, keys = Object.keys(ITEMS); let worst = 0;
-for (let i = 0; i < 400; i++) {
-  const items = Array.from({ length: i % 12 }, (_, k) => keys[(i + k) % keys.length]), b = new Battle({ team: [{ sp: 'grovetusk', lvl: 70 }, { sp: 'narwarden', lvl: 70 }].slice(0, 1 + i % 2), items, foes: [{ sp: 'solion', lvl: 70 }] });
-  const mine = () => [...b.hand, ...b.draw].filter(c => c.owner < 0).length, all = () => b.hand.length + b.draw.length + b.discard.length, packed = mine();
-  if (packed !== Math.min(items.length, 6) || MAX_ITEMS !== 6) throw Error('wrong number of items: ' + packed);
-  b.start(); const total = all(); let dry = 0;
-  for (let t = 0; t < 60; t++) { // hold on to every item, play every move
-    b.me.hp = b.me.max; b.opp.hp = b.opp.max; dry = b.hand.some(c => c.owner >= 0) ? 0 : dry + 1; worst = Math.max(worst, dry);
-    for (const c of [...b.hand]) if (c.owner >= 0 && b.canPlay(c)) { b.play(c.uid); b.opp.hp = b.opp.max; }
-    if (mine() !== packed || all() !== total) throw Error('a card was lost'); b.endTurn(); b.over = null;
-  }
-  const it = b.hand.find(c => c.owner < 0 && b.canPlay(c)); if (it) { b.play(it.uid); if ([...b.hand, ...b.draw, ...b.discard].some(c => c.uid === it.uid)) throw Error('an item came back after use'); }
+vm.runInThisContext(['data.js', 'battle.js'].map(f => fs.readFileSync(path.join(__dirname, '../js', f), 'utf8')).join('\n') + '\n;globalThis.G={ITEMS,Battle,scale};');
+const { ITEMS, Battle, scale } = globalThis.G, bad = [], is = (k, what, ok) => { if (!ok) bad.push(k + ': ' + what); };
+for (const k in ITEMS) {
+  const d = ITEMS[k], b = new Battle({ team: [{ sp: 'acornip', lvl: 20 }, { sp: 'narlet', lvl: 20 }, { sp: 'cindram', lvl: 20 }], items: [k], foes: [{ sp: 'cairnhound', lvl: 20 }] }); b.start();
+  const c = [...b.hand, ...b.draw].find(c => c.owner < 0); b.hand = [c]; b.energy = 3; const [u, v, w] = b.team, f = b.opp;
+  u.hp = 20; v.hp = 20; w.hp = 0; Object.assign(u, { burn: 2, psn: 2, weak: 1 }); const pile = b.draw.length, ev = b.play(c.uid);
+  is(k, 'can be played', !!ev); is(k, 'energy', b.energy === 3 - d.cost + (d.energy || 0)); is(k, 'shield', b.block === Math.round((d.blk || 0) * scale(20))); is(k, 'power', b.boost === (d.boost || 0));
+  is(k, 'heal', u.hp === 20 + Math.round(u.max * (d.healPct || d.healAll || 0))); is(k, 'team heal', v.hp === 20 + Math.round(v.max * (d.healAll || 0))); is(k, 'wake', w.hp === Math.round(w.max * (d.revive || 0)));
+  is(k, 'cure', d.cleanse ? !u.burn && !u.psn && !u.weak : u.burn === 2 && u.psn === 2); for (const s of ['burn', 'psn', 'weak']) is(k, s, f[s] === (d[s] || 0));
+  is(k, 'draw', b.hand.length === Math.min(d.draw || 0, pile)); is(k, 'used up', !b.discard.includes(c)); is(k, 'name, icon and price', d.name && d.icon && d.price > 0);
 }
-if (worst > 2) throw Error(`no moves for ${worst} turns in a row`);
-console.log(`400 battles checked: 6 items at most, each used once, and never more than ${worst} turn${worst === 1 ? '' : 's'} in a row without a move card`);
+bad.forEach(x => console.log(x)); console.log(`${Object.keys(ITEMS).length} trainer cards checked, ${bad.length} problems`); process.exit(bad.length ? 1 : 0);

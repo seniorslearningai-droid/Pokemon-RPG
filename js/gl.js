@@ -147,8 +147,11 @@ function noise256() {
 
 const VS = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec3 c; layout(location=3) in vec3 e;
-uniform mat4 VP, M, L; uniform float T; out vec3 vn, vc, vw, vo; out float vg; out vec4 vl; flat out float vm;
+uniform mat4 VP, M, L; uniform float T; uniform vec2 gait; out vec3 vn, vc, vw, vo; out float vg; out vec4 vl; flat out float vm;
 void main() { vec3 q = p; float s = e.x;
+  if (s < 0.) { // part of a leg (see findLegs): swing it from the hip, lifting the foot on its way forward
+    float other = step(10., -s), hip = -s - other * 10., k = clamp(1. - p.y / hip, 0., 1.) * gait.y, a = gait.x + other * 3.14159; s = 0.;
+    q.z += cos(a) * k * min(.42, .12 + hip * .4); q.y += max(0., -sin(a)) * k * min(.26, .1 + hip * .16); }
   q.x += sin(T * 1.9 + p.y * 1.6 + p.z) * s * .12; q.z += cos(T * 1.6 + p.y * 1.6 + p.x) * s * .1; q.y += sin(T * 1.5 + p.x * 1.3 + p.z * 1.1) * s * .04;
   vec4 w = M * vec4(q, 1.); vw = w.xyz; vo = p; vn = mat3(M) * n; vc = c; vg = e.y; vm = e.z; vl = L * w; gl_Position = VP * w; }`;
 const FS = `#version 300 es
@@ -203,7 +206,7 @@ class Renderer {
     if (!g) throw Error('no webgl2');
     this.c = canvas; const sh = (t, s) => { const x = g.createShader(t); g.shaderSource(x, s); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS)) throw Error(g.getShaderInfoLog(x)); return x; };
     const make = (v, f, names) => { const p = g.createProgram(), u = {}; g.attachShader(p, sh(g.VERTEX_SHADER, v)); g.attachShader(p, sh(g.FRAGMENT_SHADER, f)); g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) throw Error(g.getProgramInfoLog(p)); for (const k of names.split(' ')) u[k] = g.getUniformLocation(p, k); return [p, u]; };
-    [this.p, this.u] = make(VS, FS, 'VP M L T S E F tint fog cut A shOn sh nz sunC skyC gndC skyT'); [this.sp, this.su] = make(SKYV, SKYF, 'X Y Z S top low T nz'); this.none = g.createVertexArray();
+    [this.p, this.u] = make(VS, FS, 'VP M L T gait S E F tint fog cut A shOn sh nz sunC skyC gndC skyT'); [this.sp, this.su] = make(SKYV, SKYF, 'X Y Z S top low T nz'); this.none = g.createVertexArray();
     this.nz = g.createTexture(); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, this.nz); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, 256, 256, 0, g.RGBA, g.UNSIGNED_BYTE, noise256()); g.generateMipmap(g.TEXTURE_2D); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); g.activeTexture(g.TEXTURE0);
     this.tex = g.createTexture(); g.bindTexture(g.TEXTURE_2D, this.tex); g.texImage2D(g.TEXTURE_2D, 0, g.DEPTH_COMPONENT24, 2048, 2048, 0, g.DEPTH_COMPONENT, g.UNSIGNED_INT, null);
     for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_COMPARE_MODE, g.COMPARE_REF_TO_TEXTURE]]) g.texParameteri(g.TEXTURE_2D, k, v);
@@ -216,12 +219,12 @@ class Renderer {
     return { vao, buf, n: b.v.length / STRIDE };
   }
   free(m) { if (m) { this.g.deleteBuffer(m.buf); this.g.deleteVertexArray(m.vao); } }
-  // items: {mesh, m, tint, a, noShadow}
+  // items: {mesh, m, tint, a, noShadow, gait, stride}
   draw(items, { eye, at, fov = .7, t: time = 0, fog = [1e4, 2e4], fogCol = [1, 1, 1], R = 9, shadow = true, cut = [0, 0, 0, 0], light = DAY, sky }) {
     const g = this.g, u = this.u, w = this.c.width, h = this.c.height; g.useProgram(this.p);
     const L = M4.mul(M4.ortho(R, .1, 70), M4.look(V.add(at, V.mul(this.sun, 32)), at)), VP = this.VP = M4.mul(M4.persp(fov, w / h, .1, 160), M4.look(eye, at));
     g.uniformMatrix4fv(u.L, false, L); g.uniform1f(u.T, time); g.uniform3fv(u.S, this.sun); g.uniform3fv(u.E, eye); g.uniform3fv(u.F, fogCol); g.uniform2fv(u.fog, fog); g.uniform1i(u.sh, 0); g.uniform1f(u.shOn, 0); g.uniform1i(u.nz, 1); g.uniform4f(u.cut, 0, 0, 0, 0); g.uniform3fv(u.sunC, light.sun); g.uniform3fv(u.skyC, light.sky); g.uniform3fv(u.gndC, light.gnd); g.uniform3fv(u.skyT, sky ? sky[0] : [.45, .68, .9]);
-    const pass = sh => { for (const i of items) { if (!i.mesh || (sh && i.noShadow)) continue; g.uniformMatrix4fv(u.M, false, i.m); g.uniform4fv(u.tint, i.tint || [0, 0, 0, 0]); g.uniform1f(u.A, i.a ?? 1); g.bindVertexArray(i.mesh.vao); g.drawArrays(g.TRIANGLES, 0, i.mesh.n); } };
+    const pass = sh => { for (const i of items) { if (!i.mesh || (sh && i.noShadow)) continue; g.uniformMatrix4fv(u.M, false, i.m); g.uniform4fv(u.tint, i.tint || [0, 0, 0, 0]); g.uniform2f(u.gait, i.gait || 0, i.stride || 0); g.uniform1f(u.A, i.a ?? 1); g.bindVertexArray(i.mesh.vao); g.drawArrays(g.TRIANGLES, 0, i.mesh.n); } };
     if (shadow) {
       g.bindTexture(g.TEXTURE_2D, null); g.bindFramebuffer(g.FRAMEBUFFER, this.fb); g.viewport(0, 0, 2048, 2048); g.clear(g.DEPTH_BUFFER_BIT); g.uniformMatrix4fv(u.VP, false, L); pass(true);
       g.bindFramebuffer(g.FRAMEBUFFER, null);

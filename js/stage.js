@@ -12,7 +12,7 @@ const Stage = (() => {
   // --- creatures and portraits -------------------------------------------------
   const size = id => .84 + SPECIES[id].hp / 98 * .36;
   function creature(id) {
-    if (!meshes[id]) { const b = buildCreature(id); let y = 0; for (let i = 1; i < b.v.length; i += STRIDE) y = Math.max(y, b.v[i]); tops[id] = y; meshes[id] = R.mesh(b); }
+    if (!meshes[id]) { const b = buildCreature(id); let y = 0; for (let i = 1; i < b.v.length; i += STRIDE) y = Math.max(y, b.v[i]); tops[id] = y; meshes[id] = R.mesh(b); meshes[id].legs = b.legs; }
     return meshes[id];
   }
   const face = (mesh, yaw, t = 0) => P.draw([{ mesh, m: M4.trs([0, 0, 0], yaw, [1, 1, 1]) }], { eye: [0, 2.5, 8.2], at: [0, 1.4, 0], fov: .42, R: 3, t });
@@ -160,7 +160,7 @@ const Stage = (() => {
   const actor = (sp, pos, yaw, s = 1) => ({ mesh: creature(sp), sp, pos, yaw, s: s * size(sp), off: [0, 0, 0], sq: 1, k: 1, tip: 0, tint: [1, 1, 1, 0], a: 1, seed: Math.random() * 9, turn: 0 });
   function actorItem(a) {
     const idle = calm ? 0 : Math.sin(now * 2.3 + a.seed), fl = FLOATS.has(a.sp) ? .3 + (calm ? 0 : Math.sin(now * 1.7 + a.seed) * .12) : 0, s = a.s * a.k, sy = a.sq * (1 + idle * .018);
-    return { mesh: a.mesh, m: M4.trs([a.pos[0] + a.off[0], a.pos[1] + a.off[1] + fl * a.k, a.pos[2] + a.off[2]], a.yaw + a.turn, [s * (2 - sy), s * sy, s * (2 - sy)], a.tip), tint: a.tint };
+    return { mesh: a.mesh, m: M4.trs([a.pos[0] + a.off[0], a.pos[1] + a.off[1] + fl * a.k, a.pos[2] + a.off[2]], a.yaw + a.turn, [s * (2 - sy), s * sy, s * (2 - sy)], a.tip), tint: a.tint, gait: a.gait, stride: a.stride };
   }
   const unit = {}; const shape = k => unit[k] ||= (() => { const b = new Builder(); if (k === 'bit') b.ball([0, 0, 0], [1, 1, 1], '#ffffff', { d: 0 }); if (k === 'orb') b.ball([0, 0, 0], [1, 1, 1], '#ffffff', { d: 2 });
     if (k === 'star') { const o = []; for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, r = i % 2 ? .22 : .52; o.push([Math.sin(a) * r, Math.cos(a) * r]); } b.slab([0, 0, 0], o, .2, '#ffffff', { g: .5, b: .08 }); }
@@ -332,7 +332,7 @@ const Stage = (() => {
       isles.forEach((mesh, i) => { const up = calm ? 0 : Math.sin(now * .9 + i) * .05; items.push({ mesh, m: M4.trs(V.add(sp[i], [0, up, 0]), 0, [1, 1, 1]), tint: i > scene.open ? [.36, .5, .58, .72] : null }); marks[i] = [sp[i][0], sp[i][1] - .3, sp[i][2] + 1.7]; });
       if (scene.lead) {
         if (!scene.hero) { const a = scene.hero = actor(scene.lead, [0, 0, 0], .3, .62), from = leadAt; a.at = scene.cur; if (from !== null && from !== scene.cur) { a.from = from; a.go = 0; tween(1000, k => { a.go = k; }, () => { a.from = undefined; }); } leadAt = scene.cur; }
-        const a = scene.hero, to = V.add(sp[a.at], [0, 0, .9]); if (a.from !== undefined) { const f = V.add(sp[a.from], [0, 0, .9]); a.pos = V.mix(f, to, a.go); a.pos[1] += Math.abs(Math.sin(a.go * Math.PI * 4)) * .8; a.turn = to[0] > f[0] ? .9 : -.9; } else { a.pos = to; a.turn = 0; } items.push(actorItem(a));
+        const a = scene.hero, to = V.add(sp[a.at], [0, 0, .9]); if (a.from !== undefined) { const f = V.add(sp[a.from], [0, 0, .9]); a.pos = V.mix(f, to, a.go); a.pos[1] += Math.abs(Math.sin(a.go * Math.PI * 4)) * .8; a.turn = to[0] > f[0] ? .9 : -.9; a.gait = a.go * Math.PI * 4; a.stride = 1; } else { a.pos = to; a.turn = 0; a.stride = 0; } items.push(actorItem(a));
       }
       const hw = wide ? 29.7 : 10, hh = wide ? 6.4 : 16, dist = Math.max(hw / (tan * asp), hh / tan * .8); cam.at = [drift * .5, .2, wide ? .7 : 1.4]; cam.eye = [drift * 2, dist * .58, cam.at[2] + dist * .8]; cam.R = 25; cam.fog = [dist + 22, dist + 56];
     }

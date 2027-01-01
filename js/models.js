@@ -207,8 +207,22 @@ const M3 = {
 };
 const WHO = { hog: ['acornip', 'oakhog', 'grovetusk'], ram: ['cindram', 'smoulram', 'pyrram'], nar: ['narlet', 'narvane', 'narwarden'], moth: ['flufflit', 'velvane'], owl: ['hootle', 'stormhoot'], mouse: ['dozemouse', 'grandoze'], turnip: ['turnipper', 'rootlord'], hound: ['cobblet', 'cairnhound'], kite: ['kitelet', 'galekite'], snail: ['geosnail', 'geodame'], goat: ['stalagoat'], jelly: ['bubblob', 'leviajel'], crab: ['crabuckle', 'crabastion'], squid: ['quillip', 'quillord'], puff: ['puffloon'], beetle: ['boltick', 'ampbeetle'], lark: ['bulbird', 'chandelark'], mug: ['magmug', 'cauldroar'], cat: ['patchcat'], umbrella: ['umbrolly', 'gloombrella'], shroom: ['dreamcap', 'somnishroom'], mask: ['maskit', 'masquerare'], wyrm: ['noodrake', 'nimbusnake', 'skywyrm'], yak: ['yakumulus'], stag: ['origarch'] };
 const FLOATS = new Set(['kitelet', 'galekite', 'puffloon', 'flufflit', 'velvane', 'maskit', 'bubblob', 'leviajel']);
+// Finds the legs and feet of a finished model and marks them, so the shader can make them walk. A leg is a small piece that
+// stands on the ground to one side of the middle. Pieces that overlap from front to back (a leg and its claws) move together,
+// and neighbours take turns. The mark goes in the sway slot as a negative number: the hip height, plus 10 for the second step.
+function findLegs(b, parts) {
+  const box = parts.map(([from, to]) => { const lo = [9, 9, 9], hi = [-9, -9, -9]; for (let i = from; i < to; i += STRIDE) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], b.v[i + k]); hi[k] = Math.max(hi[k], b.v[i + k]); } return { from, to, lo, hi, x: (lo[0] + hi[0]) / 2 }; });
+  const tall = Math.max(...box.map(q => q.hi[1])), low = box.filter(q => q.lo[1] < .16 && q.lo[0] * q.hi[0] > -.012 && Math.abs(q.x) > .09 && q.hi[1] < Math.min(1.15, tall * .45) && q.hi[0] - q.lo[0] < 1 && q.hi[2] - q.lo[2] < 1.1);
+  let n = 0;
+  for (const side of [-1, 1]) {
+    const legs = []; for (const q of low.filter(q => q.x * side > 0).sort((p, q) => q.hi[2] - p.hi[2])) { const l = legs.at(-1); if (l && q.hi[2] > l.z + .04) { l.z = Math.min(l.z, q.lo[2]); l.top = Math.max(l.top, q.hi[1]); l.all.push(q); } else legs.push({ z: q.lo[2], top: q.hi[1], all: [q] }); }
+    legs.forEach((l, j) => { n++; for (const q of l.all) for (let i = q.from + 9; i < q.to; i += STRIDE) b.v[i] = -Math.max(.45, l.top) - ((j + (side > 0 ? 1 : 0)) % 2 ? 10 : 0); });
+  }
+  return n;
+}
 function buildCreature(id) {
-  const b = G = new Builder(); b.unit = 40; b.T = p => [p[0] / 40, p[1] / 40, p[2] / 40];
+  const b = G = new Builder(), parts = []; b.unit = 40; b.T = p => [p[0] / 40, p[1] / 40, p[2] / 40];
+  for (const k of ['ball', 'cone', 'tube', 'slab', 'boulder']) b[k] = (...a) => { const from = b.v.length; Builder.prototype[k].apply(b, a); parts.push([from, b.v.length]); };
   for (const k in WHO) { const i = WHO[k].indexOf(id); if (i >= 0) M3[k](i); }
-  return b;
+  b.legs = FLOATS.has(id) ? 0 : findLegs(b, parts); return b;
 }
