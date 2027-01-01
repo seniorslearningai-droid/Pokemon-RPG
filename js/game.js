@@ -179,7 +179,7 @@ function starter3() {
   $('#go').onsubmit = ev => { ev.preventDefault(); if (!sel) return; newGame($('#nm').value.trim() || 'Robin', sel); sfx('caught'); home(); help(); };
 }
 function help() {
-  modal(`<h2>How to play</h2><ul class="help">${World ? '<li><b>Walk</b> with the arrow keys or WASD, or tap where you want to go. Hold Shift to run. On a phone, drag to steer. Press E or the red button to talk and enter places.</li><li><b>Explore the wild</b> is a jumping level. Find the face-down cards, turn them over to meet wild Foldlings, and reach the glowing gate for a star. Jump with Space, twice to go higher.</li><li><b>Tall grass</b> hides wild Foldlings. <b>Trainers</b> with a gold gem want a duel. A red gem marks a <b>boss</b>.</li><li><b>Stars</b> catch Foldlings. Walk into one to pick it up. Dim Stars lie near the paths; Bright, Comet and Wonder Stars are harder to find and catch far better. A Wonder Star never misses.</li>' : ''}
+  modal(`<h2>How to play</h2><ul class="help">${World ? '<li><b>Walk</b> with the arrow keys or WASD, or tap where you want to go. Hold Shift to run. On a phone, drag to walk and drag further to run. Press E or the red button to talk and enter places.</li><li><b>Explore the wild</b> is a jumping level. Find the face-down cards, turn them over to meet wild Foldlings, and reach the glowing gate for a star. Jump with Space, twice to go higher.</li><li><b>Tall grass</b> hides wild Foldlings. <b>Trainers</b> with a gold gem want a duel. A red gem marks a <b>boss</b>.</li><li><b>Stars</b> catch Foldlings. Walk into one to pick it up. Dim Stars lie near the paths; Bright, Comet and Wonder Stars are harder to find and catch far better. A Wonder Star never misses.</li>' : ''}
     <li><b>Your deck is your team.</b> Up to 3 Foldlings each add their own move cards. Trainer cards join in too.</li>
     <li><b>You get 3 energy a turn.</b> Spend it on cards, then end your turn. The foe’s next move is always shown.</li>
     <li><b>Play a teammate’s card to swap them in.</b> The first swap each turn is free, later swaps cost 1 extra.</li>
@@ -262,7 +262,7 @@ function walk(at) {
     others: me => typeof Online === 'undefined' ? [] : Online.walk(me),
     stars: () => stars, star: foundStar, free: () => modalEl.hidden && !busy, lead: () => team()[0].sp, locked: () => S.unlocked <= S.area, rustle: () => { sfx('shake'); tallGrass(); }, use: meet,
     near: n => { use.hidden = !n; if (n) use.innerHTML = `${n.kind === 'player' ? `Meet ${esc(Online.nameOf(n.id))}` : n.verb} <kbd>E</kbd>`; },
-    stick: p => { st.hidden = !p; if (p) { st.style.left = p[0] + 'px'; st.style.top = p[1] + 'px'; st.firstChild.style.transform = `translate(${p[2]}px, ${p[3]}px)`; } },
+    stick: p => { st.hidden = !p; if (p) { st.style.left = p[0] + 'px'; st.style.top = p[1] + 'px'; st.firstChild.style.transform = `translate(${p[2]}px, ${p[3]}px)`; st.classList.toggle('fast', p[4]); } },
     state: n => n.kind === 'giant' ? legendary ? { sp: 'origarch', name: 'Origarch', verb: 'Approach Origarch', mark: '#e9c7ff' } : !giant || S.giants[a.id] ? { gone: true } : { sp: giant.sp, size: giant.size, name: `${giant.name}, Lv ${giant.lvl}`, verb: `Face ${giant.name}`, mark: '#dd5438' }
       : n.kind === 'boss' ? { mark: !beaten(n.g) && S.gym[n.g.id] ? '#dd5438' : null } : n.kind === 'guard' ? { mark: S.gym[n.g.id] ? null : '#efc14a' } : n.kind === 'lantern' ? { lit: n.n < (S.lamps || 0) } : n.who ? { mark: S.beat[n.who] ? null : '#efc14a' } : n.kind === 'gym' ? { mark: allDone(n.g) && !beaten(n.g) ? '#dd5438' : null } : {},
     dial: t => { // standing on the sundial
@@ -338,11 +338,11 @@ function wildBar() {
 }
 function wild() {
   B = null; busy = false; const L = Wilds.level, a = AREAS[L.area], bar = () => { app.querySelector('.top').outerHTML = wildBar(); }; settleChallenges(doneList()); save();
-  app.className = 'world wild'; app.innerHTML = `<div class="ground" id="ground" style="--s1:${a.sky[0]};--s2:${a.sky[1]}"></div>${wildBar()}${S.tips.wild ? '' : '<p class="hint" id="hint"><b>Move</b> with the arrow keys or WASD, or drag. Hold <b>Shift</b> to run. <b>Jump</b> with Space or a tap, and again in mid-air to go higher. Turn over the cards, then reach the glowing gate.</p>'}${S.tips.wild && L.F.hint && !S.tips[a.id] ? `<p class="hint" id="hint">${L.F.hint}</p>` : ''}<div id="stick" hidden><i></i></div><button class="btn main" id="jump" aria-label="Jump">Jump</button>`;
+  app.className = 'world wild'; app.innerHTML = `<div class="ground" id="ground" style="--s1:${a.sky[0]};--s2:${a.sky[1]}"></div>${wildBar()}${S.tips.wild ? '' : '<p class="hint" id="hint"><b>Move</b> with the arrow keys or WASD, or drag. Hold <b>Shift</b> or drag further to run. <b>Jump</b> with Space or a tap, and again in mid-air to go higher. Turn over the cards, then reach the glowing gate.</p>'}${S.tips.wild && L.F.hint && !S.tips[a.id] ? `<p class="hint" id="hint">${L.F.hint}</p>` : ''}<div id="stick" hidden><i></i></div><button class="btn main" id="jump" aria-label="Jump">Jump</button>`;
   const st = $('#stick'); $('#jump').onpointerdown = e => { e.preventDefault(); Wilds.jump(); }; if ($('#hint')) setTimeout(() => $('#hint')?.remove(), 12000);
   Wilds.enter($('#ground'), L, {
     free: () => modalEl.hidden, lead: () => team()[0].sp, sound: sfx, note: toast,
-    stick: p => { st.hidden = !p; if (p) { st.style.left = p[0] + 'px'; st.style.top = p[1] + 'px'; st.firstChild.style.transform = `translate(${p[2]}px, ${p[3]}px)`; } },
+    stick: p => { st.hidden = !p; if (p) { st.style.left = p[0] + 'px'; st.style.top = p[1] + 'px'; st.firstChild.style.transform = `translate(${p[2]}px, ${p[3]}px)`; st.classList.toggle('fast', p[4]); } },
     coin: () => { S.coins += 2 + S.area; sfx('block'); bar(); }, star: k => { S.charms[k]++; sfx('caught'); toast(`${CHARMS[k].name} found! Catches ${CHARMS[k].mult}× better than a Paper Charm.`); bar(); save(); },
     meet: c => { c.done = true; S.tips.wild = S.tips[a.id] = 1; startBattle('wild', [{ sp: c.sp, lvl: c.lvl, star: 0 }], `A wild ${SPECIES[c.sp].name} unfolds!`); },
     goal: async () => {

@@ -150,27 +150,34 @@ const World = (() => {
     return [x, z];
   }
   const DIR = { arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1], arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0] };
-  const run = { on: false, k: 1.6 }; // hold Shift to run
+  const run = { on: false, k: 1.6 }; // hold Shift to run, or drag further on a phone
+  function steer(s, e) { // a finger on the screen: a short drag is already full speed, a longer one (the answer is true) runs
+    const dx = e.clientX - s.x, dy = e.clientY - s.y, l = Math.hypot(dx, dy), m = Math.max(30, l), k = Math.max(1, l / 55), fast = l > 62; if (l > 14) s.on = true;
+    s.dx = dx / m; s.dy = dy / m; s.at = [s.x, s.y, dx / k, dy / k, fast]; return fast;
+  }
   function wish() {
     let x = 0, z = 0; for (const k of keys) { x += DIR[k][0]; z += DIR[k][1]; } if (stick?.on) { x = stick.dx; z = stick.dy; }
     if (x || z) { goal = null; const l = Math.hypot(x, z); return l > 1 ? [x / l, z / l] : [x, z]; }
     if (goal) { const dx = goal[0] - P.x, dz = goal[1] - P.z, l = Math.hypot(dx, dz); if (l < .25) { goal = null; return [0, 0]; } return [dx / l, dz / l]; }
     return [0, 0];
   }
-  function step(dt, asp, items, C, marks, now, real = dt) {
-    const calmly = paused(), [wx, wz] = calmly ? [0, 0] : wish(), sp = 6.4 * (run.on ? run.k : 1); if (calmly) { keys.clear(); goal = null; }
+  function pad(dt, wx, wz, sp) { // one small step
     if (wx || wz) {
       let nx = P.x + wx * sp * dt, nz = P.z + wz * sp * dt; [nx, nz] = collide(nx, nz); if (!Z.ok(nx, nz)) { if (Z.ok(nx, P.z)) nz = P.z; else if (Z.ok(P.x, nz)) nx = P.x; else { nx = P.x; nz = P.z; } }
       const mv = Math.hypot(nx - P.x, nz - P.z); if (goal) { stuck = mv < sp * dt * .25 ? stuck + dt : 0; if (stuck > .4) { goal = null; stuck = 0; } }
       P.x = nx; P.z = nz; P.yaw += ang(P.yaw, Math.atan2(wx, wz)) * Math.min(1, dt * 12); P.walk += mv * (run.on ? 2.1 : 2.6); P.v = Math.min(1, P.v + dt * 8); if (run.on && mv > sp * dt * .5 && Math.random() < dt * 14) burst([P.x, .1, P.z], 'plain', 1, .8, .7);
       if (Z.patches.some(p => Math.hypot(P.x - p[0], P.z - p[1]) < p[2])) { tall += mv; if (Math.random() < dt * 9) burst([P.x, .3, P.z], 'leaf', 2, 1.4, 1.6); if (tall > next) { tall = 0; next = 7 + Math.random() * 9; api.rustle(); } }
     } else P.v = Math.max(0, P.v - dt * 8);
+  }
+  function step(dt, asp, items, C, marks, now, real = dt) {
+    const calmly = paused(), sp = 6.4 * (run.on ? run.k : 1); if (calmly) { keys.clear(); goal = null; }
+    let wx = 0, wz = 0; for (let left = dt; left > 0; left -= .034) { [wx, wz] = calmly ? [0, 0] : wish(); pad(Math.min(left, .034), wx, wz, sp); } // small steps, so a slow phone walks as fast as a quick one
     gallop(P, run.on && (wx || wz), dt); const pos = [P.x, near?.kind === 'boss' && Z.inside && P.z < -6.4 ? .33 : 0, P.z];
     // camera follows from above and behind
     const far = asp < 1 ? 1.45 : 1, to = Z.inside ? [P.x * .6, 7.2 * far, P.z + 8.8 * far] : P.z < -21.5 && Math.abs(P.x) < Z.yard + 1.5 ? [P.x, 15.5, P.z + 3.4] : [P.x, 7.4 * far, P.z + 9.6 * far]; if (!cam) cam = [...to, P.x, P.z]; const q = Math.min(1, dt * 5);
     cam = [cam[0] + (to[0] - cam[0]) * q, cam[1] + (to[1] - cam[1]) * q, cam[2] + (to[2] - cam[2]) * q, cam[3] + ((Z.inside ? P.x * .6 : P.x) - cam[3]) * q, cam[4] + (P.z - cam[4]) * q];
     C.eye = [cam[0], cam[1], cam[2]]; C.at = [cam[3], 1.1, cam[4] - 1.6]; C.fov = .82; C.R = 15; CUT[0] = P.x; CUT[2] = P.z; C.fog = Z.inside ? [40, 80] : [26, 58]; Z.view = { eye: C.eye, at: C.at, asp };
-    const see = Z.inside ? 99 : 40; for (const c of Z.chunks) { const d = Math.hypot(c.x - P.x, c.z - P.z + 6); if (d < see && c.z < P.z + 16) items.push({ mesh: c.mesh, m: ID, noShadow: c.low || d > 24 }); }
+    const see = Z.inside ? 99 : C.lite ? 30 : 40; if (C.lite && !Z.inside) C.fog = [20, 36]; for (const c of Z.chunks) { const d = Math.hypot(c.x - P.x, c.z - P.z + 6); if (d < see && c.z < P.z + 16) items.push({ mesh: c.mesh, m: ID, noShadow: c.low || d > (C.lite ? 9 : 24) }); }
     if (Z.sea) { air(Z.a.id, [P.x, .2, P.z], dt); items.push({ mesh: seas[Z.a.id], m: ID, noShadow: true }); } if (Z.bar && api.locked()) items.push({ mesh: Z.bar, m: ID });
     // you are your lead creature
     if (F) { F.pos = pos; F.yaw = P.yaw; trot(F, P); items.push(actorItem(F)); }
@@ -212,8 +219,8 @@ const World = (() => {
   }
   function pointers() {
     el.onpointerdown = e => { if (paused()) return; stick = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }; el.setPointerCapture(e.pointerId); };
-    el.onpointermove = e => { if (!stick || e.pointerId !== stick.id) return; const dx = e.clientX - stick.x, dy = e.clientY - stick.y, l = Math.hypot(dx, dy); if (l > 14) stick.on = true; const m = Math.max(1, l / 55); stick.dx = dx / 55 / m; stick.dy = dy / 55 / m; api.stick(stick.on && [stick.x, stick.y, dx / m, dy / m]); };
-    el.onpointerup = e => { if (stick && !stick.on) tapTo(e.clientX, e.clientY); stick = null; api.stick(null); }; el.onpointercancel = () => { stick = null; api.stick(null); };
+    el.onpointermove = e => { if (!stick || e.pointerId !== stick.id) return; run.on = steer(stick, e) || e.shiftKey; api.stick(stick.on && stick.at); };
+    el.onpointerup = e => { if (stick && !stick.on) tapTo(e.clientX, e.clientY); stick = null; run.on = e.shiftKey; api.stick(null); }; el.onpointercancel = () => { stick = null; run.on = false; api.stick(null); };
   }
   addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (!P || !el?.isConnected || paused() || /INPUT/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return; if (DIR[k]) { keys.add(k); e.preventDefault(); } if ((k === 'e' || ((k === ' ' || k === 'enter') && !/BUTTON/.test(e.target.tagName))) && near && !e.repeat) { e.preventDefault(); api.use(near); } });
   addEventListener('keyup', e => { keys.delete(e.key.toLowerCase()); run.on = e.shiftKey; }); addEventListener('keydown', e => { run.on = e.shiftKey; }); addEventListener('blur', () => { keys.clear(); stick = null; run.on = false; });
@@ -228,7 +235,7 @@ const World = (() => {
   }
 
   return {
-    photo, kit: { trot, ang, gallop },
+    photo, kit: { trot, ang, gallop, steer },
     enter(node, i, hooks, at) {
       el = node; api = hooks; mates.clear(); keys.clear(); stick = null; goal = null; near = null; cam = null; const p = S.pos, inside = /^gym/.test(at) ? +at.slice(3) || 1 : at ? 0 : Math.min(gyms(AREAS[i]).length, +(p?.in || 0)); Z = zone(i, inside);
       seas[Z.a.id] ||= seaDisc(Z.a.id, SEA_RINGS, -.75);

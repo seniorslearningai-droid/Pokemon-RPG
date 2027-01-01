@@ -158,7 +158,7 @@ void main() { vec3 q = p; float s = e.x;
 const FS = `#version 300 es
 precision highp float; precision highp sampler2DShadow;
 in vec3 vn, vc, vw, vo; in float vg; in vec4 vl; flat in float vm; out vec4 o;
-uniform vec3 S, E, F, sunC, skyC, gndC, skyT; uniform vec4 tint, cut; uniform vec2 fog; uniform float A, shOn, T; uniform sampler2DShadow sh; uniform sampler2D nz;
+uniform vec3 S, E, F, sunC, skyC, gndC, skyT; uniform vec4 tint, cut; uniform vec2 fog; uniform float A, shOn, T, lite; uniform sampler2DShadow sh; uniform sampler2D nz;
 vec4 tex3(vec3 p, vec3 w) { vec4 x = texture(nz, p.zy), y = texture(nz, p.xz), z = texture(nz, p.xy);
   return vec4(y.g * w.y + z.g * w.z + .5 * w.x, x.b * w.x + z.b * w.z + .5 * w.y, x.g * w.x + y.b * w.y + .5 * w.z, x.r * w.x + y.r * w.y + z.r * w.z); }
 void main() {
@@ -182,7 +182,7 @@ void main() {
     N = normalize(N - (t.xyz - .5) * b - (t2.xyz - .5) * b * .7);
   }
   float nl = dot(N, S), d = max((nl + wrap) / (1. + wrap), 0.), k = 0.; vec3 q = vl.xyz * .5 + .5;
-  if (q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1. && q.z < 1.) { float b = .0012 + .003 * (1. - max(nl, 0.)); for (int i = -1; i < 2; i++) for (int j = -1; j < 2; j++) k += texture(sh, vec3(q.xy + vec2(i, j) * .0011, q.z - b)); k /= 9.; float ed = max(abs(q.x - .5), abs(q.y - .5)); k = mix(k, 1., smoothstep(.42, .5, ed)); } else k = 1.;
+  if (q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1. && q.z < 1.) { float b = .0012 + .003 * (1. - max(nl, 0.)); if (lite > .5) k = texture(sh, vec3(q.xy, q.z - b)); else { for (int i = -1; i < 2; i++) for (int j = -1; j < 2; j++) k += texture(sh, vec3(q.xy + vec2(i, j) * .0011, q.z - b)); k /= 9.; } float ed = max(abs(q.x - .5), abs(q.y - .5)); k = mix(k, 1., smoothstep(.42, .5, ed)); } else k = 1.;
   vec3 H = normalize(S + V), amb = mix(gndC, skyC, N.y * .5 + .5), col; float nv = max(dot(N, V), 0.);
   if (m == 3.) { vec3 R = reflect(-V, N); float fr = .03 + .97 * pow(1. - nv, 5.); vec3 rs = pow(mix(F, skyT, clamp(R.y * 1.4, 0., 1.)), vec3(2.2)); col = mix(a * (amb + sunC * .5 * mix(.5, 1., k)), rs * 1.1, clamp(fr * 1.2, 0., 1.)) + sunC * k * (pow(max(dot(N, H), 0.), 260.) * 2.2 + pow(max(dot(N, H), 0.), 40.) * .08); }
   else { col = a * (amb + sunC * d * k) + a * sunC * thru * k * pow(max(dot(-V, S), 0.), 3.) + sunC * k * spec * pow(max(dot(N, H), 0.), gloss) * step(0., nl) + skyC * (a + .04) * sheen * pow(1. - nv, 3.); }
@@ -207,7 +207,7 @@ class Renderer {
     if (!g) throw Error('no webgl2');
     this.c = canvas; const sh = (t, s) => { const x = g.createShader(t); g.shaderSource(x, s); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS)) throw Error(g.getShaderInfoLog(x)); return x; };
     const make = (v, f, names) => { const p = g.createProgram(), u = {}; g.attachShader(p, sh(g.VERTEX_SHADER, v)); g.attachShader(p, sh(g.FRAGMENT_SHADER, f)); g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) throw Error(g.getProgramInfoLog(p)); for (const k of names.split(' ')) u[k] = g.getUniformLocation(p, k); return [p, u]; };
-    [this.p, this.u] = make(VS, FS, 'VP M L T gait S E F tint fog cut A shOn sh nz sunC skyC gndC skyT'); [this.sp, this.su] = make(SKYV, SKYF, 'X Y Z S top low T nz'); this.none = g.createVertexArray();
+    [this.p, this.u] = make(VS, FS, 'VP M L T gait S E F tint fog cut A shOn lite sh nz sunC skyC gndC skyT'); [this.sp, this.su] = make(SKYV, SKYF, 'X Y Z S top low T nz'); this.none = g.createVertexArray();
     this.nz = g.createTexture(); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, this.nz); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, 256, 256, 0, g.RGBA, g.UNSIGNED_BYTE, noise256()); g.generateMipmap(g.TEXTURE_2D); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); g.activeTexture(g.TEXTURE0);
     this.tex = g.createTexture(); g.bindTexture(g.TEXTURE_2D, this.tex); g.texImage2D(g.TEXTURE_2D, 0, g.DEPTH_COMPONENT24, 2048, 2048, 0, g.DEPTH_COMPONENT, g.UNSIGNED_INT, null);
     for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_COMPARE_MODE, g.COMPARE_REF_TO_TEXTURE]]) g.texParameteri(g.TEXTURE_2D, k, v);
@@ -221,7 +221,7 @@ class Renderer {
   }
   free(m) { if (m) { this.g.deleteBuffer(m.buf); this.g.deleteVertexArray(m.vao); } }
   // items: {mesh, m, tint, a, noShadow, gait, stride, run}
-  draw(items, { eye, at, fov = .7, t: time = 0, fog = [1e4, 2e4], fogCol = [1, 1, 1], R = 9, shadow = true, cut = [0, 0, 0, 0], light = DAY, sky }) {
+  draw(items, { eye, at, fov = .7, t: time = 0, fog = [1e4, 2e4], fogCol = [1, 1, 1], R = 9, shadow = true, cut = [0, 0, 0, 0], light = DAY, sky, lite = false }) {
     const g = this.g, u = this.u, w = this.c.width, h = this.c.height; g.useProgram(this.p);
     const L = M4.mul(M4.ortho(R, .1, 70), M4.look(V.add(at, V.mul(this.sun, 32)), at)), VP = this.VP = M4.mul(M4.persp(fov, w / h, .1, 160), M4.look(eye, at));
     g.uniformMatrix4fv(u.L, false, L); g.uniform1f(u.T, time); g.uniform3fv(u.S, this.sun); g.uniform3fv(u.E, eye); g.uniform3fv(u.F, fogCol); g.uniform2fv(u.fog, fog); g.uniform1i(u.sh, 0); g.uniform1f(u.shOn, 0); g.uniform1i(u.nz, 1); g.uniform4f(u.cut, 0, 0, 0, 0); g.uniform3fv(u.sunC, light.sun); g.uniform3fv(u.skyC, light.sky); g.uniform3fv(u.gndC, light.gnd); g.uniform3fv(u.skyT, sky ? sky[0] : [.45, .68, .9]);
@@ -230,7 +230,7 @@ class Renderer {
       g.bindTexture(g.TEXTURE_2D, null); g.bindFramebuffer(g.FRAMEBUFFER, this.fb); g.viewport(0, 0, 2048, 2048); g.clear(g.DEPTH_BUFFER_BIT); g.uniformMatrix4fv(u.VP, false, L); pass(true);
       g.bindFramebuffer(g.FRAMEBUFFER, null);
     }
-    g.uniform1f(u.shOn, 1);
+    g.uniform1f(u.shOn, 1); g.uniform1f(u.lite, lite ? 1 : 0);
     g.bindTexture(g.TEXTURE_2D, this.tex); g.viewport(0, 0, w, h); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
     if (sky) { const q = this.su, z = V.norm(V.sub(eye, at)), x = V.norm(V.cross([0, 1, 0], z)), y = V.cross(z, x), t = Math.tan(fov / 2); g.useProgram(this.sp); g.disable(g.DEPTH_TEST); g.bindVertexArray(this.none); g.uniform3fv(q.X, V.mul(x, t * w / h)); g.uniform3fv(q.Y, V.mul(y, t)); g.uniform3fv(q.Z, z); g.uniform3fv(q.S, this.sun); g.uniform3fv(q.top, sky[0]); g.uniform3fv(q.low, fogCol); g.uniform1f(q.T, time); g.uniform1i(q.nz, 1); g.drawArrays(g.TRIANGLES, 0, 3); g.enable(g.DEPTH_TEST); g.useProgram(this.p); }
     g.uniformMatrix4fv(u.VP, false, VP); g.uniform4fv(u.cut, cut); pass(false);

@@ -3,7 +3,7 @@
 
 const Stage = (() => {
   const S3 = { ok: false }, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let R, P, canvas, pc, scene = null, meshes = {}, tops = {}, now = 0, raf = 0, last = 0, pace = .016, sharp = 1, held = 0;
+  let R, P, canvas, pc, scene = null, meshes = {}, tops = {}, now = 0, raf = 0, last = 0, pace = .016, sharp = 1, held = 0, lite = false;
   try {
     canvas = document.createElement('canvas'); canvas.className = 'gl'; R = new Renderer(canvas);
     pc = document.createElement('canvas'); pc.width = pc.height = 320; P = new Renderer(pc); S3.ok = true;
@@ -303,13 +303,13 @@ const Stage = (() => {
   function frame(ms) {
     raf = 0; if (!scene || !canvas.isConnected) return; raf = requestAnimationFrame(frame);
     const w = scene.el.clientWidth, h = scene.el.clientHeight; if (!w || !h) return;
-    const gap = last ? (ms - last) / 1000 : 0; if (gap > 0 && gap < .15) pace += (gap - pace) * .05; // slow machine: draw fewer pixels
-    if (++held > 60 && pace > .022 && sharp > .5) { sharp -= .17; held = 0; pace = .016; }
+    const gap = last ? (ms - last) / 1000 : 0; if (gap > 0 && gap < 1) { pace += (Math.min(.3, gap) - pace) * Math.min(.5, gap * 3); held += gap; } // slow machine: first draw fewer pixels, then fewer things
+    if (held > 1 && pace > .022 && sharp > .5) { sharp -= pace > .045 ? .34 : .17; held = 0; pace = .016; } else if (held > 1 && pace > .036 && !lite) { lite = true; held = 0; }
     const q = Math.min(devicePixelRatio || 1, 1.75) * sharp, W = Math.round(w * q), H = Math.round(h * q); if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
-    const real = last ? Math.min(.05, (ms - last) / 1000) : .016, dt = document.getElementById('paused') ? 0 : real; last = ms; now += dt; shake = Math.max(0, shake - dt);
+    const real = last ? Math.min(.25, (ms - last) / 1000) : .016, dt = document.getElementById('paused') ? 0 : real; last = ms; now += dt; shake = Math.max(0, shake - dt);
     for (const t of [...tweens]) { const k = (now - t.t) / t.dur; if (k < 0) continue; t.fn(Math.min(1, k)); if (k >= 1) { tweens.splice(tweens.indexOf(t), 1); t.end?.(); } }
     bits = bits.filter(b => { if (!b.fixed) { b.t += dt; b.v[1] -= b.g * dt; b.p = V.add(b.p, V.mul(b.v, dt)); if (b.p[1] < .04 && b.g > 0) { b.p[1] = .04; b.v = [b.v[0] * .5, 0, b.v[2] * .5]; } } return b.t < b.life; });
-    const asp = w / h, items = [], cam = { t: calm ? 0 : now, fov: .6 }, tan = Math.tan(.3), drift = calm ? 0 : Math.sin(now * .25) * .35, marks = {};
+    const asp = w / h, items = [], cam = { t: calm ? 0 : now, fov: .6, lite }, tan = Math.tan(.3), drift = calm ? 0 : Math.sin(now * .25) * .35, marks = {};
     if (scene.kind === 'battle') {
       const sep = Math.max(1.55, Math.min(3.5, asp * 1.6)), near = Math.max((sep + 1.75) / (tan * asp), 9.6); items.push(scene.land); let top = 0;
       for (const [k, s] of [['me', -1], ['foe', 1]]) {

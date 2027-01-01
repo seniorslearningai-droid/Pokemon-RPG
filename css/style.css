@@ -193,3 +193,4 @@ img.art { object-fit: contain; } .cart .art { height: 58px; width: 100%; } .mon-
 @media (max-width: 700px) { .card.item.flat { width: 128px; min-height: 212px; } .card.item.flat .cart { height: 66px; } .hand .kind { display: none; } .sic:has(.scene) { width: 58px; } .sic .scene { width: 58px; height: 36px; } }
 .card.item.flat { display: flex; flex-direction: column; align-items: stretch; padding-bottom: 8px; } .card.item.flat > * { flex: none; } .card.item.flat .swap { position: static; margin-top: auto; padding-top: 6px; transform: none; text-align: center; }
 .grow-tasks { list-style: none; margin: 4px 0 10px; padding: 0; display: grid; gap: 5px; } .grow-tasks li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 10px; border-radius: 8px; background: #efe4c8; } .grow-tasks li.ok { background: #d9ecce; }
+#stick.fast i { background: #efc14a; } /* dragging far enough to run */

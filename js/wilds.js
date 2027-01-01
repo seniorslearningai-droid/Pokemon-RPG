@@ -62,7 +62,7 @@ const WildPlan = (() => {
 
 // --- drawing and controls ---------------------------------------------------------------------------
 const Wilds = typeof World !== 'undefined' && World ? (() => {
-  const { air, seaDisc, planet, R, put, lawn, peak, LIGHT, D, BIOME, actor, actorItem, shape, burst, disc } = Stage.kit, { trot, ang, gallop } = World.kit, ID = M4.trs([0, 0, 0], 0, [1, 1, 1]), CUT = [0, 1, 0, 1.4];
+  const { air, seaDisc, planet, R, put, lawn, peak, LIGHT, D, BIOME, actor, actorItem, shape, burst, disc } = Stage.kit, { trot, ang, gallop, steer } = World.kit, ID = M4.trs([0, 0, 0], 0, [1, 1, 1]), CUT = [0, 1, 0, 1.4];
   const ROCK = { meadow: '#7d6a52', cavern: '#6f5b4a', shore: '#a08c6a', works: '#6c6a6e', hollow: '#4d485c', summit: '#7d8796', reef: '#8c8068', caldera: '#3c3336', starfall: '#5d5888', jungle: '#5f5a3e', fossil: '#96603e', eclipse: '#6a5a78' };
   const run = { on: false, k: 1.45 }; // hold Shift to run
   let L, soon, el, api, area, keys = new Set(), stick = null, hop = false, cam, hero, busy = 0, squash = 0;
@@ -102,8 +102,8 @@ const Wilds = typeof World !== 'undefined' && World ? (() => {
   addEventListener('keyup', e => { keys.delete(e.key.toLowerCase()); run.on = e.shiftKey; }); addEventListener('keydown', e => { run.on = e.shiftKey; }); addEventListener('blur', () => { keys.clear(); stick = null; run.on = false; });
   function pointers() { // drag to run, tap to jump
     el.onpointerdown = e => { if (!live()) return; if (stick) { hop = true; return; } stick = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }; el.setPointerCapture(e.pointerId); };
-    el.onpointermove = e => { if (!stick || e.pointerId !== stick.id) return; const dx = e.clientX - stick.x, dy = e.clientY - stick.y, l = Math.hypot(dx, dy); if (l > 14) stick.on = true; const m = Math.max(1, l / 55); stick.dx = dx / 55 / m; stick.dy = dy / 55 / m; api.stick(stick.on && [stick.x, stick.y, dx / m, dy / m]); };
-    el.onpointerup = e => { if (!stick || e.pointerId !== stick.id) return; if (!stick.on) hop = true; stick = null; api.stick(null); }; el.onpointercancel = () => { stick = null; api.stick(null); };
+    el.onpointermove = e => { if (!stick || e.pointerId !== stick.id) return; run.on = steer(stick, e) || e.shiftKey; api.stick(stick.on && stick.at); };
+    el.onpointerup = e => { if (!stick || e.pointerId !== stick.id) return; if (!stick.on) hop = true; stick = null; run.on = e.shiftKey; api.stick(null); }; el.onpointercancel = () => { stick = null; run.on = false; api.stick(null); };
   }
 
   function step(dt, asp, items, C, marks, now) {
@@ -116,7 +116,7 @@ const Wilds = typeof World !== 'undefined' && World ? (() => {
     const k = asp < 1 ? 1.4 : 1, floor = P.on ? P.y : Math.min(P.y, (P.safe.y + P.y) / 2 + 1); if (!cam) cam = [P.x, floor, P.z]; const q = Math.min(1, dt * 5.5); cam = [cam[0] + (P.x - cam[0]) * q, cam[1] + (floor - cam[1]) * Math.min(1, dt * 3.5), cam[2] + (P.z - cam[2]) * q];
     C.eye = [cam[0], cam[1] + 5.1 * k, cam[2] + 8.4 * k]; C.at = [cam[0], cam[1] + .9, cam[2] - 2.4]; C.fov = .92; C.R = 17; C.fog = [46, 135]; CUT[0] = P.x; CUT[1] = P.y + 1; CUT[2] = P.z;
     const sink = -13; items.push({ mesh: L.sea, m: M4.trs([L.mid[0], sink, L.mid[1]], 0, [1, 1, 1]), noShadow: true }, { mesh: L.far, m: M4.trs([0, sink, 0], 0, [1, 1, 1]), noShadow: true });
-    for (const p of L.plats) if (p.z < P.z + 14 && Math.hypot(p.x - P.x, p.z - P.z) < 62) { const press = p.kind === 'bounce' && Math.hypot(p.x - P.x, p.z - P.z) < 1.5 && P.y - p.y < 1.2 && P.vy > 8 ? .82 : 1; items.push({ mesh: p.mesh, m: M4.trs([p.x + p.dx, p.y, p.z], 0, [1, press, 1]), noShadow: Math.hypot(p.x - P.x, p.z - P.z) > 20 }); }
+    for (const p of L.plats) if (p.z < P.z + 14 && Math.hypot(p.x - P.x, p.z - P.z) < (C.lite ? 40 : 62)) { const press = p.kind === 'bounce' && Math.hypot(p.x - P.x, p.z - P.z) < 1.5 && P.y - p.y < 1.2 && P.vy > 8 ? .82 : 1; items.push({ mesh: p.mesh, m: M4.trs([p.x + p.dx, p.y, p.z], 0, [1, press, 1]), noShadow: Math.hypot(p.x - P.x, p.z - P.z) > (C.lite ? 9 : 20) }); }
     const G = L.goal; items.push({ mesh: L.gate, m: M4.trs([G.x, G.y, G.z], 0, [1, 1, 1]) });
     // a round shadow straight below shows where you will land
     let under = null; for (const p of L.plats) if (Math.hypot(P.x - p.x - p.dx, P.z - p.z) < p.r && p.y <= P.y + .1 && (!under || p.y > under.y)) under = p;
