@@ -147,12 +147,15 @@ function noise256() {
 
 const VS = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec3 c; layout(location=3) in vec3 e;
-uniform mat4 VP, M, L; uniform float T; uniform vec3 gait; out vec3 vn, vc, vw, vo; out float vg; out vec4 vl; flat out float vm;
+uniform mat4 VP, M, L; uniform float T; uniform vec3 gait, E; out vec3 vn, vc, vw, vo; out float vg; out vec4 vl; flat out float vm;
 void main() { vec3 q = p; float s = e.x;
   if (s < 0.) { // part of a leg (see findLegs): swing it from the hip, lifting the foot on its way forward
     float c = floor(-s / 10.), hip = -s - c * 10., other = mix(mod(c, 2.), floor(c / 2.), gait.z), // walking: legs take turns, running: front pair, then back pair
       k = clamp(1. - p.y / hip, 0., 1.) * gait.y, a = gait.x + other * 3.14159; s = 0.;
     q.z += cos(a) * k * min(.42, .12 + hip * .4); q.y += max(0., -sin(a)) * k * min(.26, .1 + hip * .16); }
+  if (abs(abs(e.z) - 4.) < .5) { // grass and leaves: a slow breeze rolls across and bends neighbours together, all one way; right in front of your eyes they hardly stir
+    vec3 b = (M * vec4(p, 1.)).xyz; float along = dot(b.xz, vec2(.8, .6)), wind = .35 + .5 * sin(T * .55 - along * .22) + .15 * sin(T * .9 - along * .5 + b.x * .1);
+    q.xz += vec2(.8, .6) * wind * s * .08 * smoothstep(.5, 9., distance(b, E)); s = 0.; }
   q.x += sin(T * 1.9 + p.y * 1.6 + p.z) * s * .12; q.z += cos(T * 1.6 + p.y * 1.6 + p.x) * s * .1; q.y += sin(T * 1.5 + p.x * 1.3 + p.z * 1.1) * s * .04;
   vec4 w = M * vec4(q, 1.); vw = w.xyz; vo = p; vn = mat3(M) * n; vc = c; vg = e.y; vm = e.z; vl = L * w; gl_Position = VP * w; }`;
 const FS = `#version 300 es
