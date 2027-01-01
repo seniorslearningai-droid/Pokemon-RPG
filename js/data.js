@@ -119,7 +119,7 @@ const RAW = {
   bellowcan:  ['Bellowcan', 'gale', 58, 60, 55, 1, 46, 'forgecan'],
   forgecan:   ['Forgecan', 'gale', 74, 73, 66, 3],
   popcorgi:   ['Popcorgi', 'plain', 64, 66, 57, 2],
-  cometten:   ['Cometten', 'spark', 50, 60, 52, 1, 48, 'galactiger'],
+  cometten:   ['Cometten', 'spark', 50, 60, 52, 1, 40, 'galactiger'],
   galactiger: ['Galactiger', 'spark', 72, 78, 62, 3],
   lullamb:    ['Lullamb', 'shade', 56, 54, 58, 1, 48, 'eclipsheep'],
   eclipsheep: ['Eclipsheep', 'shade', 78, 70, 70, 3],
