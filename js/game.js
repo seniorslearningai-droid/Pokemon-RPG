@@ -334,17 +334,17 @@ acts.explore = () => {
   place = 'wild'; closeModal(); app.classList.add('fade'); sfx('flip'); setTimeout(wild, FAST ? 0 : 240);
 };
 function wildBar() {
-  const L = Wilds.level; return `<header class="top"><b class="who">${AREAS[L.area].name} wilds</b><span class="purse">🪙 ${S.coins}</span><span class="purse">${Object.keys(CHARMS).filter(k => S.charms[k] || k === 'paper').map(k => `<span title="${CHARMS[k].name}">${charmIcon(k)}${S.charms[k]}</span>`).join(' ')}</span><span class="purse">Cards found ${L.cards.filter(c => c.done).length}/${L.cards.length}</span><nav>${pauseBtn()}${fullBtn()}${btn('leave', 'Leave')}</nav></header>`;
+  const L = Wilds.level; return `<header class="top"><b class="who">${L.F.name}</b><span class="purse">🪙 ${S.coins}</span><span class="purse">${Object.keys(CHARMS).filter(k => S.charms[k] || k === 'paper').map(k => `<span title="${CHARMS[k].name}">${charmIcon(k)}${S.charms[k]}</span>`).join(' ')}</span><span class="purse">Cards found ${L.cards.filter(c => c.done).length}/${L.cards.length}</span><nav>${pauseBtn()}${fullBtn()}${btn('leave', 'Leave')}</nav></header>`;
 }
 function wild() {
   B = null; busy = false; const L = Wilds.level, a = AREAS[L.area], bar = () => { app.querySelector('.top').outerHTML = wildBar(); }; settleChallenges(doneList()); save();
-  app.className = 'world wild'; app.innerHTML = `<div class="ground" id="ground" style="--s1:${a.sky[0]};--s2:${a.sky[1]}"></div>${wildBar()}${S.tips.wild ? '' : '<p class="hint" id="hint"><b>Move</b> with the arrow keys or WASD, or drag. Hold <b>Shift</b> or drag further to run. <b>Jump</b> with Space or a tap, and again in mid-air to go higher. Turn over the cards, then reach the glowing gate.</p>'}${S.tips.wild && L.F.hint && !S.tips[a.id] ? `<p class="hint" id="hint">${L.F.hint}</p>` : ''}<div id="stick" hidden><i></i></div><button class="btn main" id="jump" aria-label="Jump">Jump</button>`;
+  app.className = 'world wild'; app.innerHTML = `<div class="ground" id="ground" style="--s1:${a.sky[0]};--s2:${a.sky[1]}"></div>${wildBar()}${S.tips.wild ? '' : '<p class="hint" id="hint"><b>Move</b> with the arrow keys or WASD, or drag. Hold <b>Shift</b> or drag further to run. <b>Jump</b> with Space or a tap, and again in mid-air to go higher. Turn over the cards, then reach the glowing gate.</p>'}${S.tips.wild && !S.tips['c-' + a.id] ? `<p class="hint" id="hint"><b>${L.F.name}.</b> ${L.F.hint}</p>` : ''}<div id="stick" hidden><i></i></div><button class="btn main" id="jump" aria-label="Jump">Jump</button>`;
   const st = $('#stick'); $('#jump').onpointerdown = e => { e.preventDefault(); Wilds.jump(); }; if ($('#hint')) setTimeout(() => $('#hint')?.remove(), 12000);
   Wilds.enter($('#ground'), L, {
     free: () => modalEl.hidden, lead: () => team()[0].sp, sound: sfx, note: toast,
     stick: p => { st.hidden = !p; if (p) { st.style.left = p[0] + 'px'; st.style.top = p[1] + 'px'; st.firstChild.style.transform = `translate(${p[2]}px, ${p[3]}px)`; st.classList.toggle('fast', p[4]); } },
     coin: () => { S.coins += 2 + S.area; sfx('block'); bar(); }, star: k => { S.charms[k]++; sfx('caught'); toast(`${CHARMS[k].name} found! Catches ${CHARMS[k].mult}× better than a Paper Charm.`); bar(); save(); },
-    meet: c => { c.done = true; S.tips.wild = S.tips[a.id] = 1; startBattle('wild', [{ sp: c.sp, lvl: c.lvl, star: 0 }], `A wild ${SPECIES[c.sp].name} unfolds!`); },
+    meet: c => { c.done = true; S.tips.wild = S.tips['c-' + a.id] = 1; startBattle('wild', [{ sp: c.sp, lvl: c.lvl, star: 0 }], `A wild ${SPECIES[c.sp].name} unfolds!`); },
     goal: async () => {
       const coins = 20 + S.area * 12, q = Math.random(), k = q < .08 ? 'wonder' : q < .35 ? 'comet' : 'bright'; S.coins += coins; S.charms[k]++; S.tips.wild = 1; save(); const left = L.cards.filter(c => !c.done).length; await wait(700);
       const v = await ask(`<h2>You made it!</h2><p>The gate gives you ${coins} coins and a ${CHARMS[k].name}.${left ? ` ${left} card${left > 1 ? 's are' : ' is'} still face down back there.` : ' You turned over every card!'}</p>`, [['again', 'Explore another level', 'main'], ['no', 'Back to walking']]);
