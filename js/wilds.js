@@ -62,7 +62,7 @@ const WildPlan = (() => {
 
 // --- drawing and controls ---------------------------------------------------------------------------
 const Wilds = typeof World !== 'undefined' && World ? (() => {
-  const { air, seaDisc, planet, R, put, lawn, peak, LIGHT, D, BIOME, actor, actorItem, shape, burst, disc } = Stage.kit, { trot, ang } = World.kit, ID = M4.trs([0, 0, 0], 0, [1, 1, 1]), CUT = [0, 1, 0, 1.4];
+  const { air, seaDisc, planet, R, put, lawn, peak, LIGHT, D, BIOME, actor, actorItem, shape, burst, disc } = Stage.kit, { trot, ang, gallop } = World.kit, ID = M4.trs([0, 0, 0], 0, [1, 1, 1]), CUT = [0, 1, 0, 1.4];
   const ROCK = { meadow: '#7d6a52', cavern: '#6f5b4a', shore: '#a08c6a', works: '#6c6a6e', hollow: '#4d485c', summit: '#7d8796', reef: '#8c8068', caldera: '#3c3336', starfall: '#5d5888', jungle: '#5f5a3e', fossil: '#96603e', eclipse: '#6a5a78' };
   const run = { on: false, k: 1.45 }; // hold Shift to run
   let L, soon, el, api, area, keys = new Set(), stick = null, hop = false, cam, hero, busy = 0, squash = 0;
@@ -111,7 +111,7 @@ const Wilds = typeof World !== 'undefined' && World ? (() => {
     if (live()) { for (const k of keys) { wx += DIR[k][0]; wz += DIR[k][1]; } if (stick?.on) { wx = stick.dx; wz = stick.dy; } const l = Math.hypot(wx, wz); if (l > 1) { wx /= l; wz /= l; } if (run.on) { wx *= run.k; wz *= run.k; } } else { keys.clear(); hop = false; }
     // small fixed ticks keep jumps the same on every machine
     for (let left = dt; left > 0; left -= 1 / 60) { const ev = WildPlan.move(L, wx, wz, hop, Math.min(left, 1 / 60)); hop = false; if (ev === 'jump') { api.sound('flip'); squash = -.18; burst([P.x, P.y + .1, P.z], 'plain', 5, 1.6, .8); } if (ev === 'bounce') { api.sound('shake'); squash = -.3; burst([P.x, P.y + .1, P.z], 'gold', 12, 3, 2); } if (ev === 'land') { squash = .2; burst([P.x, P.y + .1, P.z], 'plain', 6, 2, .7); } if (ev === 'fall') { cam = null; api.sound('lose'); api.note('Careful! Back to the last island.'); } }
-    const pace = Math.hypot(wx, wz); if (pace) { P.yaw += ang(P.yaw, Math.atan2(wx, wz)) * Math.min(1, dt * 13); P.walk = (P.walk || 0) + pace * dt * 16; if (run.on && P.on && Math.random() < dt * 14) burst([P.x, P.y + .1, P.z], 'plain', 1, .8, .7); } P.v = Math.max(0, Math.min(1, (P.v || 0) + (pace ? 8 : -8) * dt)); squash += (0 - squash) * Math.min(1, dt * 9);
+    const pace = Math.hypot(wx, wz); gallop(P, run.on && pace, dt); if (pace) { P.yaw += ang(P.yaw, Math.atan2(wx, wz)) * Math.min(1, dt * 13); P.walk = (P.walk || 0) + pace * dt * 16; if (run.on && P.on && Math.random() < dt * 14) burst([P.x, P.y + .1, P.z], 'plain', 1, .8, .7); } P.v = Math.max(0, Math.min(1, (P.v || 0) + (pace ? 8 : -8) * dt)); squash += (0 - squash) * Math.min(1, dt * 9);
     // camera
     const k = asp < 1 ? 1.4 : 1, floor = P.on ? P.y : Math.min(P.y, (P.safe.y + P.y) / 2 + 1); if (!cam) cam = [P.x, floor, P.z]; const q = Math.min(1, dt * 5.5); cam = [cam[0] + (P.x - cam[0]) * q, cam[1] + (floor - cam[1]) * Math.min(1, dt * 3.5), cam[2] + (P.z - cam[2]) * q];
     C.eye = [cam[0], cam[1] + 5.1 * k, cam[2] + 8.4 * k]; C.at = [cam[0], cam[1] + .9, cam[2] - 2.4]; C.fov = .92; C.R = 17; C.fog = [46, 135]; CUT[0] = P.x; CUT[1] = P.y + 1; CUT[2] = P.z;
