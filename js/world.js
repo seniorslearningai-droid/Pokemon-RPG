@@ -124,7 +124,8 @@ const World = (() => {
   const human = (items, f, x, y, z, yaw, walk, v, k = 1, tall = 1) => { const up = Math.abs(Math.sin(walk)) * .07 * v; items.push({ mesh: f.body, m: M4.trs([x, y + up, z], yaw, [k * (2 - tall), k * tall, k * (2 - tall)], Math.sin(walk) * .035 * v) }); for (const s of [-1, 1]) { const ox = Math.cos(yaw) * s * .15 * k, oz = -Math.sin(yaw) * s * .15 * k; items.push({ mesh: f.leg, m: M4.trs([x + ox, y + up + .46 * k, z + oz], yaw - Math.PI / 2, [k, k, k], Math.sin(walk + (s > 0 ? 3.14 : 0)) * .65 * v) }); } };
 
   // A creature's run: its feet step in turn and its body rocks along. One without legs hops instead.
-  const trot = (a, P) => { const w = (P.walk || 0) * 1.1, s = Math.abs(Math.sin(w)); a.gait = w; a.stride = P.v; a.off[1] = s * (a.mesh.legs ? .07 : .2) * P.v; a.sq = 1 + (s - .5) * .08 * P.v; a.turn = Math.cos(w) * .07 * P.v; };
+  const trot = (a, P) => { const w = (P.walk || 0) * 1.1, s = Math.abs(Math.sin(w)); const r = a.run = a.mesh.legs === 4 ? P.run || 0 : 0; a.gait = w; a.stride = P.v * (1 + r * .35); a.off[1] = (s * (a.mesh.legs ? .07 : .2) * (1 - r) + (1 + Math.cos(w)) * .11 * r) * P.v; a.sq = 1 + (s - .5) * .08 * P.v; a.turn = Math.cos(w) * .07 * P.v * (1 - r); };
+  const gallop = (P, on, dt) => { P.run = (P.run || 0) + ((on ? 1 : 0) - (P.run || 0)) * Math.min(1, dt * 9); }; // eases between walking and running
 
   // --- walking ---------------------------------------------------------------------------
   const CUT = [0, 1, 0, 1.7]; let Z, P, F, cam, keys = new Set(), stick = null, goal = null, near = null, tags = [], api = {}, stuck = 0, tall = 0, next = 6, seas = {}, el;
@@ -153,7 +154,7 @@ const World = (() => {
       P.x = nx; P.z = nz; P.yaw += ang(P.yaw, Math.atan2(wx, wz)) * Math.min(1, dt * 12); P.walk += mv * (run.on ? 2.1 : 2.6); P.v = Math.min(1, P.v + dt * 8); if (run.on && mv > sp * dt * .5 && Math.random() < dt * 14) burst([P.x, .1, P.z], 'plain', 1, .8, .7);
       if (Z.patches.some(p => Math.hypot(P.x - p[0], P.z - p[1]) < p[2])) { tall += mv; if (Math.random() < dt * 9) burst([P.x, .3, P.z], 'leaf', 2, 1.4, 1.6); if (tall > next) { tall = 0; next = 7 + Math.random() * 9; api.rustle(); } }
     } else P.v = Math.max(0, P.v - dt * 8);
-    const pos = [P.x, near?.kind === 'boss' && Z.inside && P.z < -6.4 ? .33 : 0, P.z];
+    gallop(P, run.on && (wx || wz), dt); const pos = [P.x, near?.kind === 'boss' && Z.inside && P.z < -6.4 ? .33 : 0, P.z];
     // camera follows from above and behind
     const far = asp < 1 ? 1.45 : 1, to = Z.inside ? [P.x * .6, 7.2 * far, P.z + 8.8 * far] : P.z < -21.5 && Math.abs(P.x) < 9 ? [P.x, 15.5, P.z + 3.4] : [P.x, 7.4 * far, P.z + 9.6 * far]; if (!cam) cam = [...to, P.x, P.z]; const q = Math.min(1, dt * 5);
     cam = [cam[0] + (to[0] - cam[0]) * q, cam[1] + (to[1] - cam[1]) * q, cam[2] + (to[2] - cam[2]) * q, cam[3] + ((Z.inside ? P.x * .6 : P.x) - cam[3]) * q, cam[4] + (P.z - cam[4]) * q];
@@ -187,6 +188,7 @@ const World = (() => {
       let M = mates.get(o.id); if (!M || M.sp !== o.sp) mates.set(o.id, M = { ent: M?.ent || { kind: 'player', id: o.id }, sp: o.sp, x: o.x, z: o.z, yaw: o.yaw, walk: 0, v: 0, F: actor(o.sp, [o.x, 0, o.z], o.yaw, .74) });
       const dx = o.x - M.x, dz = o.z - M.z, l = Math.hypot(dx, dz);
       if (l > 8) { M.x = o.x; M.z = o.z; } else if (l > .06) { const mv = Math.min(l, Math.max(6.4, l * 4) * dt); M.x += dx / l * mv; M.z += dz / l * mv; M.walk += mv * 2.6; M.v = Math.min(1, M.v + dt * 8); } else M.v = Math.max(0, M.v - dt * 8);
+      M.pace = (M.pace || 0) + (Math.min(12, Math.hypot(M.x - M.F.pos[0], M.z - M.F.pos[2]) / Math.max(dt, .001)) - (M.pace || 0)) * Math.min(1, dt * 4); gallop(M, M.pace > 8, dt);
       M.yaw += ang(M.yaw, l > .3 ? Math.atan2(dx, dz) : o.yaw) * Math.min(1, dt * 10); M.F.pos = [M.x, 0, M.z]; M.F.yaw = M.yaw; trot(M.F, M);
       if (Math.hypot(M.x - P.x, M.z - P.z) < 30) { items.push(actorItem(M.F)); marks[o.id] = [M.x, 2.1, M.z]; }
     }
@@ -204,7 +206,7 @@ const World = (() => {
   addEventListener('keyup', e => { keys.delete(e.key.toLowerCase()); run.on = e.shiftKey; }); addEventListener('keydown', e => { run.on = e.shiftKey; }); addEventListener('blur', () => { keys.clear(); stick = null; run.on = false; });
 
   return {
-    kit: { trot, ang },
+    kit: { trot, ang, gallop },
     enter(node, i, hooks, at) {
       el = node; api = hooks; mates.clear(); keys.clear(); stick = null; goal = null; near = null; cam = null; const p = S.pos, inside = at === 'gym' || (!at && !!p?.in); Z = zone(i, inside);
       seas[Z.a.id] ||= seaDisc(Z.a.id, [0, 8, 16, 24, 27, 30, 33, 36, 40, 45, 50, 57, 64, 90], -.75);

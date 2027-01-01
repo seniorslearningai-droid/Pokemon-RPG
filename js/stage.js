@@ -153,7 +153,7 @@ const Stage = (() => {
   const actor = (sp, pos, yaw, s = 1) => ({ mesh: creature(sp), sp, pos, yaw, s: s * size(sp), off: [0, 0, 0], sq: 1, k: 1, tip: 0, tint: [1, 1, 1, 0], a: 1, seed: Math.random() * 9, turn: 0 });
   function actorItem(a) {
     const idle = calm ? 0 : Math.sin(now * 2.3 + a.seed), fl = FLOATS.has(a.sp) ? .3 + (calm ? 0 : Math.sin(now * 1.7 + a.seed) * .12) : 0, s = a.s * a.k, sy = a.sq * (1 + idle * .018);
-    return { mesh: a.mesh, m: M4.trs([a.pos[0] + a.off[0], a.pos[1] + a.off[1] + fl * a.k, a.pos[2] + a.off[2]], a.yaw + a.turn, [s * (2 - sy), s * sy, s * (2 - sy)], a.tip), tint: a.tint, gait: a.gait, stride: a.stride };
+    return { mesh: a.mesh, m: M4.trs([a.pos[0] + a.off[0], a.pos[1] + a.off[1] + fl * a.k, a.pos[2] + a.off[2]], a.yaw + a.turn, [s * (2 - sy), s * sy, s * (2 - sy)], a.tip), tint: a.tint, gait: a.gait, stride: a.stride, run: a.run };
   }
   const unit = {}; const shape = k => unit[k] ||= (() => { const b = new Builder(); if (k === 'bit') b.ball([0, 0, 0], [1, 1, 1], '#ffffff', { d: 0 }); if (k === 'orb') b.ball([0, 0, 0], [1, 1, 1], '#ffffff', { d: 2 });
     if (k === 'star') { const o = []; for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, r = i % 2 ? .22 : .52; o.push([Math.sin(a) * r, Math.cos(a) * r]); } b.slab([0, 0, 0], o, .2, '#ffffff', { g: .5, b: .08 }); }
