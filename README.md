@@ -6,7 +6,7 @@ An original 3D creature card RPG that runs in the browser. Its creatures are cal
 
 ## Exploring
 - You play as your lead Foldling. Walk with the arrow keys or WASD, or tap where you want to go, and hold Shift to run. On a phone, drag to steer. `E` talks and enters.
-- **Explore the wild** opens a jumping level of floating islands, new every time. Run, double-jump (Space, or tap), bounce on mushrooms, turn over the four face-down cards to meet wild Foldlings, and reach the glowing gate for a prize.
+- **Explore the wild** opens a jumping level of floating islands, new every time. Every world has its own course and twist, from crumbling caves and lifts to slippery ice, ghost lanterns and sinking lava stones. Run, double-jump (Space, or tap), bounce on mushrooms, turn over the four face-down cards to meet wild Foldlings, and reach the glowing gate for a prize.
 - Three worlds lie beyond the Crown, and each changes how you jump: swim upward in Coral Deep, hop off sinking stones in Cinder Caldera, and leap wide gaps in low gravity on Starfall Isles.
 - Wild Foldlings also hide in tall grass and are dealt as three face-down cards. Trainers duel you, and a giant boss guards a clearing in every area but Crown Summit.
 - Finish all three challenges to open the gym. Beat the gym trainer, then the leader, and the bridge to the next area opens.

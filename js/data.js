@@ -51,7 +51,7 @@ const RAW = {
   turnipper:  ['Turnipper', 'leaf', 46, 48, 48, 1, 15, 'rootlord'],
   rootlord:   ['Rootlord', 'leaf', 60, 59, 58, 2],
   cobblet:    ['Cobblet', 'stone', 44, 48, 58, 1, 18, 'cairnhound'],
-  cairnhound: ['Cairnhound', 'stone', 60, 61, 68, 2, 34, 'dolmastiff'],
+  cairnhound: ['Cairnhound', 'stone', 60, 61, 68, 2, 30, 'dolmastiff'],
   dolmastiff: ['Dolmastiff', 'stone', 80, 71, 80, 3],
   kitelet:    ['Kitelet', 'gale', 42, 47, 42, 1, 16, 'galekite'],
   galekite:   ['Galekite', 'gale', 58, 62, 54, 2],
