@@ -173,12 +173,13 @@ const World = (() => {
   let ghost = null;
   function shadow(dt) {
     const g = ghost(), mv = Math.hypot(g.x - P.x, g.z - P.z), jump = mv > 6; if (jump) cam = null; P.x = g.x; P.z = g.z; P.yaw += ang(P.yaw, g.yaw) * Math.min(1, dt * 12);
-    P.pace = (P.pace || 0) + ((jump ? 0 : mv / Math.max(dt, .001)) - (P.pace || 0)) * Math.min(1, dt * 6); P.v = Math.max(0, Math.min(1, P.v + (P.pace > .8 ? 8 : -8) * dt)); if (!jump) P.walk += mv * (P.pace > 8 ? 2.1 : 2.6);
+    P.v = Math.max(0, Math.min(1, P.v + (g.m ? 8 : -8) * dt)); if (g.m) P.walk += dt * (g.m > 1 ? 21.5 : 16.6); // the legs keep their own time, so late messages don't trip them up
+    if (g.m > 1 && Math.random() < dt * 14) burst([P.x, .1, P.z], 'plain', 1, .8, .7); return g.m > 1;
   }
   function step(dt, asp, items, C, marks, now, real = dt) {
     const calmly = paused(), sp = 6.4 * (run.on ? run.k : 1); if (calmly) { keys.clear(); goal = null; }
-    const eyes = Eyes.on && !ghost; if (eyes) Eyes.start(P); let wx = 0, wz = 0; for (let left = dt; left > 0; left -= .034) { [wx, wz] = calmly ? [0, 0] : wish(Math.min(left, .034)); pad(Math.min(left, .034), wx, wz, sp); } if (eyes) P.yaw = Eyes.yaw; // small steps, so a slow phone walks as fast as a quick one
-    if (ghost) shadow(dt); gallop(P, ghost ? P.pace > 8 : run.on && (wx || wz), dt); const pos = [P.x, near?.kind === 'boss' && Z.inside && P.z < -6.4 ? .33 : 0, P.z];
+    const eyes = Eyes.on && !ghost; if (eyes) Eyes.start(P); let wx = 0, wz = 0; if (!ghost) for (let left = dt; left > 0; left -= .034) { [wx, wz] = calmly ? [0, 0] : wish(Math.min(left, .034)); pad(Math.min(left, .034), wx, wz, sp); } if (eyes) P.yaw = Eyes.yaw; // small steps, so a slow phone walks as fast as a quick one
+    gallop(P, ghost ? shadow(dt) : run.on && (wx || wz), dt); const pos = [P.x, near?.kind === 'boss' && Z.inside && P.z < -6.4 ? .33 : 0, P.z];
     // camera follows from above and behind
     const far = asp < 1 ? 1.45 : 1, to = Z.inside ? [P.x * .6, 7.2 * far, P.z + 8.8 * far] : P.z < -21.5 && Math.abs(P.x) < Z.yard + 1.5 ? [P.x, 15.5, P.z + 3.4] : [P.x, 7.4 * far, P.z + 9.6 * far]; if (!cam) cam = [...to, P.x, P.z]; const q = Math.min(1, dt * 5);
     cam = [cam[0] + (to[0] - cam[0]) * q, cam[1] + (to[1] - cam[1]) * q, cam[2] + (to[2] - cam[2]) * q, cam[3] + ((Z.inside ? P.x * .6 : P.x) - cam[3]) * q, cam[4] + (P.z - cam[4]) * q];

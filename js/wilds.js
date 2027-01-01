@@ -140,7 +140,7 @@ const Wilds = typeof World !== 'undefined' && World ? (() => {
       if (L.F.sink && p.kind === 'move') p.y = on ? Math.min(p.y, g.y) : Math.min(p.y0, p.y + dt * 1.6);
       if (p.kind === 'crumble') { if (p.gone > 0) { p.gone -= dt; p.wear = 0; } else if (on || p.wear > 0) { p.wear = (p.wear || 0) + dt; if (p.wear > 1.3) { p.gone = 2.6; burst([p.x, p.y, p.z], 'stone', 18, 3, 1); } } } }
     if (g.g !== heard) { heard = g.g; const [a, b, c] = g.g.split('|'); L.coins.forEach((o, i) => { if (a[i] === '1') o.got = true; }); L.stars.forEach((o, i) => { if (b[i] === '1') o.got = true; }); L.cards.forEach((o, i) => { if (c[i] === '1') o.done = true; if (c[i] === '2' && o.f === undefined && g.up) { o.sp = g.up; o.f = 0; } }); }
-    P.pace = (P.pace || 0) + ((jump ? 0 : Math.hypot(mx, mz) / Math.max(dt, .001) / L.F.run) - (P.pace || 0)) * Math.min(1, dt * 7); return P.pace > .15 ? P.pace : 0;
+    return [0, 1, run.k][g.m];
   }
   function step(dt, asp, items, C, marks, now) {
     const P = L.me, eyes = Eyes.on && !ghost; if (eyes) Eyes.start(P); let wx = 0, wz = 0; if (busy) busy = Math.max(.001, busy - dt);

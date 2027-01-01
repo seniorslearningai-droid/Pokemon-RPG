@@ -17,6 +17,7 @@ const Watch = {
   },
   note(k, a) { if (B) { this.same(); if (k === 'put') this.puts[a[0]] = [a[1], a[2] || 1]; this.ring.push([++this.count, k, ...a.map(x => x ?? 0)]); if (this.ring.length > 9) this.ring.shift(); } },
   same() { if (this.b !== B) { this.b = B; this.battle++; this.ring = []; this.puts = {}; this.s = null; } },
+  moves: P => P.v > .4 ? P.run > .5 ? 2 : 1 : 0, // standing, walking or running
   state() { // what is on our screen, as small as possible
     const r = n => Math.round(n * 100) / 100, sp = team()[0].sp;
     if (B) {
@@ -25,8 +26,8 @@ const Watch = {
         me: u(s.team[s.active], B.team[s.active].mon, s.block, s.boost), foe: u(s.foes[s.foe], B.foes[s.foe].mon, s.foeBlock, s.foeBoost), t: s.team.map((x, i) => i === s.active ? 0 : [B.team[i].mon.sp, Math.round(x.hp), x.max]), f: s.foes.map(x => x.hp > 0 ? 1 : 0).join(''), fx: this.ring };
     }
     const L = place === 'wild' && Wilds?.level, P = L ? L.me : place === 'world' && World?.me;
-    if (L) { const turning = L.cards.find(c => c.f !== undefined && !c.done); return { k: 'wild', a: L.area, sd: L.seed, sp, x: r(P.x), y: r(P.y), z: r(P.z), yaw: r(P.yaw), t: r(L.t), on: P.on ? 1 : 0, g: [L.coins, L.stars].map(l => l.map(c => c.got ? 1 : 0).join('')).join('|') + '|' + L.cards.map(c => c.done ? 1 : c === turning ? 2 : 0).join(''), up: turning?.sp || '' }; }
-    return P ? { k: 'walk', a: S.area, i: S.pos?.in || 0, sp, x: r(P.x), z: r(P.z), yaw: r(P.yaw) } : { k: place === 'watch' ? 'watch' : 'away' };
+    if (L) { const turning = L.cards.find(c => c.f !== undefined && !c.done); return { k: 'wild', m: this.moves(P), a: L.area, sd: L.seed, sp, x: r(P.x), y: r(P.y), z: r(P.z), yaw: r(P.yaw), t: r(L.t), on: P.on ? 1 : 0, g: [L.coins, L.stars].map(l => l.map(c => c.got ? 1 : 0).join('')).join('|') + '|' + L.cards.map(c => c.done ? 1 : c === turning ? 2 : 0).join(''), up: turning?.sp || '' }; }
+    return P ? { k: 'walk', m: this.moves(P), a: S.area, i: S.pos?.in || 0, sp, x: r(P.x), z: r(P.z), yaw: r(P.yaw) } : { k: place === 'watch' ? 'watch' : 'away' };
   },
   send() {
     const o = Online; if (!this.by.size || !S || !o.live) return; const now = S.solo ? null : this.state(), text = now ? JSON.stringify(now) : '';
@@ -54,6 +55,7 @@ const Watch = {
   check(d) { // is this message something the game could have sent?
     const sp = x => Object.hasOwn(SPECIES, x), num = (...l) => l.every(n => Number.isFinite(n) && Math.abs(n) < 1e6), int = (...l) => l.every(n => Number.isInteger(n) && n >= 0 && n < 1e10);
     if (!d || typeof d !== 'object') return false; if (d.k === 'away' || d.k === 'watch') return true; if (!AREAS[d.a]) return false;
+    if (d.k === 'walk' || d.k === 'wild') d.m = [1, 2].includes(d.m) ? d.m : 0;
     if (d.k === 'walk') return sp(d.sp) && num(d.x, d.z, d.yaw) && int(d.i) && d.i <= gyms(AREAS[d.a]).length;
     if (d.k === 'wild') return sp(d.sp) && num(d.x, d.y, d.z, d.yaw, d.t) && int(d.sd) && /^[01]*\|[01]*\|[012]*$/.test(d.g) && (d.up === '' || sp(d.up));
     const unit = u => Array.isArray(u) && u.length === 9 && sp(u[0]) && int(...u.slice(1)) && u[3] > 0, put = p => p === undefined || (Array.isArray(p) && sp(p[0]) && num(p[1]) && p[1] > 0 && p[1] < 4);
@@ -80,7 +82,7 @@ const Watch = {
     if ($('#where').textContent !== where) $('#where').textContent = where;
   },
   now(w) { // where they were a moment ago, smoothly between two messages
-    const t = performance.now() - 260, b = w.buf; let i = b.length - 1; while (i > 0 && b[i].at > t) i--; const p = b[i], q = b[i + 1] || p, k = q === p ? 0 : Math.max(0, Math.min(1, (t - p.at) / (q.at - p.at)));
+    const t = performance.now() - 380, b = w.buf; let i = b.length - 1; while (i > 0 && b[i].at > t) i--; const p = b[i], q = b[i + 1] || p, k = q === p ? 0 : Math.max(0, Math.min(1, (t - p.at) / (q.at - p.at)));
     const jump = Math.hypot(q.x - p.x, q.z - p.z) > 8, mix = n => p[n] === undefined ? 0 : jump ? q[n] : p[n] + (q[n] - p[n]) * k; return { ...p, x: mix('x'), y: mix('y'), z: mix('z'), t: mix('t'), yaw: p.yaw };
   },
   field(w, d, key) { // the same stage as a real battle, without the cards
