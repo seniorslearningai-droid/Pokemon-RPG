@@ -339,6 +339,8 @@ const Stage = (() => {
     const out = {}; for (const k in marks) out[k] = R.project(marks[k]); scene.place?.(out, w, h);
   }
   S3.world = (el, o) => { tweens = []; bits = []; scene = { kind: 'world', el, ...o }; mount(el); };
+  // Takes one small picture with the game's own brush; the next frame paints over it.
+  S3.photo = (items, c, w, h) => { const W = canvas.width, H = canvas.height; canvas.width = w; canvas.height = h; R.draw(items, c); const url = canvas.toDataURL('image/jpeg', .85); canvas.width = W; canvas.height = H; return url; };
   S3.kit = { air, seaDisc, planet, R, put, lawn, peak, LIGHT, D, BIOME, actor, actorItem, shape, burst, disc };
   return S3;
 })();

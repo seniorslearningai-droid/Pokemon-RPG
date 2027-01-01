@@ -127,7 +127,7 @@ const World = (() => {
   const trot = (a, P) => { const w = (P.walk || 0) * 1.1, s = Math.abs(Math.sin(w)); a.off[1] = s * .2 * P.v; a.sq = 1 + (s - .5) * .08 * P.v; a.turn = Math.cos(w) * .07 * P.v; };
 
   // --- walking ---------------------------------------------------------------------------
-  const CUT = [0, 1, 0, 1.7]; let Z, P, F, cam, keys = new Set(), stick = null, goal = null, near = null, tags = [], api = {}, stuck = 0, tall = 0, next = 6, seas = {}, el;
+  const SEA_RINGS = [0, 8, 16, 24, 27, 30, 33, 36, 40, 45, 50, 57, 64, 90], CUT = [0, 1, 0, 1.7]; let Z, P, F, cam, keys = new Set(), stick = null, goal = null, near = null, tags = [], api = {}, stuck = 0, tall = 0, next = 6, seas = {}, el;
   const paused = () => !api.free(), ang = (a, b) => { let d = (b - a) % 6.283; if (d > 3.1416) d -= 6.283; if (d < -3.1416) d += 6.283; return d; };
   function collide(x, z) {
     for (const o of Z.solid) {
@@ -202,11 +202,20 @@ const World = (() => {
   addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (!P || !el?.isConnected || paused() || /INPUT/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return; if (DIR[k]) { keys.add(k); e.preventDefault(); } if ((k === 'e' || ((k === ' ' || k === 'enter') && !/BUTTON/.test(e.target.tagName))) && near && !e.repeat) { e.preventDefault(); api.use(near); } });
   addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => { keys.clear(); stick = null; });
 
+  // A small picture of a player ({ area, inside, x, z, yaw, sp }) and everyone near them, in any world
+  function photo(o, near) {
+    const z = zone(o.area, o.inside), items = [], id = z.a.id; if (z.sea) items.push({ mesh: seas[id] ||= seaDisc(id, SEA_RINGS, -.75), m: ID, noShadow: true });
+    for (const c of z.chunks) if (z.inside || (Math.hypot(c.x - o.x, c.z - o.z + 6) < 40 && c.z < o.z + 16)) items.push({ mesh: c.mesh, m: ID, noShadow: !!c.low });
+    for (const n of z.ents) if (n.folk) human(items, n.folk, n.x, n.y || 0, n.z, n.yaw, 0, 0, n.size || 1);
+    for (const p of [o, ...near]) items.push(actorItem(actor(p.sp, [p.x, 0, p.z], p.yaw, .74)));
+    return Stage.photo(items, { eye: z.inside ? [o.x, 3.4, o.z + 4.8] : [o.x, 3.5, o.z + 5.2], at: [o.x, 1.1, o.z - .6], fov: .82, R: 15, cut: [o.x, 1, o.z, 1.7], fog: z.inside ? [40, 80] : [26, 58], light: LIGHT[z.inside ? 'hall' : id], sky: z.inside ? undefined : z.a.sky.map(hex), fogCol: hex(z.sky[1]) }, 320, 200);
+  }
+
   return {
-    kit: { trot, ang },
+    photo, kit: { trot, ang },
     enter(node, i, hooks, at) {
       el = node; api = hooks; mates.clear(); keys.clear(); stick = null; goal = null; near = null; cam = null; const p = S.pos, inside = at === 'gym' || (!at && !!p?.in); Z = zone(i, inside);
-      seas[Z.a.id] ||= seaDisc(Z.a.id, [0, 8, 16, 24, 27, 30, 33, 36, 40, 45, 50, 57, 64, 90], -.75);
+      seas[Z.a.id] ||= seaDisc(Z.a.id, SEA_RINGS, -.75);
       const from = at === 'east' ? Z.east : at === 'door' ? Z.door : !at && p ? [p.x, p.z, P?.yaw ?? 0] : Z.start; P = { x: from[0], z: from[1], yaw: from[2], walk: 0, v: 0 }; if (!Z.ok(P.x, P.z)) [P.x, P.z] = Z.start;
       const lead = api.lead(); F = lead && actor(lead, [P.x, 0, P.z], P.yaw, .74); pointers();
       Stage.world(el, { step, cut: CUT, light: LIGHT[Z.inside ? 'hall' : Z.a.id], sky: !Z.inside && Z.a.sky.map(hex), fogCol: hex(Z.sky[1]), place: api.place }); return Z;
