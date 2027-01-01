@@ -155,10 +155,10 @@ const World = (() => {
     const dx = e.clientX - s.x, dy = e.clientY - s.y, l = Math.hypot(dx, dy), m = Math.max(30, l), k = Math.max(1, l / 55), fast = l > 62; if (l > 14) s.on = true;
     s.dx = dx / m; s.dy = dy / m; s.at = [s.x, s.y, dx / k, dy / k, fast]; return fast;
   }
-  function wish() {
-    let x = 0, z = 0; for (const k of keys) { x += DIR[k][0]; z += DIR[k][1]; } if (stick?.on) { x = stick.dx; z = stick.dy; }
-    if (x || z) { goal = null; const l = Math.hypot(x, z); return l > 1 ? [x / l, z / l] : [x, z]; }
-    if (goal) { const dx = goal[0] - P.x, dz = goal[1] - P.z, l = Math.hypot(dx, dz); if (l < .25) { goal = null; return [0, 0]; } return [dx / l, dz / l]; }
+  function wish(dt) {
+    let x = 0, z = 0; for (const k of keys) { x += DIR[k][0]; z += DIR[k][1]; } if (stick?.on && !stick.look) { x = stick.dx; z = stick.dy; }
+    if (x || z) { goal = null; if (Eyes.on) [x, z] = Eyes.steer(x, z, dt); const l = Math.hypot(x, z); return l > 1 ? [x / l, z / l] : [x, z]; }
+    if (goal) { const dx = goal[0] - P.x, dz = goal[1] - P.z, l = Math.hypot(dx, dz); if (l < .25) { goal = null; return [0, 0]; } if (Eyes.on) Eyes.yaw += ang(Eyes.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 5); return [dx / l, dz / l]; }
     return [0, 0];
   }
   function pad(dt, wx, wz, sp) { // one small step
@@ -177,23 +177,23 @@ const World = (() => {
   }
   function step(dt, asp, items, C, marks, now, real = dt) {
     const calmly = paused(), sp = 6.4 * (run.on ? run.k : 1); if (calmly) { keys.clear(); goal = null; }
-    let wx = 0, wz = 0; for (let left = dt; left > 0; left -= .034) { [wx, wz] = calmly ? [0, 0] : wish(); pad(Math.min(left, .034), wx, wz, sp); } // small steps, so a slow phone walks as fast as a quick one
+    const eyes = Eyes.on && !ghost; if (eyes) Eyes.start(P); let wx = 0, wz = 0; for (let left = dt; left > 0; left -= .034) { [wx, wz] = calmly ? [0, 0] : wish(Math.min(left, .034)); pad(Math.min(left, .034), wx, wz, sp); } if (eyes) P.yaw = Eyes.yaw; // small steps, so a slow phone walks as fast as a quick one
     if (ghost) shadow(dt); gallop(P, ghost ? P.pace > 8 : run.on && (wx || wz), dt); const pos = [P.x, near?.kind === 'boss' && Z.inside && P.z < -6.4 ? .33 : 0, P.z];
     // camera follows from above and behind
     const far = asp < 1 ? 1.45 : 1, to = Z.inside ? [P.x * .6, 7.2 * far, P.z + 8.8 * far] : P.z < -21.5 && Math.abs(P.x) < Z.yard + 1.5 ? [P.x, 15.5, P.z + 3.4] : [P.x, 7.4 * far, P.z + 9.6 * far]; if (!cam) cam = [...to, P.x, P.z]; const q = Math.min(1, dt * 5);
     cam = [cam[0] + (to[0] - cam[0]) * q, cam[1] + (to[1] - cam[1]) * q, cam[2] + (to[2] - cam[2]) * q, cam[3] + ((Z.inside ? P.x * .6 : P.x) - cam[3]) * q, cam[4] + (P.z - cam[4]) * q];
-    C.eye = [cam[0], cam[1], cam[2]]; C.at = [cam[3], 1.1, cam[4] - 1.6]; C.fov = .82; C.R = 15; CUT[0] = P.x; CUT[2] = P.z; C.fog = Z.inside ? [40, 80] : [26, 58]; Z.view = { eye: C.eye, at: C.at, asp };
-    const see = Z.inside ? 99 : C.lite ? 30 : 40; if (C.lite && !Z.inside) C.fog = [20, 36]; for (const c of Z.chunks) { const d = Math.hypot(c.x - P.x, c.z - P.z + 6); if (d < see && c.z < P.z + 16) items.push({ mesh: c.mesh, m: ID, noShadow: c.low || d > (C.lite ? 9 : 24) }); }
+    C.eye = [cam[0], cam[1], cam[2]]; C.at = [cam[3], 1.1, cam[4] - 1.6]; C.fov = .82; C.R = 15; CUT[0] = P.x; CUT[2] = P.z; CUT[3] = eyes ? 0 : 1.7; C.fog = Z.inside ? [40, 80] : [26, 58]; if (eyes) Eyes.see(C, pos, asp, dt, -.08, 0); Z.view = { eye: C.eye, at: C.at, asp, fov: C.fov };
+    const see = Z.inside ? 99 : eyes ? (C.lite ? 42 : 64) : C.lite ? 30 : 40; if (C.lite && !Z.inside) C.fog = [20, 36]; for (const c of Z.chunks) { const d = Math.hypot(c.x - P.x, c.z - P.z + (eyes ? 0 : 6)); if (d < see && (eyes ? d < 16 || (c.x - P.x) * Math.sin(P.yaw) + (c.z - P.z) * Math.cos(P.yaw) > -8 : c.z < P.z + 16)) items.push({ mesh: c.mesh, m: ID, noShadow: c.low || d > (C.lite ? 9 : 24) }); }
     if (Z.sea) { air(Z.a.id, [P.x, .2, P.z], dt); items.push({ mesh: seas[Z.a.id], m: ID, noShadow: true }); } if (Z.bar && api.locked()) items.push({ mesh: Z.bar, m: ID });
     // you are your lead creature
-    if (F) { F.pos = pos; F.yaw = P.yaw; trot(F, P); items.push(actorItem(F)); }
+    if (F) { F.pos = pos; F.yaw = P.yaw; trot(F, P); if (!eyes) items.push(actorItem(F)); }
     others(real, items, marks); // they keep moving while we are paused
     let best = null, bd = 99; Z.ents.forEach((n, k) => {
       const st = api.state(n); n.gone = st.gone; if (n.gone) return; const d = Math.hypot(n.x - P.x, n.z - P.z), h = n.tall || 2.3;
       if (n.folk) { const face = d < 5 ? Math.atan2(P.x - n.x, P.z - n.z) : n.yaw; n.now = (n.now ?? n.yaw) + ang(n.now ?? n.yaw, face) * Math.min(1, dt * 5); human(items, n.folk, n.x, n.y || 0, n.z, n.now, now * .1, 0, n.size || 1); }
       if (n.kind === 'lantern' && st.lit) for (const [r, al] of [[.17, 1], [.42 + Math.sin(now * 3 + n.n) * .03, .28]]) items.push({ mesh: shape('orb'), m: M4.trs([n.x, n.h + .27, n.z], 0, [r, r, r]), tint: [.86, .93, 1, 1], a: al, noShadow: true });
       if (n.kind === 'dial') { const t = performance.now(), gap = Math.min(1, (t - (n.seen || t)) / 1000); n.seen = t; n.still = d < 1.9 && !calmly && P.v < .05 ? (n.still || 0) + gap : 0; if (d < 1.9) api.dial(n.still); }
-      if (n.kind === 'giant') { if (!n.actor || n.actor.sp !== st.sp) { n.actor = actor(st.sp, [n.x, 0, n.z], n.x > 0 ? -.5 : .5, st.size || 1.75); } n.name = st.name; n.verb = st.verb; if (d < 26) items.push(actorItem(n.actor)); }
+      if (n.kind === 'giant') { if (!n.actor || n.actor.sp !== st.sp) { n.actor = actor(st.sp, [n.x, 0, n.z], n.x > 0 ? -.5 : .5, st.size || 1.75); } n.name = st.name; n.verb = st.verb; if (d < (eyes ? 50 : 26)) items.push(actorItem(n.actor)); }
       if (st.mark && d < 24) { const y = (n.kind === 'giant' ? 5.4 : h + .75) + Math.sin(now * 3 + k) * .12; items.push({ mesh: shape('charm'), m: M4.trs([n.x, y, n.z], now * 1.5, [.6, .75, .6]), tint: [...hex(st.mark), .75], noShadow: true }); }
       if (d < (n.kind === 'giant' ? 13 : 9.5)) marks[k] = [n.x, (n.kind === 'giant' ? 4.8 : h) + (n.y || 0), n.z]; if (d < (n.reach || 2.3) && d < bd) { bd = d; best = n; }
     });
@@ -220,12 +220,12 @@ const World = (() => {
     }
   }
   function tapTo(px, py) { // screen point to ground
-    const v = Z.view, r = el.getBoundingClientRect(), nx = ((px - r.left) / r.width * 2 - 1) * Math.tan(.41) * v.asp, ny = (1 - (py - r.top) / r.height * 2) * Math.tan(.41), f = V.norm(V.sub(v.at, v.eye)), rt = V.norm(V.cross(f, [0, 1, 0])), u = V.cross(rt, f), d = V.add(f, V.add(V.mul(rt, nx), V.mul(u, ny)));
+    const v = Z.view, r = el.getBoundingClientRect(), nx = ((px - r.left) / r.width * 2 - 1) * Math.tan(v.fov / 2) * v.asp, ny = (1 - (py - r.top) / r.height * 2) * Math.tan(v.fov / 2), f = V.norm(V.sub(v.at, v.eye)), rt = V.norm(V.cross(f, [0, 1, 0])), u = V.cross(rt, f), d = V.add(f, V.add(V.mul(rt, nx), V.mul(u, ny)));
     if (d[1] > -.05) return; const t = -v.eye[1] / d[1]; goal = [v.eye[0] + d[0] * t, v.eye[2] + d[2] * t]; stuck = 0;
   }
   function pointers() {
     el.onpointerdown = e => { if (paused()) return; stick = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }; el.setPointerCapture(e.pointerId); };
-    el.onpointermove = e => { if (!stick || e.pointerId !== stick.id) return; run.on = steer(stick, e) || e.shiftKey; api.stick(stick.on && stick.at); };
+    el.onpointermove = e => { if (!stick || e.pointerId !== stick.id || Eyes.drag(stick, e)) return; run.on = steer(stick, e) || e.shiftKey; api.stick(stick.on && stick.at); };
     el.onpointerup = e => { if (stick && !stick.on) tapTo(e.clientX, e.clientY); stick = null; run.on = e.shiftKey; api.stick(null); }; el.onpointercancel = () => { stick = null; run.on = false; api.stick(null); };
   }
   addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (!P || !el?.isConnected || paused() || /INPUT/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return; if (DIR[k]) { keys.add(k); e.preventDefault(); } if ((k === 'e' || ((k === ' ' || k === 'enter') && !/BUTTON/.test(e.target.tagName))) && near && !e.repeat) { e.preventDefault(); api.use(near); } });
@@ -253,7 +253,7 @@ const World = (() => {
       ghost = null; el = node; api = hooks; mates.clear(); keys.clear(); stick = null; goal = null; near = null; cam = null; const p = S.pos, inside = /^gym/.test(at) ? +at.slice(3) || 1 : at ? 0 : Math.min(gyms(AREAS[i]).length, +(p?.in || 0)); Z = zone(i, inside);
       seas[Z.a.id] ||= seaDisc(Z.a.id, SEA_RINGS, -.75);
       const from = at === 'east' ? Z.east : /^door/.test(at) ? Z.doors[(+at.slice(4) || 1) - 1] : !at && p ? [p.x, p.z, P?.yaw ?? 0] : Z.start; P = { x: from[0], z: from[1], yaw: from[2], walk: 0, v: 0 }; if (!Z.ok(P.x, P.z)) [P.x, P.z] = Z.start;
-      const lead = api.lead(); F = lead && actor(lead, [P.x, 0, P.z], P.yaw, .74); pointers();
+      Eyes.reset(); const lead = api.lead(); F = lead && actor(lead, [P.x, 0, P.z], P.yaw, .74); pointers();
       Stage.world(el, { step, cut: CUT, light: LIGHT[Z.inside ? 'hall' : Z.a.id], sky: !Z.inside && Z.a.sky.map(hex), fogCol: hex(Z.sky[1]), place: api.place }); return Z;
     },
     use: () => near && api.use(near), get mates() { return mates; }, get zone() { return Z; }, get me() { return P; }, go: (x, z) => { goal = [x, z]; },

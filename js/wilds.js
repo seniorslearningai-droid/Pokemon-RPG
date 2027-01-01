@@ -128,7 +128,7 @@ const Wilds = typeof World !== 'undefined' && World ? (() => {
   addEventListener('keyup', e => { keys.delete(e.key.toLowerCase()); run.on = e.shiftKey; }); addEventListener('keydown', e => { run.on = e.shiftKey; }); addEventListener('blur', () => { keys.clear(); stick = null; run.on = false; });
   function pointers() { // drag to run, tap to jump
     el.onpointerdown = e => { if (!live()) return; if (stick) { hop = true; return; } stick = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }; el.setPointerCapture(e.pointerId); };
-    el.onpointermove = e => { if (!stick || e.pointerId !== stick.id) return; run.on = steer(stick, e) || e.shiftKey; api.stick(stick.on && stick.at); };
+    el.onpointermove = e => { if (!stick || e.pointerId !== stick.id || Eyes.drag(stick, e)) return; run.on = steer(stick, e) || e.shiftKey; api.stick(stick.on && stick.at); };
     el.onpointerup = e => { if (!stick || e.pointerId !== stick.id) return; if (!stick.on) hop = true; stick = null; run.on = e.shiftKey; api.stick(null); }; el.onpointercancel = () => { stick = null; run.on = false; api.stick(null); };
   }
 
@@ -143,16 +143,17 @@ const Wilds = typeof World !== 'undefined' && World ? (() => {
     P.pace = (P.pace || 0) + ((jump ? 0 : Math.hypot(mx, mz) / Math.max(dt, .001) / L.F.run) - (P.pace || 0)) * Math.min(1, dt * 7); return P.pace > .15 ? P.pace : 0;
   }
   function step(dt, asp, items, C, marks, now) {
-    const P = L.me; let wx = 0, wz = 0; if (busy) busy = Math.max(.001, busy - dt);
-    if (live()) { for (const k of keys) { wx += DIR[k][0]; wz += DIR[k][1]; } if (stick?.on) { wx = stick.dx; wz = stick.dy; } const l = Math.hypot(wx, wz); if (l > 1) { wx /= l; wz /= l; } if (run.on) { wx *= run.k; wz *= run.k; } } else { keys.clear(); hop = false; }
+    const P = L.me, eyes = Eyes.on && !ghost; if (eyes) Eyes.start(P); let wx = 0, wz = 0; if (busy) busy = Math.max(.001, busy - dt);
+    if (live()) { for (const k of keys) { wx += DIR[k][0]; wz += DIR[k][1]; } if (stick?.on && !stick.look) { wx = stick.dx; wz = stick.dy; } if (eyes) [wx, wz] = Eyes.steer(wx, wz, dt); const l = Math.hypot(wx, wz); if (l > 1) { wx /= l; wz /= l; } if (run.on) { wx *= run.k; wz *= run.k; } } else { keys.clear(); hop = false; }
     // small fixed ticks keep jumps the same on every machine
     if (!ghost) for (let left = dt; left > 0; left -= 1 / 60) { const ev = WildPlan.move(L, wx, wz, hop, Math.min(left, 1 / 60)); hop = false; if (ev === 'jump') { api.sound('flip'); squash = -.18; burst([P.x, P.y + .1, P.z], 'plain', 5, 1.6, .8); } if (ev === 'bounce') { api.sound('shake'); squash = -.3; burst([P.x, P.y + .1, P.z], 'gold', 12, 3, 2); } if (ev === 'crumble') { api.sound('hit'); const p = L.plats.find(p => p.gone > 2.5); if (p) burst([p.x, p.y, p.z], 'stone', 18, 3, 1); } if (ev === 'land') { squash = .2; burst([P.x, P.y + .1, P.z], 'plain', 6, 2, .7); } if (ev === 'fall') { cam = null; api.sound('lose'); api.note('Careful! Back to the last island.'); } }
     const pace = ghost ? shadow(dt) : Math.hypot(wx, wz), fast = ghost ? pace > 1.2 : run.on; gallop(P, fast && pace, dt); if (pace) { if (!ghost) P.yaw += ang(P.yaw, Math.atan2(wx, wz)) * Math.min(1, dt * 13); P.walk = (P.walk || 0) + pace * dt * 16; if (fast && P.on && Math.random() < dt * 14) burst([P.x, P.y + .1, P.z], 'plain', 1, .8, .7); } P.v = Math.max(0, Math.min(1, (P.v || 0) + (pace ? 8 : -8) * dt)); squash += (0 - squash) * Math.min(1, dt * 9);
+    if (eyes) P.yaw = Eyes.yaw;
     // camera
     const k = asp < 1 ? 1.4 : 1, floor = P.on ? P.y : Math.min(P.y, (P.safe.y + P.y) / 2 + 1); if (!cam) cam = [P.x, floor, P.z]; const q = Math.min(1, dt * 5.5); cam = [cam[0] + (P.x - cam[0]) * q, cam[1] + (floor - cam[1]) * Math.min(1, dt * 3.5), cam[2] + (P.z - cam[2]) * q];
-    C.eye = [cam[0], cam[1] + 5.1 * k, cam[2] + 8.4 * k]; C.at = [cam[0], cam[1] + .9, cam[2] - 2.4]; C.fov = .92; C.R = 17; C.fog = [46, 135]; CUT[0] = P.x; CUT[1] = P.y + 1; CUT[2] = P.z;
+    C.eye = [cam[0], cam[1] + 5.1 * k, cam[2] + 8.4 * k]; C.at = [cam[0], cam[1] + .9, cam[2] - 2.4]; C.fov = .92; C.R = 17; C.fog = [46, 135]; CUT[0] = P.x; CUT[1] = P.y + 1; CUT[2] = P.z; CUT[3] = eyes ? 0 : 1.4; if (eyes) Eyes.see(C, [P.x, P.y, P.z], asp, dt, P.on ? -.22 : -.42, busy ? 1.9 : 0);
     const sink = -13; items.push({ mesh: L.sea, m: M4.trs([L.mid[0], sink, L.mid[1]], 0, [1, 1, 1]), noShadow: true }, { mesh: L.far, m: M4.trs([0, sink, 0], 0, [1, 1, 1]), noShadow: true });
-    const faint = []; for (const p of L.plats) if (p.z < P.z + 14 && Math.hypot(p.x - P.x, p.z - P.z) < (C.lite ? 40 : 62)) { const press = p.kind === 'bounce' && Math.hypot(p.x - P.x, p.z - P.z) < 1.5 && P.y - p.y < 1.2 && P.vy > 8 ? .82 : 1; const on = WildPlan.glow(L, p), soon = on && !WildPlan.glow(L, p, .9), fall = p.gone > 0 ? 2.6 - p.gone : 0; if (fall > 1.2) continue; // it has dropped out of sight
+    const faint = []; for (const p of L.plats) if ((eyes || p.z < P.z + 14) && Math.hypot(p.x - P.x, p.z - P.z) < (C.lite ? 40 : 62)) { const press = p.kind === 'bounce' && Math.hypot(p.x - P.x, p.z - P.z) < 1.5 && P.y - p.y < 1.2 && P.vy > 8 ? .82 : 1; const on = WildPlan.glow(L, p), soon = on && !WildPlan.glow(L, p, .9), fall = p.gone > 0 ? 2.6 - p.gone : 0; if (fall > 1.2) continue; // it has dropped out of sight
       const x = p.x + p.dx + (p.wear > .2 ? Math.sin(now * 46) * .05 : 0), it = { mesh: p.mesh, m: M4.trs([x, p.y - fall * fall * 9, p.z], 0, [1, press, 1]), noShadow: !on || Math.hypot(p.x - P.x, p.z - P.z) > (C.lite ? 9 : 20) }; if (p.kind !== 'crumble' && (!on || soon)) { it.a = on ? .6 + .4 * Math.sin(now * 16) : .2; faint.push(it); } else items.push(it); }
     items.push(...faint);
     const G = L.goal; items.push({ mesh: L.gate, m: M4.trs([G.x, G.y, G.z], 0, [1, 1, 1]) });
@@ -161,12 +162,12 @@ const Wilds = typeof World !== 'undefined' && World ? (() => {
     if (under && P.y - under.y > .15) { const s = Math.max(.22, .46 - (P.y - under.y) * .05); items.push({ mesh: shape('orb'), m: M4.trs([P.x, under.y + .03, P.z], 0, [s, .02, s]), tint: [.05, .06, .1, 1], a: .45, noShadow: true }); }
     air(area.id, [P.x, P.y, P.z], dt);
     // you are your lead creature
-    hero.pos = [P.x, P.y, P.z]; hero.yaw = P.yaw; if (P.on) trot(hero, P); else { hero.off[1] = 0; hero.turn = 0; hero.sq = 1; hero.gait = 0; hero.stride = 1; /* legs apart in mid-air */ } hero.sq *= 1 - squash; items.push(actorItem(hero));
+    hero.pos = [P.x, P.y, P.z]; hero.yaw = P.yaw; if (P.on) trot(hero, P); else { hero.off[1] = 0; hero.turn = 0; hero.sq = 1; hero.gait = 0; hero.stride = 1; /* legs apart in mid-air */ } hero.sq *= 1 - squash; if (!eyes) items.push(actorItem(hero));
     const close = (o, r, h = 1.7) => Math.hypot(o.x - P.x, o.z - P.z) < r && Math.abs(o.y - P.y - .5) < h;
     for (const c of L.coins) if (!c.got) { if (Math.abs(c.z - P.z) < 45) items.push({ mesh: shape('coin'), m: M4.trs([c.x, c.y + Math.sin(now * 3 + c.x) * .07, c.z], now * 3 + c.z, [1, 1, 1]) }); if (close(c, .85, 1.4)) { c.got = true; burst([c.x, c.y, c.z], 'gold', 8, 2, 2); api.coin(); } }
     for (const c of L.stars) if (!c.got) { const t = CHARMS[c.k]; items.push({ mesh: shape('star'), m: M4.trs([c.x, c.y + Math.sin(now * 2.4) * .12, c.z], now * 1.8, [.95, .95, .95]), tint: [...hex(t.c), .8] }); if (close(c, 1.1)) { c.got = true; burst([c.x, c.y, c.z], 'spark', 18, 3, 2.5); api.star(c.k); } }
     for (const c of L.cards) if (!c.done) {
-      if (c.f === undefined) { if (Math.abs(c.z - P.z) < 50) items.push({ mesh: shape('back'), m: M4.trs([c.x, c.y + .28 + Math.sin(now * 2 + c.x) * .08, c.z], Math.sin(now * .9 + c.z) * .5, [.58, .58, .58]) }); if (Math.random() < dt * 3) burst([c.x, c.y + 1, c.z], 'gold', 1, 1.2, 1); if (P.on && close(c, 1.15) && live()) { c.f = 0; busy = 9; api.sound('flip'); P.yaw = Math.atan2(c.x - P.x, c.z - P.z); } }
+      if (c.f === undefined) { if (Math.abs(c.z - P.z) < 50) items.push({ mesh: shape('back'), m: M4.trs([c.x, c.y + .28 + Math.sin(now * 2 + c.x) * .08, c.z], Math.sin(now * .9 + c.z) * .5, [.58, .58, .58]) }); if (Math.random() < dt * 3) burst([c.x, c.y + 1, c.z], 'gold', 1, 1.2, 1); if (P.on && close(c, 1.15) && live()) { c.f = 0; busy = 9; api.sound('flip'); P.yaw = Math.atan2(c.x - P.x, c.z - P.z); if (eyes) { Eyes.yaw = P.yaw; Eyes.pitch = 0; } } }
       else { c.f += dt; const f = Math.min(1, c.f / .7), s = .58 * (1 - Math.max(0, f - .6) * 2.45);
         if (f < 1) items.push({ mesh: shape('back'), m: M4.trs([c.x, c.y + .28 + Math.sin(f * 3.14) * .8, c.z], f * 12, [s, s, s]) });
         else { if (!c.actor) { c.actor = actor(c.sp, [c.x, c.y, c.z], Math.atan2(P.x - c.x, P.z - c.z), .8); burst([c.x, c.y + .9, c.z], SPECIES[c.sp].type, 26, 3.4, 3); api.sound('caught'); api.note(`It’s a wild ${SPECIES[c.sp].name}!`); } c.actor.k = Math.min(1, (c.f - .7) / .3 + .01); c.actor.off[1] = Math.abs(Math.sin((c.f - .7) * 7)) * .35; items.push(actorItem(c.actor)); if (c.f > 1.9 && !c.sent) { c.sent = true; api.meet(c); } } }
@@ -184,7 +185,7 @@ const Wilds = typeof World !== 'undefined' && World ? (() => {
     },
     enter(node, level, hooks) {
       ghost = null; el = node; api = hooks; if (L !== level) free(); L = level; soon = null; area = AREAS[L.area]; keys.clear(); stick = null; hop = false; cam = null; busy = 0; squash = 0; if (!L.far) draw3D(area.id);
-      const P = L.me; L.goal.y = L.path.at(-1).y; P.v = 0; hero = actor(api.lead(), [P.x, P.y, P.z], P.yaw, .74); pointers();
+      const P = L.me; L.goal.y = L.path.at(-1).y; P.v = 0; hero = actor(api.lead(), [P.x, P.y, P.z], P.yaw, .74); Eyes.reset(); pointers();
       Stage.world(el, { step, cut: CUT, light: LIGHT[area.id], sky: area.sky.map(hex), fogCol: hex(area.sky[1]), place: () => {} });
     },
     jump: () => { if (live()) hop = true; }, leave: () => { free(); L = soon = null; }, get level() { return soon || L; },

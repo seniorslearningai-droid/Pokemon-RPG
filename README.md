@@ -5,7 +5,7 @@ An original 3D creature card RPG that runs in the browser. Its creatures are cal
 **To play:** visit https://seniorslearningai-droid.github.io/Pokemon-RPG/ or open `index.html` in a browser. There is nothing to install. Your progress saves on that device and browser.
 
 ## Exploring
-- You play as your lead Foldling. Walk with the arrow keys or WASD, or tap where you want to go, and hold Shift to run. On a phone, drag to walk and drag further to run. `E` talks and enters.
+- You play as your lead Foldling. Walk with the arrow keys or WASD, or tap where you want to go, and hold Shift to run. On a phone, drag to walk and drag further to run. `E` talks and enters. `V` or the 1st person button switches to seeing through your Foldling's eyes.
 - **Explore the wild** opens a jumping level of floating islands, new every time. Every world has its own course and twist, from crumbling caves and lifts to slippery ice, ghost lanterns and sinking lava stones. Run, double-jump (Space, or tap), bounce on mushrooms, turn over the four face-down cards to meet wild Foldlings, and reach the glowing gate for a prize.
 - Three worlds lie beyond the Crown, and each changes how you jump: swim upward in Coral Deep, hop off sinking stones in Cinder Caldera, and leap wide gaps in low gravity on Starfall Isles.
 - Wild Foldlings also hide in tall grass and are dealt as three face-down cards. Trainers duel you, and a giant boss guards a clearing in every area but Crown Summit.

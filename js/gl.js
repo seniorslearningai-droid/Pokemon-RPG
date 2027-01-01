@@ -235,5 +235,5 @@ class Renderer {
     if (sky) { const q = this.su, z = V.norm(V.sub(eye, at)), x = V.norm(V.cross([0, 1, 0], z)), y = V.cross(z, x), t = Math.tan(fov / 2); g.useProgram(this.sp); g.disable(g.DEPTH_TEST); g.bindVertexArray(this.none); g.uniform3fv(q.X, V.mul(x, t * w / h)); g.uniform3fv(q.Y, V.mul(y, t)); g.uniform3fv(q.Z, z); g.uniform3fv(q.S, this.sun); g.uniform3fv(q.top, sky[0]); g.uniform3fv(q.low, fogCol); g.uniform1f(q.T, time); g.uniform1i(q.nz, 1); g.drawArrays(g.TRIANGLES, 0, 3); g.enable(g.DEPTH_TEST); g.useProgram(this.p); }
     g.uniformMatrix4fv(u.VP, false, VP); g.uniform4fv(u.cut, cut); pass(false);
   }
-  project(p) { const m = this.VP; if (!m) return null; const f = r => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r], w = f(3); return [(f(0) / w * .5 + .5) * 100, (.5 - f(1) / w * .5) * 100]; }
+  project(p) { const m = this.VP; if (!m) return null; const f = r => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r], w = f(3); return w < .1 ? null : [(f(0) / w * .5 + .5) * 100, (.5 - f(1) / w * .5) * 100]; }
 }

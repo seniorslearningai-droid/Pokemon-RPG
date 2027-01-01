@@ -85,6 +85,8 @@ const stars = n => n ? `<span class="stars" title="Bond ${n}">${'★'.repeat(n)}
 const canFull = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled), isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
 const fullText = () => { const on = isFull(), tx = on ? 'Exit full screen' : 'Full screen'; return `<svg viewBox="0 0 16 16" role="img" aria-label="${tx}"><path d="${on ? 'M6 1v5H1M10 1v5h5M6 15v-5H1M10 15v-5h5' : 'M1 6V1h5M10 1h5v5M1 10v5h5M10 15h5v-5'}" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>${tx}</span>`; };
 const fullBtn = () => canFull ? btn('full', fullText()) : '';
+const eyesText = () => { const tx = S.eyes ? '3rd person' : '1st person'; return `<svg viewBox="0 0 16 16" role="img" aria-label="${tx}"><path d="M1 8c3.5-5.5 10.5-5.5 14 0-3.5 5.5-10.5 5.5-14 0z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8" cy="8" r="2.4" fill="currentColor"/></svg><span>${tx}</span>`; };
+const eyesBtn = () => World ? btn('eyes', eyesText()) : '';
 const pauseBtn = (cls = '') => btn('pause', '<svg viewBox="0 0 16 16" role="img" aria-label="Pause"><path d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z" fill="currentColor"/></svg><span>Pause</span>', cls);
 const soundText = () => { const tx = S.sound ? 'Sound on' : 'Sound off'; return `<i role="img" aria-label="${tx}">${S.sound ? '🔊' : '🔇'}</i><span>${tx}</span>`; };
 const charmIcon = k => `<i class="${CHARMS[k].star ? 'star' : 'charm'}" style="--c:${CHARMS[k].c}"></i>`;
@@ -179,7 +181,7 @@ function starter3() {
   $('#go').onsubmit = ev => { ev.preventDefault(); if (!sel) return; newGame($('#nm').value.trim() || 'Robin', sel); sfx('caught'); home(); help(); };
 }
 function help() {
-  modal(`<h2>How to play</h2><ul class="help">${World ? '<li><b>Walk</b> with the arrow keys or WASD, or tap where you want to go. Hold Shift to run. On a phone, drag to walk and drag further to run. Press E or the red button to talk and enter places.</li><li><b>Explore the wild</b> is a jumping level. Find the face-down cards, turn them over to meet wild Foldlings, and reach the glowing gate for a star. Jump with Space, twice to go higher.</li><li><b>Tall grass</b> hides wild Foldlings. <b>Trainers</b> with a gold gem want a duel. A red gem marks a <b>boss</b>.</li><li><b>Stars</b> catch Foldlings. Walk into one to pick it up. Dim Stars lie near the paths; Bright, Comet and Wonder Stars are harder to find and catch far better. A Wonder Star never misses.</li>' : ''}
+  modal(`<h2>How to play</h2><ul class="help">${World ? '<li><b>Walk</b> with the arrow keys or WASD, or tap where you want to go. Hold Shift to run. On a phone, drag to walk and drag further to run. Press E or the red button to talk and enter places.</li><li><b>1st person</b> (or V) lets you see through your Foldling’s eyes. Left and right turn you, and dragging with the mouse looks around.</li><li><b>Explore the wild</b> is a jumping level. Find the face-down cards, turn them over to meet wild Foldlings, and reach the glowing gate for a star. Jump with Space, twice to go higher.</li><li><b>Tall grass</b> hides wild Foldlings. <b>Trainers</b> with a gold gem want a duel. A red gem marks a <b>boss</b>.</li><li><b>Stars</b> catch Foldlings. Walk into one to pick it up. Dim Stars lie near the paths; Bright, Comet and Wonder Stars are harder to find and catch far better. A Wonder Star never misses.</li>' : ''}
     <li><b>Your deck is your team.</b> Up to 3 Foldlings each add their own move cards. Trainer cards join in too.</li>
     <li><b>You get 3 energy a turn.</b> Spend it on cards, then end your turn. The foe’s next move is always shown.</li>
     <li><b>Play a teammate’s card to swap them in.</b> The first swap each turn is free, later swaps cost 1 extra.</li>
@@ -199,7 +201,7 @@ acts.close = closeModal; acts.help = help;
 function topbar() {
   return `<header class="top">${Players.button()}<b class="who">${esc(S.name)}</b><span class="badges">${AREAS.flatMap(gyms).map(g => `<i class="${beaten(g) ? 'got' : ''}" title="${g.leader.badge}">${g.leader.icon}</i>`).join('')}</span>
     <span class="purse">🪙 ${S.coins}</span><span class="purse">${Object.keys(CHARMS).filter(k => S.charms[k] || k === 'paper').map(k => `<span title="${CHARMS[k].name}">${charmIcon(k)}${S.charms[k]}</span>`).join(' ')}</span>
-    <nav>${pauseBtn()}${place === 'world' ? btn('map', 'Map') : ''}${btn('binder', 'Cards')}${place === 'world' ? '' : btn('shop', 'Shop')}${btn('friends', 'Friends')}${btn('help', 'Help')}${btn('mute', soundText())}${fullBtn()}${btn('restart', 'Restart')}</nav></header>`;
+    <nav>${pauseBtn()}${place === 'world' ? btn('map', 'Map') : ''}${btn('binder', 'Cards')}${place === 'world' ? '' : btn('shop', 'Shop')}${btn('friends', 'Friends')}${btn('help', 'Help')}${btn('mute', soundText())}${place === 'world' ? eyesBtn() : ''}${fullBtn()}${btn('restart', 'Restart')}</nav></header>`;
 }
 // The old save stays until a new partner is picked, so closing the page by mistake loses nothing.
 acts.restart = async () => {
@@ -211,6 +213,10 @@ acts.full = async () => {
   try { await (isFull() ? (d.exitFullscreen || d.webkitExitFullscreen).call(d) : (r.requestFullscreen || r.webkitRequestFullscreen).call(r)); } catch { toast('This browser would not switch to full screen.'); }
 };
 for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => document.querySelectorAll('[data-act=full]').forEach(b => { b.innerHTML = fullText(); }));
+acts.eyes = () => { // see through your Foldling's eyes, or from behind it
+  S.eyes = !S.eyes; Eyes.reset(); save(); const b = app.querySelector('[data-act=eyes]'); if (b) { b.innerHTML = eyesText(); b.blur(); } sfx('flip');
+  if (S.eyes && !S.tips.eyes) { S.tips.eyes = 1; toast(matchMedia('(pointer: coarse)').matches ? 'You see through your Foldling’s eyes. Drag up to walk and sideways to turn.' : 'You see through your Foldling’s eyes. Left and right turn you. Hold the mouse button and drag to look around. V switches back.'); }
+};
 acts.mute = () => { S.sound = !S.sound; save(); app.querySelector('[data-act=mute]').innerHTML = soundText(); };
 function mapSvg() {
   const pts = AREAS.map(a => [a.x * 10, a.y * 4]);
@@ -334,7 +340,7 @@ acts.explore = () => {
   place = 'wild'; closeModal(); app.classList.add('fade'); sfx('flip'); setTimeout(wild, FAST ? 0 : 240);
 };
 function wildBar() {
-  const L = Wilds.level; return `<header class="top"><b class="who">${L.F.name}</b><span class="purse">🪙 ${S.coins}</span><span class="purse">${Object.keys(CHARMS).filter(k => S.charms[k] || k === 'paper').map(k => `<span title="${CHARMS[k].name}">${charmIcon(k)}${S.charms[k]}</span>`).join(' ')}</span><span class="purse">Cards found ${L.cards.filter(c => c.done).length}/${L.cards.length}</span><nav>${pauseBtn()}${fullBtn()}${btn('leave', 'Leave')}</nav></header>`;
+  const L = Wilds.level; return `<header class="top"><b class="who">${L.F.name}</b><span class="purse">🪙 ${S.coins}</span><span class="purse">${Object.keys(CHARMS).filter(k => S.charms[k] || k === 'paper').map(k => `<span title="${CHARMS[k].name}">${charmIcon(k)}${S.charms[k]}</span>`).join(' ')}</span><span class="purse">Cards found ${L.cards.filter(c => c.done).length}/${L.cards.length}</span><nav>${pauseBtn()}${eyesBtn()}${fullBtn()}${btn('leave', 'Leave')}</nav></header>`;
 }
 function wild() {
   B = null; busy = false; const L = Wilds.level, a = AREAS[L.area], bar = () => { app.querySelector('.top').outerHTML = wildBar(); }; settleChallenges(doneList()); save();
@@ -667,6 +673,7 @@ document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape' && !modalEl.hidden && modalEl.querySelector('[data-act=close]')) return closeModal();
   if (ev.key.toLowerCase() === 'p' && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !/INPUT/.test(ev.target.tagName)) { if (halted()) return closeModal(); if (app.querySelector('[data-act=pause]')) return acts.pause(); }
   if (ev.key.toLowerCase() === 'f' && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !/INPUT/.test(ev.target.tagName)) return acts.full();
+  if (ev.key.toLowerCase() === 'v' && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !/INPUT/.test(ev.target.tagName) && modalEl.hidden && app.querySelector('[data-act=eyes]')) return acts.eyes();
   if (!B || busy || !modalEl.hidden || ev.ctrlKey || ev.metaKey || ev.altKey) return;
   if (/^[1-9]$/.test(ev.key) && B.hand[ev.key - 1]) acts.play(B.hand[ev.key - 1].uid);
   if (ev.key.toLowerCase() === 'e') acts.end();

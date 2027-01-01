@@ -157,6 +157,7 @@ img.art { object-fit: contain; } .cart .art { height: 58px; width: 100%; } .mon-
 #app:has(#starbar) :is([data-act="end"], [data-act="flee"]) { visibility: hidden; }
 [data-act="full"] svg { display: none; width: 15px; height: 15px; vertical-align: -2px; }
 @media (max-width: 700px) { .top [data-act="full"] svg { display: inline-block; } .top [data-act="full"] span { display: none; } }
+.top [data-act="eyes"] svg { width: 1.1em; height: 1.1em; margin-right: 6px; vertical-align: -.15em; } @media (max-width: 1180px) { .top [data-act="eyes"] svg { margin: 0; } .top [data-act="eyes"] span { display: none; } }
 @media (max-width: 700px) { .world .top nav { gap: 4px; } .world .top .btn { padding: 6px 8px; font-size: 13px; } }
 /* Friends window */
 #friends .code { font-size: 28px; letter-spacing: .15em; user-select: all; } #friends input { font: inherit; width: 8em; padding: 8px 11px; border: 2px solid var(--edge); border-radius: 8px; text-transform: uppercase; letter-spacing: .1em; } #friends .note { color: #a5301a; font-weight: bold; }
@@ -200,3 +201,4 @@ img.art { object-fit: contain; } .cart .art { height: 58px; width: 100%; } .mon-
 .watch .screen { position: relative; flex: 1; min-height: 0; margin: 0 14px 14px; border-radius: 16px; overflow: hidden; background: #0f3336; } .watch .screen .battle { height: 100%; } .watch .ground { cursor: default; } .watch .wait { color: #fff; text-align: center; margin: 0; position: absolute; inset: 0; display: grid; place-content: center; padding: 20px; font-size: 19px; }
 .watch.big .screen { margin: 0; border-radius: 0; } .watch.big .watchbar { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(#0000, #0009); pointer-events: none; } .watch.big .watchbar .btn { pointer-events: auto; } .watch.big .bench { bottom: 74px !important; }
 @media (max-width: 700px) { .watch .watchbar { padding: 8px 10px; } .watch .watchbar .row { margin: 0; } .watch .screen { margin: 0 8px 8px; } .watch.big .bench { bottom: 116px !important; } #players li { flex-wrap: wrap; } }
+@media (max-width: 420px) { .world .top nav { gap: 3px; } .world .top .btn { padding: 6px 5px; font-size: 12px; } }

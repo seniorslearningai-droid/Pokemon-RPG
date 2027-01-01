@@ -346,7 +346,7 @@ const Stage = (() => {
     const dome = (a, al, k = 1) => { const r = 1.75 * a.s * k; items.push({ mesh: shape('orb'), m: M4.trs([a.pos[0], 1.2 * a.s, a.pos[2]], now * .3, [r, r, r]), tint: [.62, .85, 1, .75], a: al, noShadow: true }); };
     if (scene.kind === 'battle') { for (const k of ['me', 'foe']) if (scene.cond[k]?.block && scene[k]?.k > .9) dome(scene[k], .17); for (const o of scene.extra) if (o.side && scene[o.side]) dome(scene[o.side], o.a, o.k); }
     cam.fogCol = scene.fogCol || hex('#a5dbe6'); cam.light = scene.light; cam.sky = scene.sky || undefined; R.draw(items, { ...cam, cut: scene.cut });
-    const out = {}; for (const k in marks) out[k] = R.project(marks[k]); scene.place?.(out, w, h);
+    const out = {}; for (const k in marks) { const p = R.project(marks[k]); if (p) out[k] = p; /* not behind you */ } scene.place?.(out, w, h);
   }
   S3.world = (el, o) => { tweens = []; bits = []; scene = { kind: 'world', el, ...o }; mount(el); };
   // Takes one small picture with the game's own brush; the next frame paints over it.
