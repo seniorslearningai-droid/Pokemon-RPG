@@ -6,7 +6,7 @@ vm.runInThisContext(src + '\n;globalThis.G={SPECIES,AREAS,ITEMS,MOVES,Battle,CHA
 const { SPECIES, AREAS, Battle } = globalThis.G;
 
 for (const id in SPECIES) { const e = SPECIES[id].evoTo; if (e && !SPECIES[e]) throw Error('bad evo ' + id); }
-for (const a of AREAS) for (const s of [...a.spawns, ...a.leader.team.map(t => t[0])]) if (!SPECIES[s]) throw Error('bad spawn ' + s);
+for (const a of AREAS) for (const s of [...a.spawns, ...[a, a.second].flatMap(g => g ? g.leader.team.map(t => t[0]) : [])]) if (!SPECIES[s]) throw Error('bad spawn ' + s);
 
 function playTurn(b) {
   for (let guard = 0; guard < 40 && !b.over; guard++) {
@@ -49,7 +49,8 @@ AREAS.forEach((a, i) => {
     if (i === 0) report(`${a.id} ${st} SOLO L5 wild`, () => ({ team: [mon(st, 5)], items, foes: wild() }));
     report(`${a.id} ${st} wild`, () => ({ team: team(lo), items, foes: wild() }));
     report(`${a.id} ${st} trainer`, () => ({ team: team(hi), items, kind: 'trainer', foes: [...wild(), ...wild(), ...(i > 2 ? wild() : [])] }));
-    report(`${a.id} ${st} LEADER`, () => ({ team: team(a.leader.team.at(-1)[1] - 1), items, kind: 'boss', foes: a.leader.team.map(([sp, lvl]) => ({ sp, lvl })) }));
+    for (const g of [a, a.second]) if (g) report(`${g.id} ${st} LEADER`, () => ({ team: team(g.leader.team.at(-1)[1] - 1), items, kind: 'boss', foes: g.leader.team.map(([sp, lvl]) => ({ sp, lvl })) }));
+    if (a.second) report(`${a.id} ${st} ALONE trainer`, () => ({ team: [mon(st, hi + 2)], items, kind: 'trainer', foes: [...wild(), ...wild(), ...wild()] }));
   }
 });
 // the level 80 dinosaur king, against teams of different levels

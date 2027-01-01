@@ -181,3 +181,6 @@ img.art { object-fit: contain; } .cart .art { height: 58px; width: 100%; } .mon-
 @media (max-width: 420px) { #players .photo { width: 120px; height: 75px; } }
 [data-act=end] kbd { display: block; margin-top: 2px; font: inherit; font-size: .7em; line-height: 1; opacity: .85; }
 @media (hover: none) { [data-act=end] kbd { display: none; } }
+.quest h4 { margin: 8px 0 2px; font-size: 15px; }
+.quest { max-height: calc(100% - var(--bar, 54px) - 24px); overflow-y: auto; }
+@media (max-width: 700px) { .quest[open] { max-height: calc(100% - var(--bar, 102px) - 72px); } }

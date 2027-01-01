@@ -80,10 +80,11 @@ const Online = {
     if (!this.db) { if (now > this.retryAt) { this.retryAt = now + 30000; this.start().catch(() => {}); } return []; }
     if (this.mute) return [];
     if (this.area !== me.area) this.goTo(me.area);
-    const p = { g: me.inside, x: r(me.x), z: r(me.z), y: r(Math.atan2(Math.sin(me.yaw), Math.cos(me.yaw))), sp: team()[0].sp, n: this.myName() }, o = this.sent;
+    const p = { g: !!me.inside, x: r(me.x + (me.inside === 2 ? 30 : 0)), z: r(me.z), y: r(Math.atan2(Math.sin(me.yaw), Math.cos(me.yaw))), sp: team()[0].sp, n: this.myName() }, o = this.sent;
     if (this.live && now - this.sentAt > 200 && (!o || Object.keys(p).some(k => p[k] !== o[k]))) { this.sent = p; this.sentAt = now; this.tilt = false; this.f.set(this.mine(), p).catch(() => this.refused()); }
     return [...this.crowd.values()].filter(q => q.inside === me.inside && now - q.at < SILENT).slice(0, 20); // at most 20 others at once
   },
+  room: w => w.g && w.x > 15 ? { inside: 2, x: w.x - 30 } : { inside: w.g ? 1 : 0, x: w.x }, // which gym; the second one travels as x + 30, because the database only knows inside or outside
   mine() { return this.f.ref(this.db, `world/${this.area}/${this.uid}`); },
   stand() { this.sent = null; this.f.onDisconnect(this.mine()).remove().catch(() => {}); }, // the database removes us by itself if the page closes
   beat() { // a tiny turn is enough to tell everyone we are still here, also while we stand still, battle or pause
@@ -96,7 +97,7 @@ const Online = {
     const f = this.f, q = f.query(f.ref(this.db, `world/${area}`), f.limitToLast(60)), crowd = this.crowd = new Map(); // some may be silent
     const see = s => {
       const w = s.val(); if (s.key === this.uid) return;
-      if (w && Object.hasOwn(SPECIES, w.sp) && [w.x, w.z, w.y].every(Number.isFinite)) crowd.set(s.key, { id: s.key, inside: !!w.g, x: w.x, z: w.z, yaw: w.y, sp: w.sp, name: typeof w.n === 'string' ? w.n.slice(0, 20) : '', at: performance.now() }); else crowd.delete(s.key);
+      if (w && Object.hasOwn(SPECIES, w.sp) && [w.x, w.z, w.y].every(Number.isFinite)) crowd.set(s.key, { id: s.key, ...this.room(w), z: w.z, yaw: w.y, sp: w.sp, name: typeof w.n === 'string' ? w.n.slice(0, 20) : '', at: performance.now() }); else crowd.delete(s.key);
     };
     const stops = [f.onChildAdded(q, see, () => this.refused()), f.onChildChanged(q, see), f.onChildRemoved(q, s => crowd.delete(s.key))]; this.unwatch = () => stops.forEach(x => x());
   },

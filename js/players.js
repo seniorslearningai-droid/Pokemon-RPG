@@ -20,7 +20,7 @@ const Players = {
         for (const [id, q] of Object.entries(w)) {
           if (id === o.uid || !Object.hasOwn(SPECIES, q.sp) || ![q.x, q.z, q.y].every(Number.isFinite)) continue;
           const sig = JSON.stringify([area, q]), was = !fresh && this.all.get(id); // players who stay silent have gone, see beat() in online.js
-          next.set(id, { id, area, inside: !!q.g, x: q.x, z: q.z, yaw: q.y, sp: q.sp, name: typeof q.n === 'string' && q.n.trim() ? q.n.slice(0, 20) : 'Player', sig, at: was && was.sig === sig ? was.at : at });
+          next.set(id, { id, area, ...o.room(q), z: q.z, yaw: q.y, sp: q.sp, name: typeof q.n === 'string' && q.n.trim() ? q.n.slice(0, 20) : 'Player', sig, at: was && was.sig === sig ? was.at : at });
         }
       });
       this.all = next; this.ready = true;
@@ -33,7 +33,7 @@ const Players = {
     if ($('#players')) this.panel();
   },
   spot: p => [p.area, p.inside, Math.round(p.x), Math.round(p.z), p.sp].join(),
-  row(p) { const a = AREAS[p.area], pic = this.photos.get(p.id)?.url; return `<li data-id="${esc(p.id)}"><span class="photo" style="--s1:${a.sky[0]};--s2:${a.sky[1]};--g:${a.ground}">${pic ? `<img alt="${esc(p.name)} in ${a.name}" src="${pic}">` : art(p.sp)}</span><span><b>${esc(p.name)}</b><span>${a.leader.icon} ${a.name}${p.inside ? ', in the gym' : ''}</span><small>World ${p.area + 1}${p.area === S.area ? ', the same as you' : ''}. Playing as ${SPECIES[p.sp].name}</small></span></li>`; },
+  row(p) { const a = AREAS[p.area], pic = this.photos.get(p.id)?.url; return `<li data-id="${esc(p.id)}"><span class="photo" style="--s1:${a.sky[0]};--s2:${a.sky[1]};--g:${a.ground}">${pic ? `<img alt="${esc(p.name)} in ${a.name}" src="${pic}">` : art(p.sp)}</span><span><b>${esc(p.name)}</b><span>${a.leader.icon} ${a.name}${p.inside ? `, in the ${gyms(a)[p.inside - 1]?.gym || 'gym'}` : ''}</span><small>World ${p.area + 1}${p.area === S.area ? ', the same as you' : ''}. Playing as ${SPECIES[p.sp].name}</small></span></li>`; },
   panel() {
     const l = this.list(), box = $('#players'), body = S.solo ? '<p>You are hiding from other players, so you can’t see them either.</p>' : !this.ready || !Online.live ? '<p>Looking for other players…</p>' : l.length ? `<ul class="shop">${l.slice(0, 20).map(p => this.row(p)).join('')}</ul>${l.length > 20 ? `<p>And ${l.length - 20} more.</p>` : ''}` : '<p>Nobody else is playing right now. Invite a friend!</p>';
     if (!box) modal(`<div id="players"><h2>Playing now</h2><div id="here"></div><div class="row">${S.solo ? btn('showMe', 'Show other players') : ''}${btn('close', 'Close', 'main')}</div></div>`);

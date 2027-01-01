@@ -12,7 +12,7 @@ const xpNeed = l => 10 + l * 6;
 
 class Battle {
   constructor({ team, items = [], foes, kind = 'wild', rng = Math.random }) {
-    this.rng = rng; this.kind = kind;
+    this.rng = rng; this.kind = kind; items = items.slice(0, MAX_ITEMS);
     this.team = team.map(m => this.unit(m));
     this.foes = foes.map(m => this.unit(m));
     if (kind === 'boss') this.foes.forEach(f => { f.max = f.hp = Math.round(f.max * 1.15); });
@@ -21,7 +21,7 @@ class Battle {
     this.block = 0; this.foeBlock = 0; this.boost = 0;
     this.energy = 0; this.swapped = false; this.over = null;
     this.hand = []; this.discard = []; this.uid = 0; this.events = [];
-    this.count = { block: 0, super: 0, swap: 0, status: 0, fainted: 0 };
+    this.count = { block: 0, super: 0, swap: 0, status: 0, fainted: 0, big: 0 };
     this.draw = this.shuffle([
       ...this.team.flatMap((u, i) => movesFor(u.mon).map(id => this.card(id, i))),
       ...items.map(id => this.card(id, -1))]);
@@ -88,7 +88,7 @@ class Battle {
   }
   drawCards(n) {
     for (let i = 0; i < n && this.hand.length < 9; i++) {
-      if (!this.draw.length) { this.draw = this.shuffle(this.discard); this.discard = []; }
+      if (!this.draw.some(c => c.owner >= 0)) { this.draw = this.shuffle([...this.draw, ...this.discard]); this.discard = []; } // never a hand of only trainer cards
       if (!this.draw.length) return;
       this.hand.push(this.draw.pop());
     }
@@ -141,7 +141,7 @@ class Battle {
   hitFoe(n, eff, type) {
     const f = this.opp, stopped = Math.min(this.foeBlock, n);
     this.foeBlock -= stopped; f.hp = Math.max(0, f.hp - (n - stopped));
-    if (eff > 1) this.count.super++;
+    if (eff > 1) this.count.super++; this.count.big = Math.max(this.count.big, n);
     this.emit('hitFoe', { n: n - stopped, stopped, eff, type });
   }
   checkFoe() {
@@ -229,11 +229,11 @@ class Battle {
 // "me" is always the player at this computer: flip() turns the table around, so one set of rules serves both sides.
 const DUEL_TURNS = 80;
 class Duel extends Battle {
-  // a and b are { team, items }, everyone at their real level, in an order both games agree on; first = a starts; mine = we are a
+  // a and b are { team }, everyone at their real level and without trainer cards, in an order both games agree on; first = a starts; mine = we are a
   constructor({ a, b, first, mine, rng }) {
-    super({ team: a.team, items: a.items, foes: b.team, kind: 'duel', rng });
+    super({ team: a.team, foes: b.team, kind: 'duel', rng });
     this.foeHand = []; this.foeDiscard = []; this.foeEnergy = 0; this.foeSwapped = false; this.foeBoost = 0; this.foeCount = { ...this.count };
-    this.foeDraw = this.shuffle([...this.foes.flatMap((u, i) => movesFor(u.mon).map(id => this.card(id, i))), ...b.items.map(id => this.card(id, -1))]);
+    this.foeDraw = this.shuffle([...this.foes.flatMap((u, i) => movesFor(u.mon).map(id => this.card(id, i)))]);
     this.myTurn = first; if (!mine) this.flip();
   }
   flip() {

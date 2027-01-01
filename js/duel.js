@@ -11,11 +11,11 @@ const Duels = {
       this.asks = new Map(Object.entries(s.val() || {}).filter(([id, a]) => id !== o.uid && typeof a.v === 'string' && (a.t === '' || this.unpack(a.t)))); this.check(); callsUi(); o.changed();
     }, () => {});
   },
-  pack: () => JSON.stringify([team().map(m => [m.sp, m.star, m.lvl]), S.eq.slice(0, MAX_ITEMS)]),
+  pack: () => JSON.stringify([team().map(m => [m.sp, m.star, m.lvl]), []]), // no trainer cards between friends
   unpack(t) {
     try {
-      const [mons, items] = JSON.parse(t); if (!mons.length || mons.length > 3 || items.length > MAX_ITEMS || !items.every(k => Object.hasOwn(ITEMS, k)) || !mons.every(([sp, s, l]) => Object.hasOwn(SPECIES, sp) && Number.isInteger(s) && s >= 0 && s <= 5 && Number.isInteger(l) && l >= 1 && l <= MAX_LEVEL)) return null;
-      return { team: mons.map(([sp, star, lvl]) => ({ sp, star, lvl })), items };
+      const [mons, items] = JSON.parse(t); if (!mons.length || mons.length > 3 || items.length || !mons.every(([sp, s, l]) => Object.hasOwn(SPECIES, sp) && Number.isInteger(s) && s >= 0 && s <= 5 && Number.isInteger(l) && l >= 1 && l <= MAX_LEVEL)) return null;
+      return { team: mons.map(([sp, star, lvl]) => ({ sp, star, lvl })) };
     } catch { return null; }
   },
   async put(a) {
@@ -26,7 +26,7 @@ const Duels = {
   async ask(id) { // also how you say yes to someone who asked you
     const o = Online, p = o.person(id); if (this.game || B) return; if (!p?.on || !o.live) { toast(`${o.nameOf(id)} is not here any more.`); return callsUi(); }
     const theirs = this.asks.get(id); this.since = Date.now(); this.no.delete(id);
-    modal(`<div id="waiting"><h2>Duel with ${esc(p.name)}</h2><p role="status">Waiting for ${esc(p.name)} to say yes…</p><p>Every Foldling fights at its own level. It is just for fun: nobody loses anything.</p><div class="row">${btn('close', 'Cancel')}</div></div>`);
+    modal(`<div id="waiting"><h2>Duel with ${esc(p.name)}</h2><p role="status">Waiting for ${esc(p.name)} to say yes…</p><p>Every Foldling fights at its own level, and nobody may use trainer cards. It is just for fun: nobody loses anything.</p><div class="row">${btn('close', 'Cancel')}</div></div>`);
     if (!await this.put({ to: id, v: newId(), t: this.pack(), ok: theirs?.t ? theirs.v : '' })) return this.sorry('That did not go through. The database rules may need updating.');
     this.check();
   },
@@ -51,7 +51,7 @@ const Duels = {
       f.onChildAdded(f.child(ref, 'm'), s => { const x = s.val(); if (x.u !== me) { g.queue.push({ ...x, n: +s.key }); this.pump(); } }, () => {}),
       f.onValue(f.child(ref, `in/${g.to}`), s => { if (s.val()) { g.met = true; f.remove(this.node()).catch(() => {}); } }, () => {}), // they have seen our yes, so it can go
       f.onValue(f.child(ref, `left/${g.to}`), s => { if (s.val()) { g.left = true; this.pump(); } }, () => {})];
-    await startBattle('duel', b.foes.map(u => u.mon), `${who} steps up. Every Foldling fights at its own level.`, who, null, b);
+    await startBattle('duel', b.foes.map(u => u.mon), `${who} steps up. Every Foldling fights at its own level, without trainer cards.`, who, null, b);
     g.ready = true; if (this.game === g) { log(b.myTurn ? 'You go first. Your move.' : `${who} goes first.`); this.pump(); }
   },
   sent(k, c = 0) {
