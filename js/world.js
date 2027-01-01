@@ -157,8 +157,9 @@ const World = (() => {
   }
   function wish(dt) {
     let x = 0, z = 0; for (const k of keys) { x += DIR[k][0]; z += DIR[k][1]; } if (stick?.on && !stick.look) { x = stick.dx; z = stick.dy; }
-    if (x || z) { goal = null; if (Eyes.on) [x, z] = Eyes.steer(x, z, dt); const l = Math.hypot(x, z); return l > 1 ? [x / l, z / l] : [x, z]; }
-    if (goal) { const dx = goal[0] - P.x, dz = goal[1] - P.z, l = Math.hypot(dx, dz); if (l < .25) { goal = null; return [0, 0]; } if (Eyes.on) Eyes.yaw += ang(Eyes.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 5); return [dx / l, dz / l]; }
+    const go = x || z; if (Eyes.on) [x, z] = Eyes.steer(x, z, dt);
+    if (go) { goal = null; const l = Math.hypot(x, z); return l > 1 ? [x / l, z / l] : [x, z]; }
+    if (goal) { const dx = goal[0] - P.x, dz = goal[1] - P.z, l = Math.hypot(dx, dz); if (l < .25) { goal = null; return [0, 0]; } if (Eyes.on) Eyes.toward(Math.atan2(dx, dz), dt); return [dx / l, dz / l]; }
     return [0, 0];
   }
   function pad(dt, wx, wz, sp) { // one small step
