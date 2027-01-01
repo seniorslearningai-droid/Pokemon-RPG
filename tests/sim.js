@@ -52,3 +52,8 @@ AREAS.forEach((a, i) => {
     report(`${a.id} ${st} LEADER`, () => ({ team: team(a.leader.team.at(-1)[1] - 1), items, kind: 'boss', foes: a.leader.team.map(([sp, lvl]) => ({ sp, lvl })) }));
   }
 });
+// the level 80 dinosaur king, against teams of different levels
+for (const lvl of [66, 70, 74, 78, 80]) for (const st of ['acornip', 'cindram', 'narlet']) {
+  const pool = AREAS.slice(-3).flatMap(x => x.spawns), mon = sp => ({ sp: evo(sp, lvl), lvl, star: 0 });
+  report(`KING L80 vs ${st} team L${lvl}`, () => ({ team: [mon(st), mon(rnd(pool)), mon(rnd(pool))], items: ['tonic', 'tonic', 'notes', 'shield', 'drum', 'energy'], kind: 'giant', foes: [{ sp: 'tyrannolith', lvl: 80, star: 0, king: true }] }));
+}

@@ -1,9 +1,10 @@
-// The walkable 3D world: nine island areas, a gym hall in each, townsfolk, tall grass and giant wild bosses.
+// The walkable 3D world: eleven island areas, a gym hall in each, townsfolk, tall grass and giant wild bosses.
 
 const GIANTS = { // one roaming boss per area, beaten once for a big reward
   meadow: { sp: 'grandoze', lvl: 9, name: 'Old Grandoze' }, cavern: { sp: 'cairnhound', lvl: 16, name: 'Cairnhound the Hill' }, shore: { sp: 'leviajel', lvl: 22, name: 'Leviajel of the Deep' },
   works: { sp: 'cauldroar', lvl: 28, name: 'Cauldroar the Furnace' }, hollow: { sp: 'gloombrella', lvl: 35, name: 'Gloombrella the Night' },
   reef: { sp: 'oraclam', lvl: 43, name: 'Oraclam the Ancient' }, caldera: { sp: 'toadstove', lvl: 47, name: 'Toadstove the Hearth' }, starfall: { sp: 'galactiger', lvl: 50, name: 'Galactiger of the Void' },
+  jungle: { sp: 'tricerabloom', lvl: 60, name: 'Tricerabloom the Garden' }, fossil: { sp: 'tyrannolith', lvl: 80, name: 'Tyrannolith the Dinosaur King', gift: 50, size: 2.15 }, // gift: beat it and one of this level joins you
 };
 
 const World = (() => {
@@ -14,6 +15,7 @@ const World = (() => {
     shore: { path: '#b99c70', wall: '#ece5d6', roof: '#2f6f94', tall: ['#5d7a44', '#a0ad66'] }, works: { path: '#b3b7c6', wall: '#8f94a8', roof: '#e0a42c', tall: ['#5c6a3c', '#969a5c'] },
     hollow: { path: '#9488b8', wall: '#6d5f8e', roof: '#33264f', tall: ['#33504f', '#6d9a90'] }, summit: { path: '#a9afba', wall: '#eceef3', roof: '#a47c2c', tall: ['#58766a', '#b9cdc4'] },
     reef: { path: '#e6dcbc', wall: '#e9d9cf', roof: '#1f8f98', tall: ['#1f6b55', '#63c08f'] }, caldera: { path: '#7a625a', wall: '#6a5856', roof: '#b8401c', tall: ['#7a3a22', '#e08a3c'], edge: '#3a2a2c' }, starfall: { path: '#c9c2ec', wall: '#d4cfee', roof: '#5a48b0', tall: ['#3f5aa0', '#9fd0f0'], edge: '#b8b0e4' },
+    jungle: { path: '#a08a5c', wall: '#d9cfa4', roof: '#3f8a4a', tall: ['#2a5a2c', '#6fae48'] }, fossil: { path: '#e0bd8c', wall: '#e8d5b0', roof: '#b8692c', tall: ['#7a6a30', '#c2b25a'], edge: '#a9794b' },
   };
   const box = (b, p, s, c, o) => b.box(p, s, c, o);
 
@@ -36,7 +38,7 @@ const World = (() => {
     return folk[key] = { body: R.mesh(b), leg: R.mesh(g) };
   }
   const SKIN = ['#f0c8a4', '#c98f62', '#8d5a3c', '#e2ae82'], HAIR = ['#3b2a26', '#8a4b2a', '#d9a84e', '#4a4452', '#b8553a'], HATS = ['brim', 'cap', 'bun', 'hood'];
-  const LEADERS = { reef: { coat: '#1f8f98', trim: '#ffd9c2', hair: '#e8697a', skin: SKIN[1], hat: 'bun', cape: '#17606e' }, caldera: { coat: '#5a3a34', trim: '#ff8a2c', hair: '#2b2426', skin: SKIN[2], hat: 'helm', cape: '#b8401c' }, starfall: { coat: '#2e2766', trim: '#ffe9a0', hair: '#dfe6ff', skin: SKIN[3], hat: 'crown', cape: '#5a48b0' }, meadow: { coat: '#5c8f4a', trim: '#f0d58a', hair: '#8a4b2a', hat: 'brim', cape: '#8ac0c4' }, cavern: { coat: '#7a5b44', trim: '#e0a24c', hair: '#3b2a26', skin: SKIN[2], hat: 'helm' }, shore: { coat: '#2f6fa0', trim: '#ffffff', hair: '#d9a84e', skin: SKIN[1], hat: 'cap', cape: '#1d4a75' }, works: { coat: '#40455f', trim: '#e8b92e', hair: '#d8d2e0', hat: 'bun', cape: '#e0a42c' }, hollow: { coat: '#4a3278', trim: '#dd6f9c', hair: '#ece4f4', skin: SKIN[3], hat: 'hood', cape: '#33264f' }, summit: { coat: '#f4f0fa', trim: '#efc14a', hair: '#3b2a26', skin: SKIN[2], hat: 'crown', cape: '#c23b32' } };
+  const LEADERS = { jungle: { coat: '#3f8a4a', trim: '#ffd35c', hair: '#5a2f22', skin: SKIN[2], hat: 'bun', cape: '#2c5f3a' }, fossil: { coat: '#b98a54', trim: '#6b4a30', hair: '#e8e2d4', skin: SKIN[0], hat: 'brim', cape: '#8a4a2a' }, reef: { coat: '#1f8f98', trim: '#ffd9c2', hair: '#e8697a', skin: SKIN[1], hat: 'bun', cape: '#17606e' }, caldera: { coat: '#5a3a34', trim: '#ff8a2c', hair: '#2b2426', skin: SKIN[2], hat: 'helm', cape: '#b8401c' }, starfall: { coat: '#2e2766', trim: '#ffe9a0', hair: '#dfe6ff', skin: SKIN[3], hat: 'crown', cape: '#5a48b0' }, meadow: { coat: '#5c8f4a', trim: '#f0d58a', hair: '#8a4b2a', hat: 'brim', cape: '#8ac0c4' }, cavern: { coat: '#7a5b44', trim: '#e0a24c', hair: '#3b2a26', skin: SKIN[2], hat: 'helm' }, shore: { coat: '#2f6fa0', trim: '#ffffff', hair: '#d9a84e', skin: SKIN[1], hat: 'cap', cape: '#1d4a75' }, works: { coat: '#40455f', trim: '#e8b92e', hair: '#d8d2e0', hat: 'bun', cape: '#e0a42c' }, hollow: { coat: '#4a3278', trim: '#dd6f9c', hair: '#ece4f4', skin: SKIN[3], hat: 'hood', cape: '#33264f' }, summit: { coat: '#f4f0fa', trim: '#efc14a', hair: '#3b2a26', skin: SKIN[2], hat: 'crown', cape: '#c23b32' } };
   const trainerLook = (a, n) => { const i = AREAS.indexOf(a) * 3 + n; return person('t' + i, { coat: ['#c65a48', '#3f7f8f', '#8a62a8', '#cf8d35', '#4f7f56', '#9c4a68'][i % 6], trim: ['#f3e6c4', '#efc14a', '#e8ddf4'][i % 3], hair: HAIR[i % 5], skin: SKIN[i % 4], hat: HATS[(i * 3 + 1) % 4] }); };
 
   // --- building an area ---------------------------------------------------------------
@@ -163,7 +165,7 @@ const World = (() => {
     let best = null, bd = 99; Z.ents.forEach((n, k) => {
       const st = api.state(n); n.gone = st.gone; if (n.gone) return; const d = Math.hypot(n.x - P.x, n.z - P.z), h = n.tall || 2.3;
       if (n.folk) { const face = d < 5 ? Math.atan2(P.x - n.x, P.z - n.z) : n.yaw; n.now = (n.now ?? n.yaw) + ang(n.now ?? n.yaw, face) * Math.min(1, dt * 5); human(items, n.folk, n.x, n.y || 0, n.z, n.now, now * .1, 0, n.size || 1); }
-      if (n.kind === 'giant') { if (!n.actor || n.actor.sp !== st.sp) { n.actor = actor(st.sp, [n.x, 0, n.z], n.x > 0 ? -.5 : .5, 1.75); } n.name = st.name; n.verb = st.verb; if (d < 26) items.push(actorItem(n.actor)); }
+      if (n.kind === 'giant') { if (!n.actor || n.actor.sp !== st.sp) { n.actor = actor(st.sp, [n.x, 0, n.z], n.x > 0 ? -.5 : .5, st.size || 1.75); } n.name = st.name; n.verb = st.verb; if (d < 26) items.push(actorItem(n.actor)); }
       if (st.mark && d < 24) { const y = (n.kind === 'giant' ? 5.4 : h + .75) + Math.sin(now * 3 + k) * .12; items.push({ mesh: shape('charm'), m: M4.trs([n.x, y, n.z], now * 1.5, [.6, .75, .6]), tint: [...hex(st.mark), .75], noShadow: true }); }
       if (d < (n.kind === 'giant' ? 13 : 9.5)) marks[k] = [n.x, (n.kind === 'giant' ? 4.8 : h) + (n.y || 0), n.z]; if (d < (n.reach || 2.3) && d < bd) { bd = d; best = n; }
     });

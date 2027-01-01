@@ -5,6 +5,7 @@ const MAX_LEVEL = 80; // the highest level a Foldling can reach
 const CATCH_LEVEL = 30, ANY_LEVEL = ['origarch']; // wild Foldlings above this level drop to it when you try to catch them, except these
 const FOE_POWER = { wild: 1.15, trainer: 1.45, boss: 1.5, giant: 1.5 };
 const scale = l => 1 + 0.08 * (l - 1);
+const KING = { hp: 3, pow: 1.3 }; // the dinosaur king is tougher than the other giants
 const starMul = m => 1 + 0.06 * (m.star || 0);
 const maxHp = m => Math.round(SPECIES[m.sp].hp * 1.05 * scale(m.lvl) * starMul(m));
 const xpNeed = l => 10 + l * 6;
@@ -15,7 +16,7 @@ class Battle {
     this.team = team.map(m => this.unit(m));
     this.foes = foes.map(m => this.unit(m));
     if (kind === 'boss') this.foes.forEach(f => { f.max = f.hp = Math.round(f.max * 1.15); });
-    if (kind === 'giant') this.foes.forEach(f => { f.max = f.hp = f.max * 2; });
+    if (kind === 'giant') this.foes.forEach(f => { f.max = f.hp = f.max * (f.mon.king ? KING.hp : 2); });
     this.active = 0; this.foe = 0; this.turn = 0; this.team[0].fought = true; // only Foldlings that fight can grow
     this.block = 0; this.foeBlock = 0; this.boost = 0;
     this.energy = 0; this.swapped = false; this.over = null;
@@ -57,7 +58,7 @@ class Battle {
   intentDamage() {
     const i = this.intent; if (!i || !i.pow) return 0;
     const f = this.opp;
-    const mul = FOE_POWER[this.kind] * (f.weak ? 0.5 : 1) * effect(f.sp.type, this.me.sp.type);
+    const mul = FOE_POWER[this.kind] * (f.mon.king ? KING.pow : 1) * (f.weak ? 0.5 : 1) * effect(f.sp.type, this.me.sp.type);
     return Math.max(1, Math.round(this.power(f, i.pow) * mul));
   }
   cost(c) {
@@ -226,12 +227,11 @@ class Battle {
 // --- duels between two players ---------------------------------------------------------
 // Both games run the same duel from the same shuffle (rng) and only tell each other which cards were played.
 // "me" is always the player at this computer: flip() turns the table around, so one set of rules serves both sides.
-const DUEL_LEVEL = 30, DUEL_TURNS = 80;
+const DUEL_TURNS = 80;
 class Duel extends Battle {
-  // a and b are { team, items } in an order both games agree on; first = a starts; mine = we are a
+  // a and b are { team, items }, everyone at their real level, in an order both games agree on; first = a starts; mine = we are a
   constructor({ a, b, first, mine, rng }) {
-    const even = t => t.map(m => ({ ...m, lvl: DUEL_LEVEL }));
-    super({ team: even(a.team), items: a.items, foes: even(b.team), kind: 'duel', rng });
+    super({ team: a.team, items: a.items, foes: b.team, kind: 'duel', rng });
     this.foeHand = []; this.foeDiscard = []; this.foeEnergy = 0; this.foeSwapped = false; this.foeBoost = 0; this.foeCount = { ...this.count };
     this.foeDraw = this.shuffle([...this.foes.flatMap((u, i) => movesFor(u.mon).map(id => this.card(id, i))), ...b.items.map(id => this.card(id, -1))]);
     this.myTurn = first; if (!mine) this.flip();

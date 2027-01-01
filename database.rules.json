@@ -5,7 +5,7 @@
     "world": {
       "$area": {
         ".read": "auth != null",
-        ".validate": "$area.matches(/^[0-9]$/)",
+        ".validate": "$area.matches(/^[0-9]{1,2}$/)",
         "$uid": {
           ".write": "auth != null && auth.uid === $uid",
           ".validate": "newData.hasChildren(['g', 'x', 'z', 'y', 'sp'])",
@@ -35,7 +35,7 @@
             ".validate": "newData.hasChildren(['name', 'on'])",
             "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20" },
             "on": { ".validate": "newData.isBoolean()" },
-            "area": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 9" },
+            "area": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99" },
             "$other": { ".validate": false }
           }
         },

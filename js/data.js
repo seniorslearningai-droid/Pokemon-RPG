@@ -125,6 +125,12 @@ const RAW = {
   eclipsheep: ['Eclipsheep', 'shade', 78, 70, 70, 3],
   astronewt:  ['Astronewt', 'mind', 64, 67, 60, 2],
   meteorhino: ['Meteorhino', 'stone', 80, 68, 74, 3],
+  triceratot: ['Triceratot', 'leaf', 56, 58, 62, 1, 58, 'tricerabloom'],
+  tricerabloom:['Tricerabloom', 'leaf', 78, 72, 74, 3],
+  glidactyl:  ['Glidactyl', 'gale', 64, 71, 58, 2],
+  ankyloaf:   ['Ankyloaf', 'plain', 76, 60, 78, 2],
+  stegawatt:  ['Stegawatt', 'spark', 74, 70, 70, 2],
+  tyrannolith:['Tyrannolith', 'stone', 92, 86, 80, 4],
 };
 const SPECIES = {};
 for (const id in RAW) {
@@ -261,5 +267,21 @@ const AREAS = [
       { ev: 'catch', n: 3, text: 'Catch 3 wild Foldlings' },
       { ev: 'have', what: 'dex', n: 25, text: 'Record 25 Foldlings in your Almanac' },
       { ev: 'block', n: 150, text: 'Block 150 damage with shields' }] },
+  { id: 'jungle', name: 'Fernwild Jungle', x: 10, y: 92, lv: [51, 55], sky: ['#5fb8a8', '#e6f2b8'], ground: '#5f8f3f',
+    blurb: 'A forest older than the first map. In the wild, the warm wind lets you jump three times in a row.',
+    spawns: ['triceratot', 'ankyloaf', 'glidactyl', 'triceratot', 'grovetusk', 'honeyhare', 'somnishroom'], trainers: ['Explorer Moss', 'Vine Swinger Jojo', 'Botanist Olive'],
+    leader: { name: 'Leader Liana', badge: 'Fern Badge', icon: '🌴', team: [['ankyloaf', 57], ['glidactyl', 58], ['grovetusk', 59], ['tricerabloom', 60]], say: 'These trees were old when the Crown was a pebble. Did you hear that roar just now?' },
+    challenges: [
+      { ev: 'catchType', type: 'leaf', n: 1, text: 'Catch a Leaf Foldling' },
+      { ev: 'super', n: 10, text: 'Land 10 strong ▲ hits (try Ember)' },
+      { ev: 'swap', n: 15, text: 'Swap Foldlings 15 times in battle' }] },
+  { id: 'fossil', name: 'Fossil Valley', x: 9, y: 34, lv: [61, 66], sky: ['#c9683e', '#fbe0a4'], ground: '#c8955f',
+    blurb: 'Bones, amber and one enormous set of footprints. In the wild you run as fast as a raptor.',
+    spawns: ['stegawatt', 'ankyloaf', 'glidactyl', 'stegawatt', 'tricerabloom', 'dolmastiff', 'forgecan'], trainers: ['Digger Pearl', 'Bone Collector Otis', 'Professor Flint'],
+    leader: { name: 'Leader Digby', badge: 'Fossil Crown', icon: '🦴', team: [['ankyloaf', 68], ['stegawatt', 69], ['tricerabloom', 70], ['dracrown', 72]], say: 'I have dug up every secret in this valley but one. It is awake, and it is hungry. Prove you are ready for it!' },
+    challenges: [
+      { ev: 'catchType', type: 'spark', n: 1, text: 'Catch a Spark Foldling' },
+      { ev: 'have', what: 'dex', n: 35, text: 'Record 35 Foldlings in your Almanac' },
+      { ev: 'flawless', n: 3, text: 'Win 3 battles with nobody fainting' }] },
 ];
 const LAST = AREAS.length - 1;
