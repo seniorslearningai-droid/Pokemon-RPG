@@ -12,10 +12,10 @@ let S = null, B = null, busy = false, acts = {}, binderTab = 'team', draft = nul
 // --- saving -----------------------------------------------------------------
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch { toast('Could not save on this device'); } };
 const noCharms = () => Object.fromEntries(Object.keys(CHARMS).map(k => [k, 0]));
-const load = () => { try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s) { s.charms = { ...noCharms(), ...s.charms }; AREAS.forEach((a, i) => { if (gyms(a).every(g => s.badges.includes(g.id))) s.unlocked = Math.max(s.unlocked, Math.min(LAST, i + 1)); }); } return s; /* older saves can cross to newly added worlds */ } catch { return null; } };
+const load = () => { try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s) { s.charms = { ...noCharms(), ...s.charms }; s.got ||= Object.fromEntries(s.mons.map(m => [m.sp, 1 + m.star])); /* older saves: every bond star was a catch */ AREAS.forEach((a, i) => { if (gyms(a).every(g => s.badges.includes(g.id))) s.unlocked = Math.max(s.unlocked, Math.min(LAST, i + 1)); }); } return s; /* older saves can cross to newly added worlds */ } catch { return null; } };
 function newGame(name, starter) {
   S = { name, next: 1, mons: [], team: [], coins: 60, charms: { ...noCharms(), paper: 6 },
-    items: { tonic: 2, notes: 1 }, eq: ['tonic', 'tonic', 'notes'], unlocked: 0, area: 0, badges: [], prog: {}, seen: {}, caught: {}, sound: true, tips: {}, starter };
+    items: { tonic: 2, notes: 1 }, eq: ['tonic', 'tonic', 'notes'], unlocked: 0, area: 0, badges: [], prog: {}, seen: {}, caught: {}, got: {}, sound: true, tips: {}, starter };
   addMon(starter, 5); save();
 }
 const monOf = uid => S.mons.find(x => x.uid === uid);
@@ -530,9 +530,11 @@ function gainXp(total, b) { // only the Foldlings that fought learn anything
   }
   return out;
 }
+const growTasks = mon => (GROW_TASKS[mon.sp] || []).map(t => { const v = Math.min(t.n, (t.got ? S.got?.[t.got] : mon.wins) || 0); return { text: t.text, v, n: t.n, ok: v >= t.n }; });
+const grown = mon => !!SPECIES[mon.sp].evoTo && mon.lvl >= SPECIES[mon.sp].evoLvl && growTasks(mon).every(t => t.ok);
 async function growUps(b) {
   for (const mon of fighters(b)) {
-    const sp = SPECIES[mon.sp]; if (!sp.evoTo || mon.lvl < sp.evoLvl) continue;
+    const sp = SPECIES[mon.sp]; if (!grown(mon)) continue;
     const from = mon.sp; mon.sp = sp.evoTo; S.seen[mon.sp] = S.caught[mon.sp] = 1; save();
     sfx('caught'); await ask(`<h2>${sp.name} is refolding…</h2><div class="grow"><div class="old">${art(from)}</div><div class="new">${monCard(mon, { spin: 1 })}</div></div><p>It grew into <b>${SPECIES[mon.sp].name}</b>!</p>`, [['ok', 'Wonderful', 'main']]);
   }
@@ -563,11 +565,12 @@ async function finish() {
     sfx('lose'); settleChallenges(before); save(); await ask(`<h2>${b.opp.sp.name} ran away!</h2><p>It escaped, so this one is gone. Find another and try again. Tiring it out more, or using a better star, helps.</p>`, [['ok', 'Keep looking', 'main']]); return home();
   }
   const caught = b.over === 'caught', L = g.leader; let prize;
+  for (const mon of fighters(b)) if (GROW_TASKS[mon.sp] && (!caught || b.beaten)) mon.wins = (mon.wins || 0) + 1;
   const xp = Math.round(b.foes.reduce((s, f) => s + xpNeed(f.was || f.mon.lvl) * .72, 0) * (b.kind === 'wild' ? 1 : b.kind === 'trainer' ? .75 : b.kind === 'giant' ? 2 : .85)), rows = gainXp(xp, b);
   const coins = caught && !b.beaten ? 5 : Math.round((b.kind === 'wild' ? 10 : b.kind === 'trainer' ? 28 : 70) * (1 + S.area * .35)); S.coins += coins;
   let head = `<h2>${b.kind === 'boss' ? `${L.name} bows to you` : 'Victory!'}</h2>${b.escaped ? `<p>${b.opp.sp.name} escaped and ran away. Find another to try again.</p>` : ''}`;
   if (caught) {
-    const f = b.opp, r = addMon(f.mon.sp, f.mon.lvl); bump('catch'); bump('catchType', 1, f.sp.type);
+    const f = b.opp, r = addMon(f.mon.sp, f.mon.lvl), n = (S.got ||= {})[f.mon.sp] = (S.got[f.mon.sp] || 0) + 1, goal = Object.values(GROW_TASKS).flat().find(t => t.got === f.mon.sp); if (goal && n <= goal.n) toast(`${f.sp.name}s caught: ${n} of ${goal.n}`); bump('catch'); bump('catchType', 1, f.sp.type);
     head = `<h2>${f.sp.name} joins you!</h2><div class="center">${monCard(r.mon, { cls: 'shine', spin: 1 })}</div><p>${r.dupe ? `You already know one, so your bond grows to ${r.mon.star} of 5 stars. It is stronger now.` : S.team.includes(r.mon.uid) ? 'It joined your team.' : 'It is waiting in Cards. Your team is full, so swap it in there.'}</p>`;
   }
   if (!caught || b.beaten) {
@@ -632,9 +635,9 @@ acts.unequip = k => { S.eq.splice(S.eq.indexOf(k), 1); save(); acts.binder(); };
 acts.detail = async uid => {
   const x = monOf(+uid), sp = SPECIES[x.sp], inT = S.team.includes(x.uid), cnt = {}; movesFor(x).forEach(k => cnt[k] = (cnt[k] || 0) + 1);
   const [st, wk] = CHART[sp.type], names = l => l.map(k => TYPES[k].name).join(', ') || 'nothing';
-  const next = [x.lvl < STRONG_LVL && x.sp !== 'bubblob' && `New card at level ${STRONG_LVL}`, x.lvl >= STRONG_LVL && x.lvl < ULT_LVL && x.sp !== 'bubblob' && `New card at level ${ULT_LVL}`, sp.evoTo && (x.lvl < sp.evoLvl ? `Grows up at level ${sp.evoLvl}` : 'Ready to grow up after its next battle')].filter(Boolean).join('. ');
+  const todo = growTasks(x), next = [x.lvl < STRONG_LVL && x.sp !== 'bubblob' && `New card at level ${STRONG_LVL}`, x.lvl >= STRONG_LVL && x.lvl < ULT_LVL && x.sp !== 'bubblob' && `New card at level ${ULT_LVL}`, sp.evoTo && (grown(x) ? 'Ready to grow up after its next battle' : x.lvl < sp.evoLvl ? `Grows up at level ${sp.evoLvl}${todo.length ? ', once its tasks are done' : ''}` : 'Finish its tasks and it will grow up')].filter(Boolean).join('. ');
   const b = []; if (inT && S.team[0] !== x.uid) b.push(['lead', 'Make leader', 'main']); if (!inT) b.push(['add', S.team.length < 3 ? 'Add to team' : 'Swap onto team', 'main']); if (inT && S.team.length > 1) b.push(['drop', 'Rest']); b.push(['x', 'Close']);
-  const v = await ask(`<div class="detail">${monCard(x, { spin: 1 })}<div><p>${typeTag(sp.type)} ${RARITY[sp.rarity]}</p><p>Strong against ${names(st)}. Weak against ${names(wk)}.</p><p>${x.lvl < MAX_LEVEL ? `XP ${x.xp}/${xpNeed(x.lvl)}` : 'Top level'}. ${next}${next ? '.' : ''}</p>
+  const v = await ask(`<div class="detail">${monCard(x, { spin: 1 })}<div><p>${typeTag(sp.type)} ${RARITY[sp.rarity]}</p><p>Strong against ${names(st)}. Weak against ${names(wk)}.</p><p>${x.lvl < MAX_LEVEL ? `XP ${x.xp}/${xpNeed(x.lvl)}` : 'Top level'}. ${next}${next ? '.' : ''}</p>${todo.length ? `<h3>To grow up</h3><ul class="grow-tasks">${[{ text: `Reach level ${sp.evoLvl}`, v: Math.min(x.lvl, sp.evoLvl), n: sp.evoLvl, ok: x.lvl >= sp.evoLvl }, ...todo].map(t => `<li class="${t.ok ? 'ok' : ''}"><span>${t.text}</span><b>${t.ok ? '✓' : `${t.v}/${t.n}`}</b></li>`).join('')}</ul>` : ''}
     <ul class="moves">${Object.keys(cnt).map(k => `<li><i>${MOVES[k].cost}</i><b>${MOVES[k].name}</b> ×${cnt[k]}<small>${effText(MOVES[k]).replace(/<br>/g, ', ')}</small></li>`).join('')}</ul></div></div>`, b, 'wide');
   if (v === 'lead') S.team = [x.uid, ...S.team.filter(u => u !== x.uid)];
   if (v === 'drop') S.team = S.team.filter(u => u !== x.uid);
