@@ -170,13 +170,22 @@ MOVES.wobble = { type: 'tide', slot: 'util', name: 'Wobble', cost: 0, draw: 1 };
 
 // Trainer cards: shuffled into your deck, each works once per battle.
 const ITEMS = {
-  tonic:  { name: 'Berry Tonic', icon: '🧪', cost: 1, healPct: 0.35, price: 60 },
-  notes:   { name: 'Field Notes', icon: '📓', cost: 0, draw: 2, price: 80 },
-  shield:  { name: 'Iron Shield', icon: '🛡️', cost: 1, blk: 15, price: 80 },
-  drum: { name: 'War Drum', icon: '🥁', cost: 1, boost: 3, price: 110 },
-  energy:  { name: 'Sunstone', icon: '✨', cost: 0, energy: 2, price: 130 },
-  smoke:   { name: 'Smoke Jar', icon: '💨', cost: 0, weak: 2, price: 100 },
-  revive:  { name: 'Phoenix Tea', icon: '💖', cost: 2, revive: 0.5, price: 150 },
+  tonic:  { name: 'Berry Tonic', icon: '🧪', cost: 1, healPct: 0.35, price: 60, kind: 'care', say: 'Squeezed from wild berries. It tastes like summer.' },
+  notes:   { name: 'Field Notes', icon: '📓', cost: 0, draw: 2, price: 80, kind: 'trick', say: 'Every page holds a plan someone forgot.' },
+  shield:  { name: 'Iron Shield', icon: '🛡️', cost: 1, blk: 15, price: 80, kind: 'guard', say: 'Heavy, dented, and never once broken.' },
+  drum: { name: 'War Drum', icon: '🥁', cost: 1, boost: 3, price: 110, kind: 'power', say: 'One beat and the whole team stands taller.' },
+  energy:  { name: 'Sunstone', icon: '✨', cost: 0, energy: 2, price: 130, kind: 'power', say: 'A warm piece of noon, kept for later.' },
+  smoke:   { name: 'Smoke Jar', icon: '💨', cost: 0, weak: 2, price: 100, kind: 'trick', say: 'Open it, count to three, and be elsewhere.' },
+  revive:  { name: 'Phoenix Tea', icon: '💖', cost: 2, revive: 0.5, price: 150, kind: 'care', say: 'One sip, and the fire inside wakes up.' },
+  cake:    { name: 'Honey Cake', icon: '🍯', cost: 0, healPct: 0.15, price: 50, kind: 'care', say: 'Still warm. The bees want their honey back.' },
+  bandage: { name: 'Clean Bandage', icon: '🩹', cost: 0, cleanse: true, healPct: 0.1, price: 70, kind: 'care', say: 'Fixes scrapes, stings and bad days.' },
+  cracker: { name: 'Fire Cracker', icon: '🧨', cost: 1, burn: 4, price: 90, kind: 'hit', say: 'Light it, throw it, cover your ears.' },
+  cactus:  { name: 'Cactus Dart', icon: '🌵', cost: 1, psn: 4, price: 90, kind: 'hit', say: 'Small, green and very rude.' },
+  map:     { name: 'Trail Map', icon: '🗺️', cost: 1, draw: 4, price: 90, kind: 'trick', say: 'X marks the spot. So do the other X’s.' },
+  soup:    { name: 'Stone Soup', icon: '🥣', cost: 1, healPct: 0.2, blk: 8, price: 100, kind: 'care', say: 'Yes, there is a real stone in it.' },
+  tent:    { name: 'Cozy Tent', icon: '⛺', cost: 2, blk: 32, price: 130, kind: 'guard', say: 'Zip it shut and let the storm pass.' },
+  horn:    { name: 'Storm Horn', icon: '📯', cost: 2, boost: 6, price: 150, kind: 'power', say: 'Blow it once and the clouds answer.' },
+  picnic:  { name: 'Picnic Basket', icon: '🧺', cost: 2, healAll: 0.3, price: 160, kind: 'care', say: 'Packed with enough for everyone.' },
 };
 const MAX_ITEMS = 6;
 

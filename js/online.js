@@ -145,7 +145,7 @@ function refreshPurse() { // updates the numbers without redrawing the screen
 function giftList(f) {
   const line = (kind, k, icon, name, steps) => { const own = Gifts.own(kind, k); return own ? `<li><span class="sic">${icon}</span><span><b>${name}</b><small>You own ${own}</small></span>${steps.map(n => btn('gift', `Give ${n}`, '', `${kind}:${k}:${n}`, !f.on || !Online.live || own < n)).join('')}</li>` : ''; };
   return `<p>${!Online.live ? 'Connection lost. Trying again…' : f.on ? 'Choose a gift to send.' : `${esc(f.name)} is away right now.`}</p>
-    <ul class="shop">${line('coins', 'coins', '🪙', 'Coins', [10, 50])}${Object.keys(CHARMS).map(k => line('charm', k, charmIcon(k), CHARMS[k].name, [1])).join('')}${Object.keys(ITEMS).map(k => line('item', k, ITEMS[k].icon, ITEMS[k].name, [1])).join('')}</ul><div class="row">${btn('room', 'Back')}</div>`;
+    <ul class="shop">${line('coins', 'coins', '🪙', 'Coins', [10, 50])}${Object.keys(CHARMS).map(k => line('charm', k, charmIcon(k), CHARMS[k].name, [1])).join('')}${Object.keys(ITEMS).map(k => line('item', k, itemArt(k), ITEMS[k].name, [1])).join('')}</ul><div class="row">${btn('room', 'Back')}</div>`;
 }
 // --- the Friends window -----------------------------------------------------------
 function friendsPanel(note = '') {

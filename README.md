@@ -28,8 +28,10 @@ An original 3D creature card RPG that runs in the browser. Its creatures are cal
 - `js/world.js`: the walkable areas, gyms, people and stars
 - `js/wilds.js`: the jumping levels
 - `js/art.js`: flat paper artwork, used if a browser has no 3D support
+- `js/cards.js`: the pictures on the trainer cards
 - `js/battle.js`: battle rules
 - `js/game.js`: screens, saving and rewards
 - `tests/sim.js`: battle balance check, run with `node tests/sim.js`
 - `tests/names.js`: checks that no button action or function name is made twice, run with `node tests/names.js`
+- `tests/items.js`: checks what every trainer card does, run with `node tests/items.js`
 - `tests/wilds.js`: checks that hundreds of random jumping levels can be finished, run with `node tests/wilds.js`

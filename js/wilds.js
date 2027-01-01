@@ -121,7 +121,7 @@ const Wilds = typeof World !== 'undefined' && World ? (() => {
     if (under && P.y - under.y > .15) { const s = Math.max(.22, .46 - (P.y - under.y) * .05); items.push({ mesh: shape('orb'), m: M4.trs([P.x, under.y + .03, P.z], 0, [s, .02, s]), tint: [.05, .06, .1, 1], a: .45, noShadow: true }); }
     air(area.id, [P.x, P.y, P.z], dt);
     // you are your lead creature
-    hero.pos = [P.x, P.y, P.z]; hero.yaw = P.yaw; if (P.on) trot(hero, P); else { hero.off[1] = 0; hero.turn = 0; hero.sq = 1; } hero.sq *= 1 - squash; items.push(actorItem(hero));
+    hero.pos = [P.x, P.y, P.z]; hero.yaw = P.yaw; if (P.on) trot(hero, P); else { hero.off[1] = 0; hero.turn = 0; hero.sq = 1; hero.gait = 0; hero.stride = 1; /* legs apart in mid-air */ } hero.sq *= 1 - squash; items.push(actorItem(hero));
     const close = (o, r, h = 1.7) => Math.hypot(o.x - P.x, o.z - P.z) < r && Math.abs(o.y - P.y - .5) < h;
     for (const c of L.coins) if (!c.got) { if (Math.abs(c.z - P.z) < 45) items.push({ mesh: shape('coin'), m: M4.trs([c.x, c.y + Math.sin(now * 3 + c.x) * .07, c.z], now * 3 + c.z, [1, 1, 1]) }); if (close(c, .85, 1.4)) { c.got = true; burst([c.x, c.y, c.z], 'gold', 8, 2, 2); api.coin(); } }
     for (const c of L.stars) if (!c.got) { const t = CHARMS[c.k]; items.push({ mesh: shape('star'), m: M4.trs([c.x, c.y + Math.sin(now * 2.4) * .12, c.z], now * 1.8, [.95, .95, .95]), tint: [...hex(t.c), .8] }); if (close(c, 1.1)) { c.got = true; burst([c.x, c.y, c.z], 'spark', 18, 3, 2.5); api.star(c.k); } }

@@ -112,7 +112,9 @@ function effText(d, val) { // val(kind, base) gives the live number when known
   if (d.pow) a.push(`Hit ${v('pow', d.pow)}`);
   if (d.blk) a.push(`Shield ${v('blk', d.blk)}`);
   if (d.heal) a.push(`Heal ${v('heal', d.heal)}`);
-  if (d.healPct) a.push(`Heal ${d.healPct * 100}%`);
+  if (d.cleanse) a.push('Cure burn, poison and weaken');
+  if (d.healPct) a.push(`Heal ${Math.round(d.healPct * 100)}%`);
+  if (d.healAll) a.push(`Heal your whole team ${Math.round(d.healAll * 100)}%`);
   if (d.burn) a.push(`Burn ${d.burn}`);
   if (d.psn) a.push(`Poison ${d.psn}`);
   if (d.weak) a.push(`Weaken ${d.weak}`);
@@ -416,8 +418,8 @@ function cardHtml(c, i, n) {
   const ef = !item && d.pow ? effect(u.sp.type, B.opp.sp.type) : 1;
   const val = (k, x) => k === 'pow' ? `<b>${B.attackDamage(c)}</b>${ef > 1 ? '<em class="up">▲</em>' : ef < 1 ? '<em class="dn">▼</em>' : ''}` : k === 'blk' ? `<b>${item ? Math.round(x * scale(B.me.mon.lvl)) : B.guard(u, x)}</b>` : k === 'heal' ? Math.round(B.power(u, x)) : x;
   const mid = i - (n - 1) / 2;
-  return `<button class="card ${B.canPlay(c) ? '' : 'no'} ${item ? 'item' : ''}" data-act="play" data-arg="${c.uid}" style="--c:${item ? '#f3e6c4' : ty.c};--d:${item ? '#8a6a34' : ty.d};--rot:${mid * 2.2}deg;--dy:${Math.abs(mid) * 4}px">
-    <span class="cost ${cost > d.cost ? 'more' : ''}">${cost}</span><span class="cname">${d.name}</span><span class="cart">${item ? `<i>${d.icon}</i>` : art(u.mon.sp)}</span>
+  return `<button class="card ${B.canPlay(c) ? '' : 'no'} ${item ? 'item' : ''}" data-act="play" data-arg="${c.uid}" style="--c:${item ? '#f3e6c4' : ty.c};--d:${item ? '#8a6a34' : ty.d};--rot:${mid * 2.2}deg;--dy:${Math.abs(mid) * 4}px"${item ? ` title="${d.say}"` : ''}>
+    <span class="cost ${cost > d.cost ? 'more' : ''}">${cost}</span><span class="cname">${d.name}</span><span class="cart">${item ? itemFace(c.id) : art(u.mon.sp)}</span>
     <span class="ctext">${effText(d, val)}</span>${!item && c.owner !== B.active ? '<span class="swap">swaps in</span>' : ''}</button>`;
 }
 function hand() {
@@ -450,6 +452,7 @@ async function run(events) {
         pop(side, x.n ? `−${x.n}` : 'Blocked', x.eff > 1 && x.n ? 'crit' : ''); if (x.eff > 1 && x.n) log('A strong hit!'); await wait(380); break; }
       case 'block': if (Stage.ok) Stage.guard('me'); pop('me', `🛡️ +${x.n}`, 'good'); sfx('block'); await wait(200); break;
       case 'foeBlock': if (Stage.ok) Stage.guard('foe'); pop('foe', `🛡️ +${x.n}`, 'good'); sfx('block'); await wait(260); break;
+      case 'cleanse': if (Stage.ok) Stage.glow(x.foe ? 'foe' : 'me', 'heal'); pop(x.foe ? 'foe' : 'me', 'Cured!', 'good'); sfx('heal'); await wait(650); break;
       case 'heal': if (Stage.ok) Stage.glow(x.foe ? 'foe' : 'me', 'heal'); pop(x.foe ? 'foe' : 'me', `+${x.n}`, 'good'); sfx('heal'); await wait(260); break;
       case 'boost': if (Stage.ok) Stage.glow(x.foe ? 'foe' : 'me', 'gold'); pop(x.foe ? 'foe' : 'me', `Power +${x.n}`, 'good'); await wait(200); break;
       case 'revive': log(`${(x.foe ? B.foes : B.team)[x.who].sp.name} is back on their feet!`); sfx('heal'); await wait(400); break;
@@ -567,7 +570,7 @@ async function finish() {
   if (b.foes[0].mon.sp === 'origarch' && caught) await ask('<h2>The first fold</h2><p>Origarch, the Foldling every other was folded from, walks beside you now. The rest of the Almanac is yours to fill.</p>', [['ok', 'Onward', 'main']]);
   save(); home();
 }
-const itemCard = (k, act, extra = '') => `<button class="card item flat" data-act="${act}" data-arg="${k}" style="--c:#f3e6c4;--d:#8a6a34"><span class="cost">${ITEMS[k].cost}</span><span class="cname">${ITEMS[k].name}</span><span class="cart"><i>${ITEMS[k].icon}</i></span><span class="ctext">${effText(ITEMS[k])}</span>${extra}</button>`;
+const itemCard = (k, act, extra = '') => `<button class="card item flat" data-act="${act}" data-arg="${k}" style="--c:#f3e6c4;--d:#8a6a34"><span class="cost">${ITEMS[k].cost}</span><span class="cname">${ITEMS[k].name}</span><span class="cart">${itemFace(k)}</span><span class="ctext">${effText(ITEMS[k])}</span><span class="lore">${ITEMS[k].say}</span>${extra}</button>`;
 const reward = () => new Promise(res => {
   const pool = Object.keys(ITEMS).sort(() => Math.random() - .5).slice(0, 3);
   modal(`<h2>Pick a trainer card</h2><p>It is yours to keep, and works once in every battle.</p><div class="tracks">${pool.map(k => itemCard(k, 'take')).join('')}</div>`, 'wide');
@@ -578,7 +581,7 @@ function gainItem(k) { S.items[k] = (S.items[k] || 0) + 1; if (S.eq.length < MAX
 // --- shop -----------------------------------------------------------------------------------
 acts.shop = () => {
   const line = (k, o, icon, owned) => `<li><span class="sic">${icon}</span><span><b>${o.name}</b><small>${o.mult ? `Catch chance ×${o.mult}` : effText(o).replace(/<br>/g, ', ')}. You own ${owned}.</small></span>${btn('buy', `🪙 ${o.price}`, '', k, S.coins < o.price)}</li>`;
-  modal(`<h2>Shop <span class="purse">🪙 ${S.coins}</span></h2><ul class="shop">${Object.keys(CHARMS).filter(k => CHARMS[k].price).map(k => line(k, CHARMS[k], charmIcon(k), S.charms[k])).join('')}${Object.keys(ITEMS).map(k => line(k, ITEMS[k], ITEMS[k].icon, S.items[k] || 0)).join('')}</ul><div class="row">${btn('home2', 'Done', 'main')}</div>`, 'wide');
+  modal(`<h2>Shop <span class="purse">🪙 ${S.coins}</span></h2><ul class="shop">${Object.keys(CHARMS).filter(k => CHARMS[k].price).map(k => line(k, CHARMS[k], charmIcon(k), S.charms[k])).join('')}${Object.keys(ITEMS).map(k => line(k, ITEMS[k], itemArt(k), S.items[k] || 0)).join('')}</ul><div class="row">${btn('home2', 'Done', 'main')}</div>`, 'wide');
 };
 acts.home2 = () => { closeModal(); home(); };
 acts.buy = k => {

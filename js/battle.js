@@ -117,6 +117,11 @@ class Battle {
     this.emit('play', { card: c });
     if (d.pow) this.hitFoe(this.attackDamage(c), effect(u.sp.type, foe.sp.type), u.sp.type);
     if (d.blk) { const b = item ? Math.round(d.blk * scale(u.mon.lvl)) : this.guard(u, d.blk); this.block += b; this.emit('block', { n: b }); }
+    if (d.cleanse) { Object.assign(u, { burn: 0, psn: 0, weak: 0 }); this.emit('cleanse'); }
+    if (d.healAll) { // everyone still standing, resting friends too
+      let best = 0; for (const x of this.team) if (x.hp > 0) { const h = Math.min(Math.round(x.max * d.healAll), x.max - x.hp); x.hp += h; best = Math.max(best, h); }
+      if (best) this.emit('heal', { n: best });
+    }
     if (d.heal || d.healPct) this.heal(u, d.healPct ? u.max * d.healPct : this.power(u, d.heal));
     if (d.boost) { this.boost += d.boost; this.emit('boost', { n: d.boost }); }
     if (d.energy) this.energy += d.energy;

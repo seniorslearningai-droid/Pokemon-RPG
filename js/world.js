@@ -123,8 +123,8 @@ const World = (() => {
 
   const human = (items, f, x, y, z, yaw, walk, v, k = 1, tall = 1) => { const up = Math.abs(Math.sin(walk)) * .07 * v; items.push({ mesh: f.body, m: M4.trs([x, y + up, z], yaw, [k * (2 - tall), k * tall, k * (2 - tall)], Math.sin(walk) * .035 * v) }); for (const s of [-1, 1]) { const ox = Math.cos(yaw) * s * .15 * k, oz = -Math.sin(yaw) * s * .15 * k; items.push({ mesh: f.leg, m: M4.trs([x + ox, y + up + .46 * k, z + oz], yaw - Math.PI / 2, [k, k, k], Math.sin(walk + (s > 0 ? 3.14 : 0)) * .65 * v) }); } };
 
-  // A creature's run: a bouncy gait that rocks into each step.
-  const trot = (a, P) => { const w = (P.walk || 0) * 1.1, s = Math.abs(Math.sin(w)); a.off[1] = s * .2 * P.v; a.sq = 1 + (s - .5) * .08 * P.v; a.turn = Math.cos(w) * .07 * P.v; };
+  // A creature's run: its feet step in turn and its body rocks along. One without legs hops instead.
+  const trot = (a, P) => { const w = (P.walk || 0) * 1.1, s = Math.abs(Math.sin(w)); a.gait = w; a.stride = P.v; a.off[1] = s * (a.mesh.legs ? .07 : .2) * P.v; a.sq = 1 + (s - .5) * .08 * P.v; a.turn = Math.cos(w) * .07 * P.v; };
 
   // --- walking ---------------------------------------------------------------------------
   const CUT = [0, 1, 0, 1.7]; let Z, P, F, cam, keys = new Set(), stick = null, goal = null, near = null, tags = [], api = {}, stuck = 0, tall = 0, next = 6, seas = {}, el;
