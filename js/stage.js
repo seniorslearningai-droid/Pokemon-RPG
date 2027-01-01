@@ -311,12 +311,15 @@ const Stage = (() => {
     bits = bits.filter(b => { if (!b.fixed) { b.t += dt; b.v[1] -= b.g * dt; b.p = V.add(b.p, V.mul(b.v, dt)); if (b.p[1] < .04 && b.g > 0) { b.p[1] = .04; b.v = [b.v[0] * .5, 0, b.v[2] * .5]; } } return b.t < b.life; });
     const asp = w / h, items = [], cam = { t: calm ? 0 : now, fov: .6 }, tan = Math.tan(.3), drift = calm ? 0 : Math.sin(now * .25) * .35, marks = {};
     if (scene.kind === 'battle') {
-      const sep = Math.max(1.55, Math.min(3.5, asp * 1.6)), dist = Math.max((sep + 1.75) / (tan * asp), 9.6); items.push(scene.land);
+      const sep = Math.max(1.55, Math.min(3.5, asp * 1.6)), near = Math.max((sep + 1.75) / (tan * asp), 9.6); items.push(scene.land); let top = 0;
       for (const [k, s] of [['me', -1], ['foe', 1]]) {
         const a = scene[k]; if (!a) continue; a.pos[0] = s * sep; items.push(actorItem(a)); marks[k] = [a.pos[0], tops[a.sp] * a.s + (FLOATS.has(a.sp) ? .45 : .12), a.pos[2]];
         const c = scene.cond[k] || {}; if (a.k > .9 && !calm && Math.random() < dt * 9) for (const [on, ty] of [[c.burn, 'ember'], [c.psn, 'psn'], [c.weak, 'spark']]) if (on) bits.push({ p: [a.pos[0] + (Math.random() - .5) * 1.4, .5 + Math.random() * 1.4, a.pos[2] + .7], v: [0, .9, 0], g: -.5, life: .7, t: 0, s: .08, c: hex(FX[ty][0]) });
       }
-      if (scene.id) air(scene.id, [0, .3, -1], dt, 7); cam.eye = [drift, 2.2 + dist * .2, dist]; cam.at = [0, 1.75, 0]; cam.fog = [dist + 14, dist + 58]; cam.R = 9;
+      for (const k in marks) top = Math.max(top, marks[k][1]);
+      const room = Math.min(.42, (w < 700 ? 215 : 165) / h), far = Math.max(near, top / (2 * tan * (.9 - room))); scene.far = scene.far ? scene.far + (far - scene.far) * Math.min(1, dt * 5) : far; // step back from a giant, so its name fits above its head
+      const dist = Math.max(near, scene.far), lift = Math.max(0, top - 2 * tan * dist * (.5 - room) - 1.75);
+      if (scene.id) air(scene.id, [0, .3, -1], dt, 7); cam.eye = [drift, 2.2 + dist * .2, dist]; cam.at = [0, 1.75 + lift, 0]; cam.fog = [dist + 14, dist + 58]; cam.R = 9;
     } else if (scene.kind === 'world') scene.step(dt, asp, items, cam, marks, now, real);
     else if (scene.kind === 'trio') {
       const tall = asp < 1, sep = tall ? 1.75 : Math.min(3.3, asp * 1.75), dist = Math.max((sep + 1.25) / (tan * asp), 8.6); items.push(scene.land);
