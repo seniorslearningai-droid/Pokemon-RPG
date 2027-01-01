@@ -1,4 +1,4 @@
-// Balance check: node tests/sim.js
+// Balance check: node tests/sim.js  (one part of it: node tests/sim.js 1/4, so four parts can run side by side)
 // A simple greedy player fights each area's battles many times and we print win rates.
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const src = ['data.js', 'battle.js'].map(f => fs.readFileSync(path.join(__dirname, '../js', f), 'utf8')).join('\n');
@@ -34,7 +34,9 @@ function fight(o) {
 }
 const evo = (sp, l) => { while (SPECIES[sp].evoLvl <= l) sp = SPECIES[sp].evoTo; return sp; };
 const rnd = a => a[Math.floor(Math.random() * a.length)];
+const [part, parts] = (process.argv[2] || '1/1').split('/').map(Number); let job = 0;
 function report(name, make) {
+  if (job++ % parts !== part - 1) return;
   const N = 600; let w = 0, t = 0, f = 0;
   for (let i = 0; i < N; i++) { const b = fight(make()); if (b.over === 'win') w++; t += b.turn; f += b.count.fainted; }
   console.log(name.padEnd(38), 'win', (100 * w / N).toFixed(0).padStart(3) + '%', ' turns', (t / N).toFixed(1), ' fainted', (f / N).toFixed(1));
