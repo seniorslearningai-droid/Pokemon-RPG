@@ -149,6 +149,7 @@ const World = (() => {
     return [x, z];
   }
   const DIR = { arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1], arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0] };
+  const run = { on: false, k: 1.6 }; // hold Shift to run
   function wish() {
     let x = 0, z = 0; for (const k of keys) { x += DIR[k][0]; z += DIR[k][1]; } if (stick?.on) { x = stick.dx; z = stick.dy; }
     if (x || z) { goal = null; const l = Math.hypot(x, z); return l > 1 ? [x / l, z / l] : [x, z]; }
@@ -156,11 +157,11 @@ const World = (() => {
     return [0, 0];
   }
   function step(dt, asp, items, C, marks, now, real = dt) {
-    const calmly = paused(), [wx, wz] = calmly ? [0, 0] : wish(), sp = 6.4; if (calmly) { keys.clear(); goal = null; }
+    const calmly = paused(), [wx, wz] = calmly ? [0, 0] : wish(), sp = 6.4 * (run.on ? run.k : 1); if (calmly) { keys.clear(); goal = null; }
     if (wx || wz) {
       let nx = P.x + wx * sp * dt, nz = P.z + wz * sp * dt; [nx, nz] = collide(nx, nz); if (!Z.ok(nx, nz)) { if (Z.ok(nx, P.z)) nz = P.z; else if (Z.ok(P.x, nz)) nx = P.x; else { nx = P.x; nz = P.z; } }
       const mv = Math.hypot(nx - P.x, nz - P.z); if (goal) { stuck = mv < sp * dt * .25 ? stuck + dt : 0; if (stuck > .4) { goal = null; stuck = 0; } }
-      P.x = nx; P.z = nz; P.yaw += ang(P.yaw, Math.atan2(wx, wz)) * Math.min(1, dt * 12); P.walk += mv * 2.6; P.v = Math.min(1, P.v + dt * 8);
+      P.x = nx; P.z = nz; P.yaw += ang(P.yaw, Math.atan2(wx, wz)) * Math.min(1, dt * 12); P.walk += mv * (run.on ? 2.1 : 2.6); P.v = Math.min(1, P.v + dt * 8); if (run.on && mv > sp * dt * .5 && Math.random() < dt * 14) burst([P.x, .1, P.z], 'plain', 1, .8, .7);
       if (Z.patches.some(p => Math.hypot(P.x - p[0], P.z - p[1]) < p[2])) { tall += mv; if (Math.random() < dt * 9) burst([P.x, .3, P.z], 'leaf', 2, 1.4, 1.6); if (tall > next) { tall = 0; next = 7 + Math.random() * 9; api.rustle(); } }
     } else P.v = Math.max(0, P.v - dt * 8);
     const pos = [P.x, near?.kind === 'boss' && Z.inside && P.z < -6.4 ? .33 : 0, P.z];
@@ -213,7 +214,7 @@ const World = (() => {
     el.onpointerup = e => { if (stick && !stick.on) tapTo(e.clientX, e.clientY); stick = null; api.stick(null); }; el.onpointercancel = () => { stick = null; api.stick(null); };
   }
   addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (!P || !el?.isConnected || paused() || /INPUT/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return; if (DIR[k]) { keys.add(k); e.preventDefault(); } if ((k === 'e' || ((k === ' ' || k === 'enter') && !/BUTTON/.test(e.target.tagName))) && near && !e.repeat) { e.preventDefault(); api.use(near); } });
-  addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => { keys.clear(); stick = null; });
+  addEventListener('keyup', e => { keys.delete(e.key.toLowerCase()); run.on = e.shiftKey; }); addEventListener('keydown', e => { run.on = e.shiftKey; }); addEventListener('blur', () => { keys.clear(); stick = null; run.on = false; });
 
   // A small picture of a player ({ area, inside, x, z, yaw, sp }) and everyone near them, in any world
   function photo(o, near) {
