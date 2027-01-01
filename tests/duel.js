@@ -12,6 +12,7 @@ for (let i = 0; i < N; i++) {
     if (x.total() !== y.total() || x.myTurn === y.myTurn || (x.over === 'win') !== (y.over === 'lose') || JSON.stringify(x.hand) !== JSON.stringify(y.foeHand)) throw Error(`duel ${i}: out of step after ${why}`);
   };
   if (x.team.some((u, k) => u.mon.lvl !== a.team[k].lvl) || x.foes.some((u, k) => u.mon.lvl !== b.team[k].lvl)) throw Error('wrong level');
+  if ([...x.draw, ...x.foeDraw, ...y.draw, ...y.foeDraw].some(c => c.owner < 0)) throw Error('a trainer card got into a duel');
   x.start(); y.start(); same('start');
   for (let n = 0; !x.over; n++) {
     if (n > 3000) throw Error('never ends'); const me = x.myTurn ? x : y, other = me === x ? y : x, can = me.hand.filter(c => me.canPlay(c));

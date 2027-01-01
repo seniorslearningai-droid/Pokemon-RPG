@@ -1,6 +1,6 @@
 # Wildfold
 
-An original 3D creature card RPG that runs in the browser. Its creatures are called Foldlings. Turn over your first partner, walk around eleven island worlds, catch and battle 98 Foldlings with cards, finish each area's challenges, then beat the leader inside its gym climb to the Crown and travel on to the stars and the valley of the dinosaurs, where a level 80 king waits.
+An original 3D creature card RPG that runs in the browser. Its creatures are called Foldlings. Turn over your first partner, walk around twelve island worlds, catch and battle 100 Foldlings with cards, finish each area's challenges, then beat the leader inside its gym climb to the Crown and travel on to the stars and the valley of the dinosaurs, where a level 80 king waits. The last island is half day and half night, with two gyms.
 
 **To play:** visit https://seniorslearningai-droid.github.io/Pokemon-RPG/ or open `index.html` in a browser. There is nothing to install. Your progress saves on that device and browser.
 
@@ -14,7 +14,7 @@ An original 3D creature card RPG that runs in the browser. Its creatures are cal
 - Coins buy charms and trainer cards at the stall. Restart begins a new game.
 
 ## Battles
-- Your deck is built from your team: up to 3 Foldlings each add their own move cards, plus up to 6 trainer cards.
+- Your deck is built from your team: up to 3 Foldlings each add their own move cards, plus up to 6 trainer cards. Duels against friends use no trainer cards.
 - You get 3 energy a turn. The foe's next move is always shown.
 - Playing a teammate's card swaps them in (first swap each turn is free).
 - Tire out a wild Foldling, then throw a charm or star to catch it. If you beat it instead, a side bar lets you choose which one to offer. You get one throw: if the Foldling escapes, it runs away and you have to find another. Catching one you already have raises its bond stars.
@@ -23,7 +23,8 @@ An original 3D creature card RPG that runs in the browser. Its creatures are cal
 ## Files
 - `js/data.js`: Foldlings, cards, elements, areas and challenges
 - `js/gl.js`: a small 3D engine (WebGL2, no libraries)
-- `js/models.js`, `js/newcomers.js`, `js/voyagers.js` and `js/fossils.js`: the 98 Foldlings in 3D
+- `js/players.js`: the list of who is playing now, with a picture of where they are
+- `js/models.js`, `js/newcomers.js`, `js/voyagers.js`, `js/fossils.js` and `js/eclipse.js`: the 100 Foldlings in 3D
 - `js/stage.js`: battle arenas, island map and effects
 - `js/world.js`: the walkable areas, gyms, people and stars
 - `js/wilds.js`: the jumping levels

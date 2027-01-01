@@ -1,10 +1,10 @@
-// The walkable 3D world: eleven island areas, a gym hall in each, townsfolk, tall grass and giant wild bosses.
+// The walkable 3D world: twelve island areas, a gym hall in each (two in the last), townsfolk, tall grass and giant wild bosses.
 
 const GIANTS = { // one roaming boss per area, beaten once for a big reward
   meadow: { sp: 'grandoze', lvl: 9, name: 'Old Grandoze' }, cavern: { sp: 'cairnhound', lvl: 16, name: 'Cairnhound the Hill' }, shore: { sp: 'leviajel', lvl: 22, name: 'Leviajel of the Deep' },
   works: { sp: 'cauldroar', lvl: 28, name: 'Cauldroar the Furnace' }, hollow: { sp: 'gloombrella', lvl: 35, name: 'Gloombrella the Night' },
   reef: { sp: 'oraclam', lvl: 43, name: 'Oraclam the Ancient' }, caldera: { sp: 'toadstove', lvl: 47, name: 'Toadstove the Hearth' }, starfall: { sp: 'galactiger', lvl: 50, name: 'Galactiger of the Void' },
-  jungle: { sp: 'tricerabloom', lvl: 60, name: 'Tricerabloom the Garden' }, fossil: { sp: 'tyrannolith', lvl: 80, name: 'Tyrannolith the Dinosaur King', gift: 50, size: 2.15 }, // gift: beat it and one of this level joins you
+  jungle: { sp: 'tricerabloom', lvl: 60, name: 'Tricerabloom the Garden' }, fossil: { sp: 'tyrannolith', lvl: 80, name: 'Tyrannolith the Dinosaur King', gift: 50, size: 2.15 }, eclipse: { sp: 'solion', lvl: 78, name: 'Solion the Endless Noon' }, // gift: beat it and one of this level joins you
 };
 
 const World = (() => {
@@ -16,6 +16,7 @@ const World = (() => {
     hollow: { path: '#9488b8', wall: '#6d5f8e', roof: '#33264f', tall: ['#33504f', '#6d9a90'] }, summit: { path: '#a9afba', wall: '#eceef3', roof: '#a47c2c', tall: ['#58766a', '#b9cdc4'] },
     reef: { path: '#e6dcbc', wall: '#e9d9cf', roof: '#1f8f98', tall: ['#1f6b55', '#63c08f'] }, caldera: { path: '#7a625a', wall: '#6a5856', roof: '#b8401c', tall: ['#7a3a22', '#e08a3c'], edge: '#3a2a2c' }, starfall: { path: '#c9c2ec', wall: '#d4cfee', roof: '#5a48b0', tall: ['#3f5aa0', '#9fd0f0'], edge: '#b8b0e4' },
     jungle: { path: '#a08a5c', wall: '#d9cfa4', roof: '#3f8a4a', tall: ['#2a5a2c', '#6fae48'] }, fossil: { path: '#e0bd8c', wall: '#e8d5b0', roof: '#b8692c', tall: ['#7a6a30', '#c2b25a'], edge: '#a9794b' },
+    eclipse: { path: '#d8c9a0', wall: '#f0e2bc', roof: '#d99a24', tall: ['#8f8434', '#e0cb66'], edge: '#cbb8c8' }, eclipse2: { path: '#8a90b8', wall: '#c9cfe8', roof: '#4a4a9a', tall: ['#3b4a86', '#8296dc'] },
   };
   const box = (b, p, s, c, o) => b.box(p, s, c, o);
 
@@ -38,7 +39,7 @@ const World = (() => {
     return folk[key] = { body: R.mesh(b), leg: R.mesh(g) };
   }
   const SKIN = ['#f0c8a4', '#c98f62', '#8d5a3c', '#e2ae82'], HAIR = ['#3b2a26', '#8a4b2a', '#d9a84e', '#4a4452', '#b8553a'], HATS = ['brim', 'cap', 'bun', 'hood'];
-  const LEADERS = { jungle: { coat: '#3f8a4a', trim: '#ffd35c', hair: '#5a2f22', skin: SKIN[2], hat: 'bun', cape: '#2c5f3a' }, fossil: { coat: '#b98a54', trim: '#6b4a30', hair: '#e8e2d4', skin: SKIN[0], hat: 'brim', cape: '#8a4a2a' }, reef: { coat: '#1f8f98', trim: '#ffd9c2', hair: '#e8697a', skin: SKIN[1], hat: 'bun', cape: '#17606e' }, caldera: { coat: '#5a3a34', trim: '#ff8a2c', hair: '#2b2426', skin: SKIN[2], hat: 'helm', cape: '#b8401c' }, starfall: { coat: '#2e2766', trim: '#ffe9a0', hair: '#dfe6ff', skin: SKIN[3], hat: 'crown', cape: '#5a48b0' }, meadow: { coat: '#5c8f4a', trim: '#f0d58a', hair: '#8a4b2a', hat: 'brim', cape: '#8ac0c4' }, cavern: { coat: '#7a5b44', trim: '#e0a24c', hair: '#3b2a26', skin: SKIN[2], hat: 'helm' }, shore: { coat: '#2f6fa0', trim: '#ffffff', hair: '#d9a84e', skin: SKIN[1], hat: 'cap', cape: '#1d4a75' }, works: { coat: '#40455f', trim: '#e8b92e', hair: '#d8d2e0', hat: 'bun', cape: '#e0a42c' }, hollow: { coat: '#4a3278', trim: '#dd6f9c', hair: '#ece4f4', skin: SKIN[3], hat: 'hood', cape: '#33264f' }, summit: { coat: '#f4f0fa', trim: '#efc14a', hair: '#3b2a26', skin: SKIN[2], hat: 'crown', cape: '#c23b32' } };
+  const LEADERS = { eclipse: { coat: '#f0b02e', trim: '#fff3d0', hair: '#c9542a', skin: SKIN[1], hat: 'crown', cape: '#d9612a' }, eclipse2: { coat: '#3a3f8a', trim: '#dfe6ff', hair: '#dfe3f2', skin: SKIN[2], hat: 'crown', cape: '#22265e' }, jungle: { coat: '#3f8a4a', trim: '#ffd35c', hair: '#5a2f22', skin: SKIN[2], hat: 'bun', cape: '#2c5f3a' }, fossil: { coat: '#b98a54', trim: '#6b4a30', hair: '#e8e2d4', skin: SKIN[0], hat: 'brim', cape: '#8a4a2a' }, reef: { coat: '#1f8f98', trim: '#ffd9c2', hair: '#e8697a', skin: SKIN[1], hat: 'bun', cape: '#17606e' }, caldera: { coat: '#5a3a34', trim: '#ff8a2c', hair: '#2b2426', skin: SKIN[2], hat: 'helm', cape: '#b8401c' }, starfall: { coat: '#2e2766', trim: '#ffe9a0', hair: '#dfe6ff', skin: SKIN[3], hat: 'crown', cape: '#5a48b0' }, meadow: { coat: '#5c8f4a', trim: '#f0d58a', hair: '#8a4b2a', hat: 'brim', cape: '#8ac0c4' }, cavern: { coat: '#7a5b44', trim: '#e0a24c', hair: '#3b2a26', skin: SKIN[2], hat: 'helm' }, shore: { coat: '#2f6fa0', trim: '#ffffff', hair: '#d9a84e', skin: SKIN[1], hat: 'cap', cape: '#1d4a75' }, works: { coat: '#40455f', trim: '#e8b92e', hair: '#d8d2e0', hat: 'bun', cape: '#e0a42c' }, hollow: { coat: '#4a3278', trim: '#dd6f9c', hair: '#ece4f4', skin: SKIN[3], hat: 'hood', cape: '#33264f' }, summit: { coat: '#f4f0fa', trim: '#efc14a', hair: '#3b2a26', skin: SKIN[2], hat: 'crown', cape: '#c23b32' } };
   const trainerLook = (a, n) => { const i = AREAS.indexOf(a) * 3 + n; return person('t' + i, { coat: ['#c65a48', '#3f7f8f', '#8a62a8', '#cf8d35', '#4f7f56', '#9c4a68'][i % 6], trim: ['#f3e6c4', '#efc14a', '#e8ddf4'][i % 3], hair: HAIR[i % 5], skin: SKIN[i % 4], hat: HATS[(i * 3 + 1) % 4] }); };
 
   // --- building an area ---------------------------------------------------------------
@@ -58,23 +59,33 @@ const World = (() => {
   function build(i) {
     const a = AREAS[i], B = BIOME[a.id], L = LOOK[a.id], s = i % 2 ? -1 : 1, C = chunker(), low = chunker() /* ground and grass: cast no shadows */, solid = [], ents = [];
     let sd = 4242 + i * 991; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647;
-    const paths = [[0, 28, 0, -14], ...(i < LAST ? [[0, -2, s * 26, -2]] : []), [0, 4, -s * 7, 4], [0, -8, -s * 17, -10]], patches = [[s * 12, 15, 5], [-s * 13, 15, 5.2], [s * 14, -13, 4.6], [-s * 16, 1.5, 4.2]], den = [-s * 17.5, -13];
+    const two = a.second, yard = two ? 17.5 : 7.5, sideOf = x => two && x < 0 ? BIOME[two.id] : B, doors = two ? [9.5, -9.5] : [0]; // with two gyms, one half of the island is night
+    const paths = two ? [[0, 28, 0, -6], [0, -6, 9.5, -14], [0, -6, -9.5, -14], [0, 4, 7, 4], [0, -2, 15, -2], [0, 7, 11, 7]] : [[0, 28, 0, -14], ...(i < LAST ? [[0, -2, s * 26, -2]] : []), [0, 4, -s * 7, 4], [0, -8, -s * 17, -10]], patches = two ? [[-12, 15, 5], [13, 16.5, 4.6], [-17.5, -3, 4]] : [[s * 12, 15, 5], [-s * 13, 15, 5.2], [s * 14, -13, 4.6], [-s * 16, 1.5, 4.2]], den = two ? [18, -3] : [-s * 17.5, -13];
     const onPath = (x, z) => Math.min(...paths.map(p => seg(x, z, p))), height = (x, z) => { const q = edge(x, z); return q < .82 ? 0 : Math.max(-2.4, -(q - .82) * 4.5); };
     // ground colours blend into each other with wandering edges
     const wob = (x, z) => Math.sin(x * 1.3 + z * .7) * .22 + Math.sin(z * 1.9 - x * .8) * .2 + Math.sin(x * 3.1 + z * 2.3) * .12, C3 = { path: hex(L.path), wild: hex(L.tall[0]), g0: hex(B.g[0]), g1: hex(B.g[1]), sand: hex(L.edge || (a.id === 'summit' ? '#c3cedd' : '#d8c596')) }, step01 = (e0, e1, q) => { const t = Math.max(0, Math.min(1, (q - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
     const bare = (x, z) => { const w = wob(x, z); return Math.max(1 - step01(1.25, 2, onPath(x, z) + w), 1 - step01(4.2, 5, Math.hypot(x, z - 3) + w), 1 - step01(3.4, 4.4, Math.hypot(x - den[0], z - den[1]) + w)); };
-    const tint = (x, z) => { const w = wob(x, z); let c = V.mix(C3.g0, C3.g1, .5 + .5 * Math.sin(x * .33 + z * .21 + w * 3)); for (const p of patches) c = V.mix(c, C3.wild, .75 * (1 - step01(p[2] - .7, p[2] + .5, Math.hypot(x - p[0], z - p[1]) + w))); c = V.mix(c, C3.path, bare(x, z)); return V.mix(c, C3.sand, step01(.76, .9, edge(x, z) + w * .08)); };
+    const tint = (x, z) => { const w = wob(x, z); const k = .5 + .5 * Math.sin(x * .33 + z * .21 + w * 3); let c = V.mix(C3.g0, C3.g1, k); if (two) c = V.mix(c, V.mix(...BIOME[two.id].g.map(hex), k), step01(-1.5, 1.5, w * 2 - x)); for (const p of patches) c = V.mix(c, two && p[0] < 0 ? hex(LOOK[two.id].tall[0]) : C3.wild, .75 * (1 - step01(p[2] - .7, p[2] + .5, Math.hypot(x - p[0], z - p[1]) + w))); c = V.mix(c, C3.path, bare(x, z)); return V.mix(c, C3.sand, step01(.76, .9, edge(x, z) + w * .08)); };
     const memo = new Map(), G = .75, vert = (i, j) => { const k = i * 1000 + j; let q = memo.get(k); if (!q) { const x = i * G, z = j * G; memo.set(k, q = { p: [x, height(x, z), z], c: tint(x, z) }); } return q; };
     for (let i = -48; i < 48; i++) for (let j = -54; j < 54; j++) {
       const cx = (i + .5) * G, cz = (j + .5) * G; if (edge(cx, cz) > 2.2) continue; const b = low.at(cx, cz), p = vert(i, j), q = vert(i + 1, j), s2 = vert(i, j + 1), t = vert(i + 1, j + 1), under = [cx, -99, cz], o = { m: MAT.ground };
       b.tri(p.p, q.p, s2.p, [p.c, q.c, s2.c], o, under); b.tri(q.p, t.p, s2.p, [q.c, t.c, s2.c], o, under);
     }
-    for (let i = -3; i < 3; i++) for (let j = -3; j < 3; j++) { const X = i * 11, Z = j * 11; lawn(low.at(X + 5, Z + 5), a.id, 260, q => { const x = X + q.rnd() * 10.7, z = Z + q.rnd() * 10.7; return edge(x, z) > .8 || bare(x, z) > .3 ? null : [x, height(x, z), z]; }); }
-    patches.forEach(([px, pz, r]) => { for (let n = 0; n < r * r * 5; n++) { const t = rnd() * 6.283, q = Math.sqrt(rnd()) * r, x = px + Math.cos(t) * q, z = pz + Math.sin(t) * q; if (edge(x, z) > .8 || onPath(x, z) < 1.5) continue; put(low.at(x, z), x, 0, z, 1.25 + rnd() * .5, t, b => { const c1 = hex(L.tall[0]), c2 = hex(L.tall[1]); for (let k = 0; k < 9; k++) { const A = k * 2.4, q = .05 + k * .025; b.blade([Math.cos(A) * q, 0, Math.sin(A) * q], A, .42 + b.rnd() * .3, .034, .12 + b.rnd() * .16, c1, c2, .55); } }); } });
-    const free = (x, z, m) => edge(x, z) < .8 && onPath(x, z) > 1.7 + m && Math.hypot(x, z - 3) > 5 + m && !(Math.abs(x) < 7.5 + m && z < -12) && Math.hypot(x - den[0], z - den[1]) > 5 + m && Math.hypot(x + s * 7, z - 4) > 3 + m && solid.every(o => Math.hypot(x - o.x, z - o.z) > o.r + m + .5);
-    for (let n = 0, tries = 0; n < 62 && tries < 1500; tries++) { const x = (rnd() * 2 - 1) * 26, z = (rnd() * 2 - 1) * 30, k = 1.1 + rnd() * .55; if (!free(x, z, .7) || patches.some(p => Math.hypot(x - p[0], z - p[1]) < p[2] + .8) || (rnd() > .35 && edge(x, z) < .32)) continue; put(C.at(x, z), x, 0, z, k, rnd() * 6, D[B.big[n % B.big.length]]); solid.push({ x, z, r: .55 * k }); n++; }
-    for (let n = 0, tries = 0; n < 110 && tries < 900; tries++) { const x = (rnd() * 2 - 1) * 26, z = (rnd() * 2 - 1) * 30; if (!free(x, z, 0)) continue; put(C.at(x, z), x, 0, z, .8 + rnd() * .5, rnd() * 6, D[B.small[n % B.small.length]]); n++; }
-    put(C.at(0, -19), 0, 0, -19, 1, 0, b => gym(b, a)); solid.push({ box: [-5.9, 5.9, -23.5, -15.4] });
+    for (let i = -3; i < 3; i++) for (let j = -3; j < 3; j++) { const X = i * 11, Z = j * 11; lawn(low.at(X + 5, Z + 5), two && i < 0 ? two.id : a.id, 260, q => { const x = X + q.rnd() * 10.7, z = Z + q.rnd() * 10.7; return edge(x, z) > .8 || bare(x, z) > .3 ? null : [x, height(x, z), z]; }); }
+    patches.forEach(([px, pz, r]) => { for (let n = 0; n < r * r * 5; n++) { const t = rnd() * 6.283, q = Math.sqrt(rnd()) * r, x = px + Math.cos(t) * q, z = pz + Math.sin(t) * q; if (edge(x, z) > .8 || onPath(x, z) < 1.5) continue; put(low.at(x, z), x, 0, z, 1.25 + rnd() * .5, t, b => { const T = two && px < 0 ? LOOK[two.id].tall : L.tall, c1 = hex(T[0]), c2 = hex(T[1]); for (let k = 0; k < 9; k++) { const A = k * 2.4, q = .05 + k * .025; b.blade([Math.cos(A) * q, 0, Math.sin(A) * q], A, .42 + b.rnd() * .3, .034, .12 + b.rnd() * .16, c1, c2, .55); } }); } });
+    const free = (x, z, m) => edge(x, z) < .8 && onPath(x, z) > 1.7 + m && Math.hypot(x, z - 3) > 5 + m && !(Math.abs(x) < yard + m && z < -12) && Math.hypot(x - den[0], z - den[1]) > 5 + m && Math.hypot(x + s * 7, z - 4) > 3 + m && solid.every(o => Math.hypot(x - o.x, z - o.z) > o.r + m + .5);
+    if (two) { // the sundial in the sun, and the lanterns hidden in the dark
+      const dial = [12, 7]; solid.push({ x: dial[0], z: dial[1], r: 3.2 });
+      put(C.at(...dial), dial[0], 0, dial[1], 1, 0, b => { b.cone([0, -.1, 0], [0, .06, 0], 1.9, 1.8, '#cfc3a4', { n: 32, m: MAT.stone }); b.cone([0, .06, 0], [0, .08, 0], 1.45, 1.45, '#f0e2bc', { n: 32, m: MAT.stone }); for (let k = 0; k < 12; k++) { const t = k * .5236; b.box([Math.sin(t) * 1.2, .1, Math.cos(t) * 1.2], [.12, .05, k % 3 ? .2 : .36], '#d99a24', { r: [0, k * 30, 0] }); } b.slab([0, .1, -.25], [[-.5, 0], [.5, 0], [-.5, .95]], .08, '#efc14a', { r: [0, 90, 0] }); });
+      for (const [n, x, z] of [[0, -20, 9], [1, -3.6, 22.5], [2, -14, -7.5], [3, -7, 7], [4, -21.5, -11]]) {
+        const h = .7 + n * .6; solid.push({ x, z, r: .5 }); ents.push({ kind: 'lantern', name: 'Moon lantern', verb: 'Light the lantern', n, h, x, z, r: .35, reach: 1.9, tall: h + .9 });
+        put(C.at(x, z), x, 0, z, 1, 0, b => { b.cone([0, 0, 0], [0, .16, 0], .34, .26, '#7d86b4', { n: 10, m: MAT.stone }); b.cone([0, .16, 0], [0, h, 0], .08, .07, '#3f4478', { n: 8, m: MAT.metal }); b.cone([0, h, 0], [0, h + .06, 0], .24, .24, '#3f4478', { n: 6, m: MAT.metal }); for (let k = 0; k < 6; k++) b.box([Math.sin(k * 1.047) * .2, h + .26, Math.cos(k * 1.047) * .2], [.03, .4, .03], '#3f4478', { m: MAT.metal }); b.cone([0, h + .46, 0], [0, h + .7, 0], .28, 0, '#5b62a8', { n: 6, m: MAT.metal }); });
+      }
+    }
+    for (let n = 0, tries = 0; n < 62 && tries < 1500; tries++) { const x = (rnd() * 2 - 1) * 26, z = (rnd() * 2 - 1) * 30, k = 1.1 + rnd() * .55; if (!free(x, z, .7) || patches.some(p => Math.hypot(x - p[0], z - p[1]) < p[2] + .8) || (rnd() > .35 && edge(x, z) < .32)) continue; put(C.at(x, z), x, 0, z, k, rnd() * 6, D[sideOf(x).big[n % B.big.length]]); solid.push({ x, z, r: .55 * k }); n++; }
+    for (let n = 0, tries = 0; n < 110 && tries < 900; tries++) { const x = (rnd() * 2 - 1) * 26, z = (rnd() * 2 - 1) * 30; if (!free(x, z, 0)) continue; put(C.at(x, z), x, 0, z, .8 + rnd() * .5, rnd() * 6, D[sideOf(x).small[n % B.small.length]]); n++; }
+    gyms(a).forEach((g, k) => { const x = doors[k]; put(C.at(x, -19), x, 0, -19, 1, 0, b => gym(b, g)); solid.push({ box: [x - 5.9, x + 5.9, -23.5, -15.4] }); });
+    if (two) solid.splice(solid.findIndex(o => o.r === 3.2), 1), ents.push({ kind: 'dial', name: 'Sundial', verb: 'Read the sundial', x: 12, z: 7, reach: 1.9 }); // you can stand on it
     // shop stall and noticeboard
     put(C.at(-s * 7, 3), -s * 7, 0, 2.6, 1, 0, b => { b.mat = MAT.wood; box(b, [0, .5, .3], [3, 1, .8], '#a8703f'); box(b, [0, 1.04, .3], [3.2, .1, 1], '#e9d8b4'); for (const x of [-1.45, 1.45]) box(b, [x, 1.3, -.9], [.14, 2.6, .14], '#7a5434'); for (let k = 0; k < 6; k++) box(b, [-1.4 + k * .56, 2.5, -.2], [.56, .1, 2.2], k % 2 ? '#efe8da' : '#b8442f', { r: [14, 0, 0], m: MAT.skin }); b.mat = MAT.skin; for (const [x, c] of [[-1, '#d9614c'], [-.4, '#7f98b5'], [.3, '#d9a521'], [.95, '#62b34a']]) b.ball([x, 1.25, .35], [.17, .17, .17], c, { d: 0 }); }); solid.push({ box: [-s * 7 - 1.7, -s * 7 + 1.7, 1.2, 3.5] });
     put(C.at(s * 3.4, 1), s * 3.4, 0, .6, 1, 0, b => { b.mat = MAT.wood; box(b, [-.7, .7, 0], [.12, 1.4, .12], '#7a5434'); box(b, [.7, .7, 0], [.12, 1.4, .12], '#7a5434'); box(b, [0, 1.25, 0], [1.8, 1, .12], '#a8703f'); for (const [x, y] of [[-.5, 1.35], [0, 1.2], [.5, 1.32]]) box(b, [x, y, .09], [.38, .5, .03], '#fffaf0', { r: [0, 0, x * 12], m: MAT.wall }); b.mat = MAT.skin; }); solid.push({ x: s * 3.4, z: .6, r: .8 });
@@ -99,14 +110,14 @@ const World = (() => {
     const [t1, t2] = a.trainers, spot = [[s * 5.5, 10.5], [-s * 6, -5]];
     [t1, t2].forEach((n, k) => { const [x, z] = spot[k]; ents.push({ kind: 'trainer', name: n, verb: `Talk to ${n}`, x, z, r: .5, folk: trainerLook(a, k), yaw: k ? .6 * s : -.6 * s, who: n }); });
     ents.push({ kind: 'shop', name: 'Shop', verb: 'Visit the shop', x: -s * 7, z: 1.7, reach: 3.4, folk: person('shop', { coat: '#fffaf0', trim: '#dd5438', hair: '#b8553a', hat: 'bun' }), yaw: 0 });
-    ents.push({ kind: 'sign', name: 'Noticeboard', verb: 'Read the noticeboard', x: s * 3.4, z: .6, reach: 2.6 }); ents.push({ kind: 'gym', name: `${a.name} Gym`, verb: 'Enter the gym', x: 0, z: -14.2, reach: 2.6, tall: 3.2 });
+    ents.push({ kind: 'sign', name: 'Noticeboard', verb: 'Read the noticeboard', x: s * 3.4, z: .6, reach: 2.6 }); gyms(a).forEach((g, k) => ents.push({ kind: 'gym', g, k: k + 1, name: g.gym || `${a.name} Gym`, verb: `Enter the ${g.gym || 'gym'}`, x: doors[k], z: -14.2, reach: 2.6, tall: 3.2 }));
     if (i < LAST) ents.push({ kind: 'next', name: AREAS[i + 1].name, verb: `Cross to ${AREAS[i + 1].name}`, x: s * 24.4, z: -2, reach: 2.4, tall: 3.2 }); if (i > 0) ents.push({ kind: 'prev', name: AREAS[i - 1].name, verb: `Back to ${AREAS[i - 1].name}`, x: 0, z: 27.6, reach: 2, tall: 3.2 });
     ents.push({ kind: 'giant', x: den[0], z: den[1], reach: 4.2, r: 1.6 });
     const bar = new Builder(); if (i < LAST) put(bar, s * 24.6, 0, -2, 1, s * Math.PI / 2, b => { box(b, [0, .9, 0], [3, .24, .16], '#dd5438', { r: [0, 0, 14] }); box(b, [0, .9, .05], [3, .24, .16], '#fffaf0', { r: [0, 0, -14] }); });
-    return { a, i, s, reach, starSpot, chunks: [...C.done(), ...low.done().map(c => ({ ...c, low: true }))], solid, ents, patches, bar: i < LAST && R.mesh(bar), ok: (x, z) => edge(x, z) < .8, start: [0, 24, Math.PI], east: [s * 21.5, -2, -s * Math.PI / 2], door: [0, -12.6, 0], sky: a.sky, sea: true };
+    return { a, i, s, reach, starSpot, chunks: [...C.done(), ...low.done().map(c => ({ ...c, low: true }))], solid, ents, patches, bar: i < LAST && R.mesh(bar), ok: (x, z) => edge(x, z) < .8, start: [0, 24, Math.PI], east: [s * 21.5, -2, -s * Math.PI / 2], doors: doors.map(x => [x, -12.6, 0]), yard, sky: a.sky, sea: true };
   }
-  function hall(i) { // inside the gym
-    const a = AREAS[i], L = LOOK[a.id], B = BIOME[a.id], C = chunker(40), b = C.at(1, 1), solid = [], back = -12;
+  function hall(i, k) { // inside the gym; k is 1, or 2 in the second gym
+    const a = AREAS[i], h = gyms(a)[k - 1], L = LOOK[h.id], B = BIOME[h.id], C = chunker(40), b = C.at(1, 1), solid = [], back = -12;
     for (let x = -9; x < 9; x += 1.5) for (let z = -12; z < 12; z += 1.5) { const mid = Math.abs(x + .75) < 1.6; box(b, [x + .75, -.1, z + .75], [1.46, .2, 1.46], mid ? L.roof : (Math.round((x + z) / 1.5) % 2 ? L.wall : B.g[0]), { m: mid ? MAT.skin : MAT.wall }); } b.mat = MAT.wall;
     box(b, [0, 2.6, back - .3], [19, 5.6, .6], L.wall); for (const x of [-9.3, 9.3]) box(b, [x, 1.1, 0], [.6, 2.4, 24.6], L.wall); box(b, [0, 5.3, back - .2], [19, .4, .8], L.roof); box(b, [0, .5, back + .05], [18.4, 1, .1], L.roof);
     box(b, [0, .15, -8.6], [7, .3, 4.6], '#8b8796'); box(b, [0, .31, -8.6], [6.4, .04, 4], L.roof);
@@ -114,12 +125,12 @@ const World = (() => {
     for (const x of [-7.6, 7.6]) for (const z of [-10, -5, 0, 5]) { b.cone([x, 0, z], [x, 3.4, z], .4, .32, '#efe8da', { n: 18 }); box(b, [x, .2, z], [1.1, .4, 1.1], '#8b8796'); b.cone([x, 3.4, z], [x, 4.1, z], .3, 0, '#ffb04a', { n: 6, g: 1, f: .5 }); solid.push({ x, z, r: .7 }); }
     for (const x of [-5.4, -2.8, 2.8, 5.4]) b.slab([x, 3, back + .1], [[-.7, 1.3], [.7, 1.3], [.7, -1], [0, -1.6], [-.7, -1]], .06, L.roof, { f: .1 });
     b.mat = MAT.skin; [[-5.6, -2.5], [5.6, -2.5], [-5.6, 3], [5.6, 3], [-5, -9.5], [5, -9.5]].forEach(([x, z], k) => { put(b, x, 0, z, 1, k, D[B.big[k % B.big.length]]); solid.push({ x, z, r: .7 }); });
-    const g = a.trainers[2], ents = [
-      { kind: 'guard', name: g, verb: `Talk to ${g}`, x: 2.3, z: 1.5, r: .5, folk: trainerLook(a, 2), yaw: -.5, who: g }, { kind: 'boss', name: a.leader.name, verb: `Challenge ${a.leader.name}`, x: 0, z: -7.8, y: .33, r: .8, reach: 3.4, folk: person('L' + a.id, LEADERS[a.id]), size: 1.25, yaw: 0, tall: 2.9 },
+    const g = h.trainers[2], ents = [
+      { kind: 'guard', g: h, name: g, verb: `Talk to ${g}`, x: 2.3, z: 1.5, r: .5, folk: trainerLook(a, 1 + k), yaw: -.5, who: g }, { kind: 'boss', g: h, name: h.leader.name, verb: `Challenge ${h.leader.name}`, x: 0, z: -7.8, y: .33, r: .8, reach: 3.4, folk: person('L' + h.id, LEADERS[h.id]), size: 1.25, yaw: 0, tall: 2.9 },
       { kind: 'exit', name: 'Way out', verb: 'Leave the gym', x: 0, z: 10.6, reach: 1.9 }];
-    return { a, i, inside: true, chunks: C.done().map(c => ({ ...c, x: 0, z: 0 })), solid, ents, patches: [], ok: (x, z) => Math.abs(x) < 8.6 && z > -9.4 && z < 11, start: [0, 8.6, Math.PI], sky: ['#2a2433', '#3a3148'] };
+    return { a, i, inside: k, chunks: C.done().map(c => ({ ...c, x: 0, z: 0 })), solid, ents, patches: [], ok: (x, z) => Math.abs(x) < 8.6 && z > -9.4 && z < 11, start: [0, 8.6, Math.PI], sky: ['#2a2433', '#3a3148'] };
   }
-  const zone = (i, inside) => zones[i + (inside ? 'g' : '')] ||= inside ? hall(i) : build(i);
+  const zone = (i, inside) => zones[i + 'g'.repeat(inside)] ||= inside ? hall(i, +inside) : build(i); // inside: 0, or which gym
 
   const human = (items, f, x, y, z, yaw, walk, v, k = 1, tall = 1) => { const up = Math.abs(Math.sin(walk)) * .07 * v; items.push({ mesh: f.body, m: M4.trs([x, y + up, z], yaw, [k * (2 - tall), k * tall, k * (2 - tall)], Math.sin(walk) * .035 * v) }); for (const s of [-1, 1]) { const ox = Math.cos(yaw) * s * .15 * k, oz = -Math.sin(yaw) * s * .15 * k; items.push({ mesh: f.leg, m: M4.trs([x + ox, y + up + .46 * k, z + oz], yaw - Math.PI / 2, [k, k, k], Math.sin(walk + (s > 0 ? 3.14 : 0)) * .65 * v) }); } };
 
@@ -128,7 +139,7 @@ const World = (() => {
   const gallop = (P, on, dt) => { P.run = (P.run || 0) + ((on ? 1 : 0) - (P.run || 0)) * Math.min(1, dt * 9); }; // eases between walking and running
 
   // --- walking ---------------------------------------------------------------------------
-  const CUT = [0, 1, 0, 1.7]; let Z, P, F, cam, keys = new Set(), stick = null, goal = null, near = null, tags = [], api = {}, stuck = 0, tall = 0, next = 6, seas = {}, el;
+  const SEA_RINGS = [0, 8, 16, 24, 27, 30, 33, 36, 40, 45, 50, 57, 64, 90], CUT = [0, 1, 0, 1.7]; let Z, P, F, cam, keys = new Set(), stick = null, goal = null, near = null, tags = [], api = {}, stuck = 0, tall = 0, next = 6, seas = {}, el;
   const paused = () => !api.free(), ang = (a, b) => { let d = (b - a) % 6.283; if (d > 3.1416) d -= 6.283; if (d < -3.1416) d += 6.283; return d; };
   function collide(x, z) {
     for (const o of Z.solid) {
@@ -156,7 +167,7 @@ const World = (() => {
     } else P.v = Math.max(0, P.v - dt * 8);
     gallop(P, run.on && (wx || wz), dt); const pos = [P.x, near?.kind === 'boss' && Z.inside && P.z < -6.4 ? .33 : 0, P.z];
     // camera follows from above and behind
-    const far = asp < 1 ? 1.45 : 1, to = Z.inside ? [P.x * .6, 7.2 * far, P.z + 8.8 * far] : P.z < -21.5 && Math.abs(P.x) < 9 ? [P.x, 15.5, P.z + 3.4] : [P.x, 7.4 * far, P.z + 9.6 * far]; if (!cam) cam = [...to, P.x, P.z]; const q = Math.min(1, dt * 5);
+    const far = asp < 1 ? 1.45 : 1, to = Z.inside ? [P.x * .6, 7.2 * far, P.z + 8.8 * far] : P.z < -21.5 && Math.abs(P.x) < Z.yard + 1.5 ? [P.x, 15.5, P.z + 3.4] : [P.x, 7.4 * far, P.z + 9.6 * far]; if (!cam) cam = [...to, P.x, P.z]; const q = Math.min(1, dt * 5);
     cam = [cam[0] + (to[0] - cam[0]) * q, cam[1] + (to[1] - cam[1]) * q, cam[2] + (to[2] - cam[2]) * q, cam[3] + ((Z.inside ? P.x * .6 : P.x) - cam[3]) * q, cam[4] + (P.z - cam[4]) * q];
     C.eye = [cam[0], cam[1], cam[2]]; C.at = [cam[3], 1.1, cam[4] - 1.6]; C.fov = .82; C.R = 15; CUT[0] = P.x; CUT[2] = P.z; C.fog = Z.inside ? [40, 80] : [26, 58]; Z.view = { eye: C.eye, at: C.at, asp };
     const see = Z.inside ? 99 : 40; for (const c of Z.chunks) { const d = Math.hypot(c.x - P.x, c.z - P.z + 6); if (d < see && c.z < P.z + 16) items.push({ mesh: c.mesh, m: ID, noShadow: c.low || d > 24 }); }
@@ -167,6 +178,8 @@ const World = (() => {
     let best = null, bd = 99; Z.ents.forEach((n, k) => {
       const st = api.state(n); n.gone = st.gone; if (n.gone) return; const d = Math.hypot(n.x - P.x, n.z - P.z), h = n.tall || 2.3;
       if (n.folk) { const face = d < 5 ? Math.atan2(P.x - n.x, P.z - n.z) : n.yaw; n.now = (n.now ?? n.yaw) + ang(n.now ?? n.yaw, face) * Math.min(1, dt * 5); human(items, n.folk, n.x, n.y || 0, n.z, n.now, now * .1, 0, n.size || 1); }
+      if (n.kind === 'lantern' && st.lit) for (const [r, al] of [[.17, 1], [.42 + Math.sin(now * 3 + n.n) * .03, .28]]) items.push({ mesh: shape('orb'), m: M4.trs([n.x, n.h + .27, n.z], 0, [r, r, r]), tint: [.86, .93, 1, 1], a: al, noShadow: true });
+      if (n.kind === 'dial') { const t = performance.now(), gap = Math.min(1, (t - (n.seen || t)) / 1000); n.seen = t; n.still = d < 1.9 && !calmly && P.v < .05 ? (n.still || 0) + gap : 0; if (d < 1.9) api.dial(n.still); }
       if (n.kind === 'giant') { if (!n.actor || n.actor.sp !== st.sp) { n.actor = actor(st.sp, [n.x, 0, n.z], n.x > 0 ? -.5 : .5, st.size || 1.75); } n.name = st.name; n.verb = st.verb; if (d < 26) items.push(actorItem(n.actor)); }
       if (st.mark && d < 24) { const y = (n.kind === 'giant' ? 5.4 : h + .75) + Math.sin(now * 3 + k) * .12; items.push({ mesh: shape('charm'), m: M4.trs([n.x, y, n.z], now * 1.5, [.6, .75, .6]), tint: [...hex(st.mark), .75], noShadow: true }); }
       if (d < (n.kind === 'giant' ? 13 : 9.5)) marks[k] = [n.x, (n.kind === 'giant' ? 4.8 : h) + (n.y || 0), n.z]; if (d < (n.reach || 2.3) && d < bd) { bd = d; best = n; }
@@ -177,12 +190,12 @@ const World = (() => {
       if (c.star > 2 && Math.random() < dt * 5) burst([t.x, c.star > 3 ? 4.6 : 1.4, t.z], c.star > 3 ? 'mind' : 'tide', 1, 1, 1); if (d < 1.1 && !calmly) { burst([t.x, .9, t.z], 'spark', 16, 3, 2.5); api.star(t); }
     }
     for (const M of mates.values()) { const d = Math.hypot(M.x - P.x, M.z - P.z); if (d < 1.5 && d < bd) { bd = d; best = M.ent; } } // touching another player
-    if (best !== near) { near = best; api.near(near); } S.pos = { x: +P.x.toFixed(1), z: +P.z.toFixed(1), in: !!Z.inside };
+    if (best !== near) { near = best; api.near(near); } S.pos = { x: +P.x.toFixed(1), z: +P.z.toFixed(1), in: Z.inside || 0 };
   }
   // other people playing now, shown as their lead creatures; they glide between the spots we hear about
   let mates = new Map();
   function others(dt, items, marks) {
-    const list = api.others?.({ area: Z.i, inside: !!Z.inside, x: P.x, z: P.z, yaw: P.yaw }) || [], ids = new Set(list.map(o => o.id));
+    const list = api.others?.({ area: Z.i, inside: Z.inside || 0, x: P.x, z: P.z, yaw: P.yaw }) || [], ids = new Set(list.map(o => o.id));
     for (const id of mates.keys()) if (!ids.has(id)) mates.delete(id);
     for (const o of list) {
       let M = mates.get(o.id); if (!M || M.sp !== o.sp) mates.set(o.id, M = { ent: M?.ent || { kind: 'player', id: o.id }, sp: o.sp, x: o.x, z: o.z, yaw: o.yaw, walk: 0, v: 0, F: actor(o.sp, [o.x, 0, o.z], o.yaw, .74) });
@@ -205,12 +218,21 @@ const World = (() => {
   addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (!P || !el?.isConnected || paused() || /INPUT/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return; if (DIR[k]) { keys.add(k); e.preventDefault(); } if ((k === 'e' || ((k === ' ' || k === 'enter') && !/BUTTON/.test(e.target.tagName))) && near && !e.repeat) { e.preventDefault(); api.use(near); } });
   addEventListener('keyup', e => { keys.delete(e.key.toLowerCase()); run.on = e.shiftKey; }); addEventListener('keydown', e => { run.on = e.shiftKey; }); addEventListener('blur', () => { keys.clear(); stick = null; run.on = false; });
 
+  // A small picture of a player ({ area, inside, x, z, yaw, sp }) and everyone near them, in any world
+  function photo(o, near) {
+    const z = zone(o.area, o.inside), items = [], id = z.a.id; if (z.sea) items.push({ mesh: seas[id] ||= seaDisc(id, SEA_RINGS, -.75), m: ID, noShadow: true });
+    for (const c of z.chunks) if (z.inside || (Math.hypot(c.x - o.x, c.z - o.z + 6) < 40 && c.z < o.z + 16)) items.push({ mesh: c.mesh, m: ID, noShadow: !!c.low });
+    for (const n of z.ents) if (n.folk) human(items, n.folk, n.x, n.y || 0, n.z, n.yaw, 0, 0, n.size || 1);
+    for (const p of [o, ...near]) items.push(actorItem(actor(p.sp, [p.x, 0, p.z], p.yaw, .74)));
+    return Stage.photo(items, { eye: z.inside ? [o.x, 3.4, o.z + 4.8] : [o.x, 3.5, o.z + 5.2], at: [o.x, 1.1, o.z - .6], fov: .82, R: 15, cut: [o.x, 1, o.z, 1.7], fog: z.inside ? [40, 80] : [26, 58], light: LIGHT[z.inside ? 'hall' : id], sky: z.inside ? undefined : z.a.sky.map(hex), fogCol: hex(z.sky[1]) }, 320, 200);
+  }
+
   return {
-    kit: { trot, ang, gallop },
+    photo, kit: { trot, ang, gallop },
     enter(node, i, hooks, at) {
-      el = node; api = hooks; mates.clear(); keys.clear(); stick = null; goal = null; near = null; cam = null; const p = S.pos, inside = at === 'gym' || (!at && !!p?.in); Z = zone(i, inside);
-      seas[Z.a.id] ||= seaDisc(Z.a.id, [0, 8, 16, 24, 27, 30, 33, 36, 40, 45, 50, 57, 64, 90], -.75);
-      const from = at === 'east' ? Z.east : at === 'door' ? Z.door : !at && p ? [p.x, p.z, P?.yaw ?? 0] : Z.start; P = { x: from[0], z: from[1], yaw: from[2], walk: 0, v: 0 }; if (!Z.ok(P.x, P.z)) [P.x, P.z] = Z.start;
+      el = node; api = hooks; mates.clear(); keys.clear(); stick = null; goal = null; near = null; cam = null; const p = S.pos, inside = /^gym/.test(at) ? +at.slice(3) || 1 : at ? 0 : Math.min(gyms(AREAS[i]).length, +(p?.in || 0)); Z = zone(i, inside);
+      seas[Z.a.id] ||= seaDisc(Z.a.id, SEA_RINGS, -.75);
+      const from = at === 'east' ? Z.east : /^door/.test(at) ? Z.doors[(+at.slice(4) || 1) - 1] : !at && p ? [p.x, p.z, P?.yaw ?? 0] : Z.start; P = { x: from[0], z: from[1], yaw: from[2], walk: 0, v: 0 }; if (!Z.ok(P.x, P.z)) [P.x, P.z] = Z.start;
       const lead = api.lead(); F = lead && actor(lead, [P.x, 0, P.z], P.yaw, .74); pointers();
       Stage.world(el, { step, cut: CUT, light: LIGHT[Z.inside ? 'hall' : Z.a.id], sky: !Z.inside && Z.a.sky.map(hex), fogCol: hex(Z.sky[1]), place: api.place }); return Z;
     },

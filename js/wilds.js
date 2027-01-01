@@ -2,7 +2,7 @@
 
 // --- the level and its physics (no drawing, so tests/wilds.js can run it) ---------------------
 const WildPlan = (() => {
-  // How it feels to move. Each of the five outer worlds changes something.
+  // How it feels to move. Each of the six outer worlds changes something.
   const BASE = { run: 6.4, fall: 24, jump: 9.6, air: 8.6, bounce: 15.2, max: 22, jumps: 2, gap: 1, lift: 3.6 };
   const RULES = {
     reef: { ...BASE, run: 5.6, fall: 12, jump: 6.8, air: 5.4, bounce: 11, max: 7, jumps: 5, hint: 'You are under the sea: press Jump again and again to swim up.' },
@@ -10,6 +10,7 @@ const WildPlan = (() => {
     starfall: { ...BASE, run: 6.8, fall: 10.5, jump: 8.2, air: 7, bounce: 12.6, max: 14, gap: 2, lift: 5, hint: 'You weigh almost nothing here. The gaps are wide, but you can leap them.' },
     jungle: { ...BASE, jumps: 3, fall: 22, hint: 'The warm wind lifts you: press Jump up to three times in a row.' },
     fossil: { ...BASE, run: 8, air: 10.4, hint: 'You run as fast as a raptor here. Careful near the edges!' },
+    eclipse: { ...BASE, fall: 18, jump: 9, air: 8, max: 15, hint: 'Day and night meet here, and you float down softly. Take your time in the air.' },
   };
 
   function layout(seed, F = BASE) {
@@ -62,7 +63,7 @@ const WildPlan = (() => {
 // --- drawing and controls ---------------------------------------------------------------------------
 const Wilds = typeof World !== 'undefined' && World ? (() => {
   const { air, seaDisc, planet, R, put, lawn, peak, LIGHT, D, BIOME, actor, actorItem, shape, burst, disc } = Stage.kit, { trot, ang, gallop } = World.kit, ID = M4.trs([0, 0, 0], 0, [1, 1, 1]), CUT = [0, 1, 0, 1.4];
-  const ROCK = { meadow: '#7d6a52', cavern: '#6f5b4a', shore: '#a08c6a', works: '#6c6a6e', hollow: '#4d485c', summit: '#7d8796', reef: '#8c8068', caldera: '#3c3336', starfall: '#5d5888', jungle: '#5f5a3e', fossil: '#96603e' };
+  const ROCK = { meadow: '#7d6a52', cavern: '#6f5b4a', shore: '#a08c6a', works: '#6c6a6e', hollow: '#4d485c', summit: '#7d8796', reef: '#8c8068', caldera: '#3c3336', starfall: '#5d5888', jungle: '#5f5a3e', fossil: '#96603e', eclipse: '#6a5a78' };
   const run = { on: false, k: 1.45 }; // hold Shift to run
   let L, soon, el, api, area, keys = new Set(), stick = null, hop = false, cam, hero, busy = 0, squash = 0;
 

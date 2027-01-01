@@ -131,6 +131,8 @@ const RAW = {
   ankyloaf:   ['Ankyloaf', 'plain', 76, 60, 78, 2],
   stegawatt:  ['Stegawatt', 'spark', 74, 70, 70, 2],
   tyrannolith:['Tyrannolith', 'stone', 92, 86, 80, 4],
+  solion:     ['Solion', 'ember', 78, 75, 66, 3],
+  lunabun:    ['Lunabun', 'mind', 74, 69, 74, 3],
 };
 const SPECIES = {};
 for (const id in RAW) {
@@ -187,7 +189,8 @@ const ITEMS = {
   horn:    { name: 'Storm Horn', icon: '📯', cost: 2, boost: 6, price: 150, kind: 'power', say: 'Blow it once and the clouds answer.' },
   picnic:  { name: 'Picnic Basket', icon: '🧺', cost: 2, healAll: 0.3, price: 160, kind: 'care', say: 'Packed with enough for everyone.' },
 };
-const MAX_ITEMS = 6;
+const MAX_ITEMS = 6; // trainer cards in one battle
+const BIG_HIT = 250; // one enormous hit, for a challenge
 
 // Charms are what you use to befriend (catch) a wild creature.
 const CHARMS = {
@@ -292,5 +295,21 @@ const AREAS = [
       { ev: 'catchType', type: 'spark', n: 1, text: 'Catch a Spark Foldling' },
       { ev: 'have', what: 'dex', n: 35, text: 'Record 35 Foldlings in your Almanac' },
       { ev: 'flawless', n: 3, text: 'Win 3 battles with nobody fainting' }] },
+  { id: 'eclipse', name: 'Eclipse Isle', x: 46, y: 91, lv: [69, 73], sky: ['#5a4a9a', '#ffc48a'], ground: '#b7a050',
+    blurb: 'Half of this island is always day and half is always night, so it needs two gyms. In the wild, you drift down as softly as moonlight.',
+    spawns: ['solion', 'lunabun', 'glidactyl', 'velvane', 'stegawatt', 'chandelark', 'gloombrella'], trainers: ['Gardener Ray', 'Stargazer Nova', 'Sunkeeper Aurum'],
+    gym: 'Sun Gym', leader: { name: 'Leader Soleil', badge: 'Sun Crown', icon: '☀️', team: [['tricerabloom', 74], ['chandelark', 74], ['pyrram', 75], ['solion', 76]], say: 'You stood still, you stood alone, and you struck like noon. Now let us see you shine!' },
+    challenges: [
+      { ev: 'dial', n: 1, walk: 1, text: 'Stand perfectly still on the sundial for 10 seconds' },
+      { ev: 'alone', n: 1, text: 'Win a trainer duel with just one Foldling on your team' },
+      { ev: 'bighit', n: 1, text: `Deal ${BIG_HIT} damage with a single card` }],
+    second: { id: 'eclipse2', gym: 'Moon Gym', trainers: ['', '', 'Moonkeeper Argent'],
+      leader: { name: 'Leader Selene', badge: 'Moon Crown', icon: '🌙', team: [['gloombrella', 74], ['oraclam', 75], ['galactiger', 75], ['lunabun', 77]], say: 'You found my lanterns in the dark, and you held on when the light was nearly gone. Good. I never go easy on the brave.' },
+      challenges: [
+        { ev: 'lamps', n: 5, walk: 1, text: 'Light the 5 moon lanterns, from the smallest to the tallest' },
+        { ev: 'brink', n: 1, text: 'Win a battle while your fighter has less than a third of its health' },
+        { ev: 'trio', n: 1, text: 'Win a battle where all 3 of your Foldlings take part and nobody faints' }] } },
 ];
+// An area can have a second gym with its own challenges, leader and badge; it is shaped like a small area.
+const gyms = a => a.second ? [a, a.second] : [a];
 const LAST = AREAS.length - 1;

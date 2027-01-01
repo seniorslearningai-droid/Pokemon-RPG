@@ -12,7 +12,7 @@ let S = null, B = null, busy = false, acts = {}, binderTab = 'team', draft = nul
 // --- saving -----------------------------------------------------------------
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch { toast('Could not save on this device'); } };
 const noCharms = () => Object.fromEntries(Object.keys(CHARMS).map(k => [k, 0]));
-const load = () => { try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s) { s.charms = { ...noCharms(), ...s.charms }; for (const b of s.badges) s.unlocked = Math.max(s.unlocked, Math.min(LAST, AREAS.findIndex(a => a.id === b) + 1)); } return s; /* older saves can cross to newly added worlds */ } catch { return null; } };
+const load = () => { try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s) { s.charms = { ...noCharms(), ...s.charms }; AREAS.forEach((a, i) => { if (gyms(a).every(g => s.badges.includes(g.id))) s.unlocked = Math.max(s.unlocked, Math.min(LAST, i + 1)); }); } return s; /* older saves can cross to newly added worlds */ } catch { return null; } };
 function newGame(name, starter) {
   S = { name, next: 1, mons: [], team: [], coins: 60, charms: { ...noCharms(), paper: 6 },
     items: { tonic: 2, notes: 1 }, eq: ['tonic', 'tonic', 'notes'], unlocked: 0, area: 0, badges: [], prog: {}, seen: {}, caught: {}, sound: true, tips: {}, starter };
@@ -33,30 +33,33 @@ const dexCount = () => Object.keys(S.caught).length;
 // --- challenges --------------------------------------------------------------
 const prog = a => S.prog[a.id] ||= a.challenges.map(() => 0);
 function chVal(a, i) {
-  const c = a.challenges[i];
+  const c = a.challenges[i]; if (c.walk && !World) return c.n; // needs the 3D world
   if (c.ev !== 'have' || prog(a)[i] >= c.n) return Math.min(c.n, prog(a)[i]);
   const v = c.what === 'dex' ? dexCount() : team().some(x => Object.values(SPECIES).some(s => s.evoTo === x.sp)) ? 1 : 0;
   return Math.min(c.n, v);
 }
 const chDone = (a, i) => chVal(a, i) >= a.challenges[i].n;
 const allDone = a => a.challenges.every((_, i) => chDone(a, i));
+const beaten = g => S.badges.includes(g.id), cleared = a => gyms(a).every(beaten); // one gym, and every gym of an area
 function bump(ev, n = 1, type) {
-  const a = AREAS[S.area]; if (!n || S.badges.includes(a.id)) return;
-  a.challenges.forEach((c, i) => {
+  if (n) for (const a of gyms(AREAS[S.area])) if (!beaten(a)) a.challenges.forEach((c, i) => {
     if (c.ev !== ev || (c.type && c.type !== type) || chDone(a, i)) return;
     prog(a)[i] = Math.min(c.n, prog(a)[i] + n);
   });
 }
 function settleChallenges(before) { // pays out anything finished since `before`
-  const a = AREAS[S.area];
-  a.challenges.forEach((c, i) => {
-    if (!before[i] && chDone(a, i)) {
+  gyms(AREAS[S.area]).forEach((a, k) => a.challenges.forEach((c, i) => {
+    if (!before[k][i] && chDone(a, i)) {
       prog(a)[i] = c.n; const coins = 25 + S.area * 10; S.coins += coins; S.charms.paper += 2;
       toast(`Challenge complete: ${c.text}. +${coins} coins, +2 Paper Charms`); sfx('win');
     }
-  });
+  }));
 }
-const doneList = () => AREAS[S.area].challenges.map((_, i) => chDone(AREAS[S.area], i) && prog(AREAS[S.area])[i] >= AREAS[S.area].challenges[i].n);
+const doneList = () => gyms(AREAS[S.area]).map(a => a.challenges.map((c, i) => chDone(a, i) && prog(a)[i] >= c.n));
+function deed(ev, n) { // a challenge met while walking around
+  const before = doneList(), open = $('.quest')?.open, stars = $('#stars')?.textContent; bump(ev, n); settleChallenges(before); save();
+  app.querySelector('.top').outerHTML = topbar(); $('.quest').outerHTML = questPanel(); $('.quest').open = open; if ($('#stars')) $('#stars').textContent = stars;
+}
 
 // --- sound --------------------------------------------------------------------
 let ac;
@@ -182,7 +185,7 @@ function help() {
     <li><b>Play a teammate’s card to swap them in.</b> The first swap each turn is free, later swaps cost 1 extra.</li>
     <li><b>Elements matter.</b> ▲ means a strong hit, ▼ a weak one. Whoever is in front takes the foe’s hit.</li>
     <li><b>To catch a wild Foldling,</b> tire it out and throw a charm (1 energy), or beat it and pick a star from the side bar. You get one throw. If it escapes, it runs away and you must find another. Wild Foldlings above level ${CATCH_LEVEL} drop to level ${CATCH_LEVEL} when you try to catch them.</li><li><b>Growing:</b> only Foldlings that battle earn XP, level up and grow up. The highest level is ${MAX_LEVEL}.</li>
-    <li><b>Finish an area’s 3 challenges</b> to open its gym. Beat the leader inside to cross to the next area.</li>${canFull ? '<li><b>Full screen:</b> use the button at the top, or press F at any time. Esc goes back.</li>' : ''}<li><b>Other players:</b> walk right up to someone to duel, trade or give them a gift. The Friends button lets you do the same from far away, with a room code.</li><li><b>Pause:</b> use the button at the top, or press P. Press P again to carry on.</li></ul>
+    <li><b>Finish an area’s 3 challenges</b> to open its gym. Beat the leader inside to cross to the next area. The last island has two gyms.</li>${canFull ? '<li><b>Full screen:</b> use the button at the top, or press F at any time. Esc goes back.</li>' : ''}<li><b>Other players:</b> walk right up to someone to duel, trade or give them a gift. The Friends button lets you do the same from far away, with a room code.</li><li><b>Pause:</b> use the button at the top, or press P. Press P again to carry on.</li></ul>
     <div class="row">${btn('close', 'Got it', 'main')}</div>`);
 }
 // Everything of ours stops while this window is open: see halted() here and in stage.js.
@@ -194,7 +197,7 @@ acts.close = closeModal; acts.help = help;
 
 // --- map ---------------------------------------------------------------------------
 function topbar() {
-  return `<header class="top"><b class="who">${esc(S.name)}</b><span class="badges">${AREAS.map(a => `<i class="${S.badges.includes(a.id) ? 'got' : ''}" title="${a.leader.badge}">${a.leader.icon}</i>`).join('')}</span>
+  return `<header class="top">${Players.button()}<b class="who">${esc(S.name)}</b><span class="badges">${AREAS.flatMap(gyms).map(g => `<i class="${beaten(g) ? 'got' : ''}" title="${g.leader.badge}">${g.leader.icon}</i>`).join('')}</span>
     <span class="purse">🪙 ${S.coins}</span><span class="purse">${Object.keys(CHARMS).filter(k => S.charms[k] || k === 'paper').map(k => `<span title="${CHARMS[k].name}">${charmIcon(k)}${S.charms[k]}</span>`).join(' ')}</span>
     <nav>${pauseBtn()}${place === 'world' ? btn('map', 'Map') : ''}${btn('binder', 'Cards')}${place === 'world' ? '' : btn('shop', 'Shop')}${btn('friends', 'Friends')}${btn('help', 'Help')}${btn('mute', soundText())}${fullBtn()}${btn('restart', 'Restart')}</nav></header>`;
 }
@@ -231,9 +234,10 @@ acts.walk = () => { place = 'world'; walk(); };
 
 const LINES = ['My cards have been itching for this.', 'You look like someone who shuffles properly.', 'One duel. Loser waters the tall grass.', 'I practised this pose all morning. Ready?', 'Your partner has kind eyes. Mine has better cards.'];
 function questPanel() {
-  const a = AREAS[S.area], won = S.badges.includes(a.id), left = a.challenges.filter((_, i) => !chDone(a, i)).length;
-  const goal = won ? ((a.id === 'summit' && !S.caught.origarch ? 'Something stirs in the clearing… ' : `${a.leader.badge} earned. `) + (S.area < LAST ? `Cross the bridge to ${AREAS[S.area + 1].name}.` : S.giants?.[a.id] ? 'You have beaten every leader!' : `${GIANTS[a.id].name} waits in the clearing!`)) : left ? 'Finish the challenges to open the gym.' : S.gym?.[a.id] ? `Beat ${a.leader.name} in the gym!` : 'The gym is open. Go inside!';
-  return `<details class="quest" ${innerWidth > 700 ? 'open' : ''}><summary>${a.name} <b>${won ? '✓' : `${3 - left}/3`}</b></summary><ul>${a.challenges.map((c, i) => `<li class="${chDone(a, i) ? 'ok' : ''}"><span>${c.text}</span><b>${chDone(a, i) ? '✓' : `${chVal(a, i)}/${c.n}`}</b></li>`).join('')}</ul><p>${goal}</p><p id="stars"></p></details>`;
+  const a = AREAS[S.area], won = cleared(a), all = gyms(a), left = all.flatMap(g => g.challenges.filter((_, i) => !chDone(g, i))).length, names = all.length > 1;
+  const aim = g => beaten(g) ? '' : g.challenges.some((_, i) => !chDone(g, i)) ? names ? '' : 'Finish the challenges to open the gym.' : S.gym?.[g.id] ? `Beat ${g.leader.name} in the ${g.gym || 'gym'}!` : `The ${g.gym || 'gym'} is open. Go inside!`;
+  const goal = won ? ((a.id === 'summit' && !S.caught.origarch ? 'Something stirs in the clearing… ' : `${a.leader.badge} earned. `) + (S.area < LAST ? `Cross the bridge to ${AREAS[S.area + 1].name}.` : S.giants?.[a.id] ? 'You have beaten every leader!' : `${GIANTS[a.id].name} waits in the clearing!`)) : all.map(aim).filter(Boolean).join(' ') || 'Each gym opens when its own challenges are done.';
+  return `<details class="quest" ${innerWidth > 700 ? 'open' : ''}><summary>${a.name} <b>${won ? '✓' : `${3 * all.length - left}/${3 * all.length}`}</b></summary>${all.map(a => `${names ? `<h4>${a.leader.icon} ${a.gym}${beaten(a) ? ' ✓' : ''}</h4>` : ''}<ul>${a.challenges.map((c, i) => `<li class="${chDone(a, i) ? 'ok' : ''}"><span>${c.text}</span><b>${chDone(a, i) ? '✓' : `${chVal(a, i)}/${c.n}`}</b></li>`).join('')}</ul>`).join('')}<p>${goal}</p><p id="stars"></p></details>`;
 }
 // Stars hide in new places each time they come back.
 function starList(Z) {
@@ -246,10 +250,11 @@ function foundStar(t) {
   toast(`${c.name} found! ${c.sure ? 'It never misses: any wild Foldling is yours.' : `Catches ${c.mult}× better than a Paper Charm.`}`);
   app.querySelector('.top').outerHTML = topbar(); const s = $('#stars'); if (s) s.textContent = starsLeft();
 }
+const DIAL_TIME = 10; // seconds
 const starsLeft = () => { const n = (S.stars?.[AREAS[S.area].id] || []).filter(t => !t.gone).length; return n ? `★ ${n} star${n > 1 ? 's' : ''} hidden here` : 'No stars left. More appear as you battle.'; };
 function walk(at) {
   B = null; busy = false; settleChallenges(doneList()); const a = AREAS[S.area]; S.beat ||= {}; S.gym ||= {}; S.giants ||= {}; save();
-  app.className = 'world'; app.innerHTML = `<div class="ground" id="ground" style="--s1:${a.sky[0]};--s2:${a.sky[1]}"></div>${topbar()}${questPanel()}${at === 'gym' || (!at && S.pos?.in) ? '' : btn('explore', 'Explore the wild', 'main roam')}<div id="tags"></div><div id="stick" hidden><i></i></div><button class="btn main" id="use" data-act="use" hidden></button>`;
+  app.className = 'world'; app.innerHTML = `<div class="ground" id="ground" style="--s1:${a.sky[0]};--s2:${a.sky[1]}"></div>${topbar()}${questPanel()}${/^gym/.test(at) || (!at && S.pos?.in) ? '' : btn('explore', 'Explore the wild', 'main roam')}<div id="tags"></div><div id="stick" hidden><i></i></div><button class="btn main" id="use" data-act="use" hidden></button>`;
   const tags = new Map(), box = $('#tags'), use = $('#use'), st = $('#stick'), giant = GIANTS[a.id];
   const legendary = a.id === 'summit' && S.badges.includes('summit') && !S.caught.origarch;
   let stars = [];
@@ -259,7 +264,11 @@ function walk(at) {
     near: n => { use.hidden = !n; if (n) use.innerHTML = `${n.kind === 'player' ? `Meet ${esc(Online.nameOf(n.id))}` : n.verb} <kbd>E</kbd>`; },
     stick: p => { st.hidden = !p; if (p) { st.style.left = p[0] + 'px'; st.style.top = p[1] + 'px'; st.firstChild.style.transform = `translate(${p[2]}px, ${p[3]}px)`; } },
     state: n => n.kind === 'giant' ? legendary ? { sp: 'origarch', name: 'Origarch', verb: 'Approach Origarch', mark: '#e9c7ff' } : !giant || S.giants[a.id] ? { gone: true } : { sp: giant.sp, size: giant.size, name: `${giant.name}, Lv ${giant.lvl}`, verb: `Face ${giant.name}`, mark: '#dd5438' }
-      : n.kind === 'boss' ? { mark: S.badges.includes(a.id) ? null : S.gym[a.id] ? '#dd5438' : null } : n.kind === 'guard' ? { mark: S.gym[a.id] ? null : '#efc14a' } : n.who ? { mark: S.beat[n.who] ? null : '#efc14a' } : n.kind === 'gym' ? { mark: allDone(a) && !S.badges.includes(a.id) ? '#dd5438' : null } : {},
+      : n.kind === 'boss' ? { mark: !beaten(n.g) && S.gym[n.g.id] ? '#dd5438' : null } : n.kind === 'guard' ? { mark: S.gym[n.g.id] ? null : '#efc14a' } : n.kind === 'lantern' ? { lit: n.n < (S.lamps || 0) } : n.who ? { mark: S.beat[n.who] ? null : '#efc14a' } : n.kind === 'gym' ? { mark: allDone(n.g) && !beaten(n.g) ? '#dd5438' : null } : {},
+    dial: t => { // standing on the sundial
+      const g = gyms(a).find(g => g.challenges.some(c => c.ev === 'dial')), i = g.challenges.findIndex(c => c.ev === 'dial'); if (chDone(g, i) || beaten(g)) return;
+      const left = Math.ceil(DIAL_TIME - t), say = t > .6 ? `Stand still… ${left}` : 'Stand perfectly still'; if (left <= 0) { deed('dial'); use.textContent = 'The sun nods at you'; return; } if (use.textContent !== say) { use.textContent = say; if (t > .6) sfx('flip'); }
+    },
     place: (m, w, h) => { for (const [k, t] of tags) if (!m[k]) { t.remove(); tags.delete(k); } for (const k in m) { let t = tags.get(k); if (!t) { t = document.createElement('span'); t.textContent = Z.ents[k]?.name; box.append(t); tags.set(k, t); } if (!Z.ents[k]) { const nm = Online.nameOf(k); const cl = Online.friends.has(k) ? 'pal friend' : 'pal'; if (t.textContent !== nm || t.className !== cl) { t.textContent = nm; t.className = cl; } } t.style.transform = `translate(-50%, -100%) translate(${m[k][0] / 100 * w}px, ${m[k][1] / 100 * h}px)`; } },
   }, at);
   if (Z.inside) $('#stars').remove(); else { stars = starList(Z); save(); $('#stars').textContent = starsLeft(); }
@@ -268,20 +277,26 @@ acts.use = () => World?.use();
 const travel = (i, at) => { S.area = i; S.pos = null; app.classList.add('fade'); sfx('flip'); setTimeout(() => walk(at), FAST ? 0 : 260); };
 async function meet(n) {
   if (n.kind === 'player') return acts.hello(n.id);
-  const a = AREAS[S.area], L = a.leader, won = S.badges.includes(a.id), tell = tx => ask(`<h2>${n.name}</h2><p class="say">${tx}</p>`, [['ok', 'Got it', 'main']]);
+  const a = AREAS[S.area], g = n.g || a, L = g.leader, won = beaten(g), tell = tx => ask(`<h2>${n.name}</h2><p class="say">${tx}</p>`, [['ok', 'Got it', 'main']]);
   if (n.kind === 'shop') return acts.shop();
-  if (n.kind === 'sign') return ask(`<h2>${a.name}</h2><p>${a.blurb}</p><ul class="help">${a.challenges.map((c, i) => `<li>${chDone(a, i) ? '✓' : '○'} ${c.text} (${chVal(a, i)}/${c.n})</li>`).join('')}</ul><p>Wild Foldlings, level ${a.lv.join(' to ')}, hide in the tall grass, and catching stars are hidden all around: look far from the paths, and behind things. Finish all three challenges and the gym will open its doors.</p>`, [['ok', 'Back to it', 'main']]);
-  if (n.kind === 'gym') { if (!won && !allDone(a)) return tell(`The doors are shut. A note reads: “Come back when all three challenges are done. ${L.name}.”`); app.classList.add('fade'); sfx('flip'); return setTimeout(() => walk('gym'), FAST ? 0 : 260); }
-  if (n.kind === 'exit') { app.classList.add('fade'); sfx('flip'); return setTimeout(() => walk('door'), FAST ? 0 : 260); }
+  if (n.kind === 'sign') return ask(`<h2>${a.name}</h2><p>${a.blurb}</p>${gyms(a).map(a => `${a.gym ? `<h3>${a.leader.icon} ${a.gym}</h3>` : ''}<ul class="help">${a.challenges.map((c, i) => `<li>${chDone(a, i) ? '✓' : '○'} ${c.text} (${chVal(a, i)}/${c.n})</li>`).join('')}</ul>`).join('')}<p>Wild Foldlings, level ${a.lv.join(' to ')}, hide in the tall grass, and catching stars are hidden all around: look far from the paths, and behind things. Finish all three challenges and the gym will open its doors.${a.second ? ' The sundial is on the sunny side. The lanterns are on the dark side: light one out of order and they all go out.' : ''}</p>`, [['ok', 'Back to it', 'main']]);
+  if (n.kind === 'dial') return tell('“Whoever stands still while the sun moves may enter my gym.” Step onto the stone and do not move for 10 seconds.');
+  if (n.kind === 'lantern') {
+    const all = gyms(a).find(g => g.challenges.some(c => c.ev === 'lamps')), k = S.lamps || 0; if (k > 4) return tell('It burns with soft moonlight.'); if (n.n < k) return toast('This one is already lit.');
+    if (n.n === k) { S.lamps = k + 1; sfx(k === 4 ? 'caught' : 'flip'); if (k < 4) toast(`The lantern glows. ${k + 1} of 5`); } else { S.lamps = 0; sfx('lose'); toast(k ? 'Too soon! Every lantern goes dark. Start again with the smallest.' : 'It will not light. A smaller one must go first.'); }
+    const i = all.challenges.findIndex(c => c.ev === 'lamps'); if (!beaten(all)) prog(all)[i] = Math.min(4, S.lamps); return deed('lamps', S.lamps === 5 ? 1 : 0);
+  }
+  if (n.kind === 'gym') { if (!won && !allDone(g)) return tell(`The doors are shut. A note reads: “Come back when all three challenges are done. ${L.name}.”`); app.classList.add('fade'); sfx('flip'); return setTimeout(() => walk('gym' + n.k), FAST ? 0 : 260); }
+  if (n.kind === 'exit') { app.classList.add('fade'); sfx('flip'); return setTimeout(() => walk('door' + World.zone.inside), FAST ? 0 : 260); }
   if (n.kind === 'next') return S.unlocked > S.area ? travel(S.area + 1, 'start') : tell(`The bridge is closed. Win the ${L.badge} from ${L.name} to cross.`);
   if (n.kind === 'prev') return travel(S.area - 1, 'east');
-  if (n.kind === 'boss') return won || S.gym[a.id] ? acts.leader() : tell(`Nobody reaches me without passing ${a.trainers[2]} first.`);
+  if (n.kind === 'boss') return won || S.gym[g.id] ? acts.leader() : tell(`Nobody reaches me without passing ${g.trainers[2]} first.`);
   if (n.kind === 'giant') {
     if (a.id === 'summit') { if (await ask('<h2>Origarch</h2><p>The first fold watches you without fear. This one can be befriended, if your charms are strong enough.</p>', [['go', 'Step closer', 'main'], ['no', 'Not yet']]) === 'go') acts.legend(); return; }
     return acts.giant();
   }
-  const line = LINES[(n.name.length + S.area) % LINES.length], done = n.kind === 'guard' ? S.gym[a.id] : S.beat[n.who];
-  if (await ask(`<h2>${n.name}</h2><p class="say">“${n.kind === 'guard' && !done ? `Beat me and you may face ${L.name}.` : done ? 'Back for another round?' : line}”</p>`, [['go', 'Duel!', 'main'], ['no', 'Not now']]) === 'go') acts.trainer(n.who, () => { if (n.kind === 'guard') S.gym[a.id] = 1; else S.beat[n.who] = 1; });
+  const line = LINES[(n.name.length + S.area) % LINES.length], done = n.kind === 'guard' ? S.gym[g.id] : S.beat[n.who];
+  if (await ask(`<h2>${n.name}</h2><p class="say">“${n.kind === 'guard' && !done ? `Beat me and you may face ${L.name}.` : done ? 'Back for another round?' : line}”</p>`, [['go', 'Duel!', 'main'], ['no', 'Not now']]) === 'go') acts.trainer(n.who, () => { if (n.kind === 'guard') S.gym[g.id] = 1; else S.beat[n.who] = 1; });
 }
 addEventListener('pagehide', () => { if (S && app.className === 'world') save(); });
 
@@ -292,13 +307,13 @@ acts.giant = async () => { // the big one in the clearing, beaten once
 };
 function mapScreen() {
   B = null; busy = false; const before = doneList(); settleChallenges(before); save();
-  const a = AREAS[S.area], won = S.badges.includes(a.id), ready = allDone(a), crowned = S.badges.includes('summit');
+  const a = AREAS[S.area], crowned = S.badges.includes('summit');
   app.className = 'home'; app.innerHTML = topbar() + `
-  <section class="map ${Stage.ok ? 'g3' : ''}">${Stage.ok ? '' : mapSvg()}${AREAS.map((x, i) => `<button class="node ${i === S.area ? 'on' : ''} ${S.badges.includes(x.id) ? 'done' : ''}" style="left:${x.x}%;top:${x.y}%" data-act="area" data-arg="${i}" ${i > S.unlocked ? 'disabled' : ''}><i>${i > S.unlocked ? '🔒' : x.leader.icon}</i><span>${x.name}</span></button>`).join('')}</section>
+  <section class="map ${Stage.ok ? 'g3' : ''}">${Stage.ok ? '' : mapSvg()}${AREAS.map((x, i) => `<button class="node ${i === S.area ? 'on' : ''} ${cleared(x) ? 'done' : ''}" style="left:${x.x}%;top:${x.y}%" data-act="area" data-arg="${i}" ${i > S.unlocked ? 'disabled' : ''}><i>${i > S.unlocked ? '🔒' : x.leader.icon}</i><span>${x.name}</span></button>`).join('')}</section>
   <section class="panel"><div class="place"><h2>${a.name}</h2><p>${a.blurb} Wild Foldlings are level ${a.lv.join(' to ')}.</p>
-    <div class="acts">${World ? btn('walk', S.pos ? 'Back to walking' : `Walk around ${a.name}`, 'main') : ''}${btn('explore', 'Explore the wild', World ? '' : 'main')}${World ? '' : btn('trainer', 'Trainer duel') + btn('leader', won ? `Rematch ${a.leader.name}` : `Face ${a.leader.name}`, ready && !won ? 'main hot' : '', '', !ready)}
+    <div class="acts">${World ? btn('walk', S.pos ? 'Back to walking' : `Walk around ${a.name}`, 'main') : ''}${btn('explore', 'Explore the wild', World ? '' : 'main')}${World ? '' : btn('trainer', 'Trainer duel') + gyms(a).map((g, k) => btn('leader', `${beaten(g) ? 'Rematch' : 'Face'} ${g.leader.name}`, allDone(g) && !beaten(g) ? 'main hot' : '', k + 1, !allDone(g))).join('')}
     ${!World && GIANTS[a.id] && !S.giants?.[a.id] ? btn('giant', `Face ${GIANTS[a.id].name}`) : ''}${!World && crowned && a.id === 'summit' && !S.caught.origarch ? btn('legend', 'Follow the paper trail', 'main hot') : ''}</div></div>
-  <div class="chal"><h3>${won ? `${a.leader.badge} earned` : 'Challenges'}</h3><ul>${a.challenges.map((c, i) => `<li class="${chDone(a, i) ? 'ok' : ''}"><span>${c.text}</span><b>${chDone(a, i) ? '✓' : `${chVal(a, i)}/${c.n}`}</b><i style="width:${100 * chVal(a, i) / c.n}%"></i></li>`).join('')}</ul></div>
+  <div class="chal">${gyms(a).map(a => `<h3>${beaten(a) ? `${a.leader.badge} earned` : a.gym ? `${a.leader.icon} ${a.gym}` : 'Challenges'}</h3><ul>${a.challenges.map((c, i) => `<li class="${chDone(a, i) ? 'ok' : ''}"><span>${c.text}</span><b>${chDone(a, i) ? '✓' : `${chVal(a, i)}/${c.n}`}</b><i style="width:${100 * chVal(a, i) / c.n}%"></i></li>`).join('')}</ul>`).join('')}</div>
   <div class="myteam"><h3>Your team</h3><div>${team().map(x => monCard(x, { cls: 'small', act: 'detail' })).join('')}</div></div></section>`;
   if (Stage.ok) {
     const nodes = [...app.querySelectorAll('.node')];
@@ -362,17 +377,17 @@ acts.trainer = (name, onWin) => { // acts.duelWith, in duel.js, is a duel with a
   const a = AREAS[S.area], n = S.area > 2 ? 3 : 2, who = name || pick(a.trainers);
   startBattle('trainer', Array.from({ length: n }, () => ({ sp: pick(a.spawns.filter(s => s !== 'bubblob')), lvl: lvlIn(a), star: 0 })), `${who} wants to duel!`, who, onWin);
 };
-acts.leader = async () => {
-  const L = AREAS[S.area].leader;
+acts.leader = async k => { // k: which gym, or the one we are standing in
+  const g = gyms(AREAS[S.area])[(+k || S.pos?.in || 1) - 1], L = g.leader;
   const go = await ask(`<h2>${L.name}</h2><p class="say">“${L.say}”</p><div class="foes">${L.team.map(([sp, lvl]) => monCard({ sp, lvl, star: 0 }, { cls: 'small' })).join('')}</div>`, [['go', 'Accept the duel', 'main'], ['no', 'Not yet']], 'wide');
-  if (go === 'go') startBattle('boss', L.team.map(([sp, lvl]) => ({ sp, lvl, star: 0 })), `${L.name} steps forward.`, L.name);
+  if (go === 'go') startBattle('boss', L.team.map(([sp, lvl]) => ({ sp, lvl, star: 0 })), `${L.name} steps forward.`, L.name, null, null, g);
 };
 acts.legend = () => startBattle('wild', [{ sp: 'origarch', lvl: 48, star: 0 }], 'The first fold. Origarch looks at you.');
 
 // --- battle screen -----------------------------------------------------------------------
-async function startBattle(kind, foes, intro, who, onWin, made) {
+async function startBattle(kind, foes, intro, who, onWin, made, gym) {
   foes.forEach(f => S.seen[f.sp] = 1); save(); closeModal();
-  B = made || new Battle({ team: team(), items: S.eq, foes, kind }); S.fought = (S.fought || 0) + 1; B.who = who; B.onWin = onWin; const a = AREAS[S.area];
+  B = made || new Battle({ team: team(), items: S.eq, foes, kind }); S.fought = (S.fought || 0) + 1; B.who = who; B.onWin = onWin; B.gym = gym; const a = AREAS[S.area], indoor = kind === 'boss' || (place === 'world' && !!S.pos?.in);
   app.className = Stage.ok ? 'battle g3' : 'battle'; app.innerHTML = `<section class="field" style="--s1:${a.sky[0]};--s2:${a.sky[1]};--g:${a.ground}">
     <div class="log" role="status" aria-live="polite">${intro}</div>${pauseBtn('hold')}${btn('flee', kind === 'wild' ? 'Run away' : 'Give up', 'flee')}
     <div class="side me"><div class="slot" id="me"></div><div class="stat" id="mestat"></div><div class="bench" id="bench"></div></div>
@@ -382,7 +397,7 @@ async function startBattle(kind, foes, intro, who, onWin, made) {
   if (Stage.ok) {
     const sides = { me: $('.side.me'), foe: $('.side.foe') };
     Stage.onPlace = (m, w, h) => { for (const k in m) { const el = sides[k], half = el.offsetWidth / 2 + 6; el.style.left = Math.max(half, Math.min(w - half, m[k][0] / 100 * w)) + 'px'; el.style.top = Math.max(el.offsetHeight + (w < 700 ? 82 : 46), m[k][1] / 100 * h) + 'px'; } };
-    $('.field').append($('#bench')); Stage.battle($('.field'), a, kind === 'boss' || (place === 'world' && !!S.pos?.in));
+    $('.field').append($('#bench')); Stage.battle($('.field'), indoor ? { ...a, id: (gym || gyms(a)[(+S.pos?.in || 1) - 1] || a).id } : a, indoor);
   }
   const ev = B.start(); shown = { me: null, foe: null }; paint(ev[0].s); hand(); await wait(500);
   if (!S.tips.battle) { S.tips.battle = 1; save(); log('Click a card to play it. Match your shield to the hit shown above the foe.'); }
@@ -502,7 +517,9 @@ acts.flee = async () => {
 };
 
 // --- after the battle ----------------------------------------------------------------------
-function countBattle() { for (const k of ['block', 'super', 'swap', 'status']) bump(k, B.count[k]); }
+function countBattle() {
+  bump('bighit', B.count.big >= BIG_HIT ? 1 : 0);
+  for (const k of ['block', 'super', 'swap', 'status']) bump(k, B.count[k]); }
 const fighters = b => b.team.filter(u => u.fought).map(u => u.mon);
 function gainXp(total, b) { // only the Foldlings that fought learn anything
   const out = [];
@@ -533,7 +550,7 @@ async function befriend(b) {
   bar.remove();
 }
 async function finish() {
-  const b = B, a = AREAS[S.area], before = doneList(), firstBadge = b.kind === 'boss' && !S.badges.includes(a.id); await wait(350);
+  const b = B, a = AREAS[S.area], before = doneList(), g = b.gym || a, firstBadge = b.kind === 'boss' && !beaten(g); await wait(350);
   if (b.kind === 'duel') return Duels.finish(b);
   if (b.over === 'win' && b.kind === 'wild') { await befriend(b); if (B !== b) return; }
   countBattle();
@@ -545,7 +562,7 @@ async function finish() {
   if (b.over === 'fled') {
     sfx('lose'); settleChallenges(before); save(); await ask(`<h2>${b.opp.sp.name} ran away!</h2><p>It escaped, so this one is gone. Find another and try again. Tiring it out more, or using a better star, helps.</p>`, [['ok', 'Keep looking', 'main']]); return home();
   }
-  const caught = b.over === 'caught', L = a.leader; let prize;
+  const caught = b.over === 'caught', L = g.leader; let prize;
   const xp = Math.round(b.foes.reduce((s, f) => s + xpNeed(f.was || f.mon.lvl) * .72, 0) * (b.kind === 'wild' ? 1 : b.kind === 'trainer' ? .75 : b.kind === 'giant' ? 2 : .85)), rows = gainXp(xp, b);
   const coins = caught && !b.beaten ? 5 : Math.round((b.kind === 'wild' ? 10 : b.kind === 'trainer' ? 28 : 70) * (1 + S.area * .35)); S.coins += coins;
   let head = `<h2>${b.kind === 'boss' ? `${L.name} bows to you` : 'Victory!'}</h2>${b.escaped ? `<p>${b.opp.sp.name} escaped and ran away. Find another to try again.</p>` : ''}`;
@@ -555,18 +572,20 @@ async function finish() {
   }
   if (!caught || b.beaten) {
     prize = b.onWin?.(); if (b.kind === 'trainer') bump('trainer'); if (b.turn <= 3) bump('fast'); if (!b.count.fainted) bump('flawless');
+    bump('alone', b.kind === 'trainer' && b.team.length === 1 ? 1 : 0); bump('brink', b.me.hp > 0 && b.me.hp < b.me.max / 3 ? 1 : 0); bump('trio', b.team.length === 3 && !b.count.fainted && b.team.every(u => u.fought) ? 1 : 0);
     if (!caught) sfx('win');
   }
-  if (firstBadge) { S.badges.push(a.id); S.unlocked = Math.max(S.unlocked, Math.min(LAST, S.area + 1)); S.charms.silver += 3; }
+  if (firstBadge) { S.badges.push(g.id); if (cleared(a)) S.unlocked = Math.max(S.unlocked, Math.min(LAST, S.area + 1)); S.charms.silver += 3; }
+  const last = firstBadge && S.area === LAST && cleared(a), other = gyms(a).find(x => !beaten(x));
   settleChallenges(before); save();
-  const badge = firstBadge ? `<p class="badge">${L.icon}<b>${L.badge}</b><span>${a.id === 'summit' ? 'You are the Champion. ' : ''}${S.area < LAST ? `The bridge to ${AREAS[S.area + 1].name} is open.` : 'Every leader is beaten!'} +3 Silver Charms</span></p>` : '';
+  const badge = firstBadge ? `<p class="badge">${L.icon}<b>${L.badge}</b><span>${a.id === 'summit' ? 'You are the Champion. ' : ''}${other ? `One gym down! The ${other.gym} is still waiting.` : S.area < LAST ? `The bridge to ${AREAS[S.area + 1].name} is open.` : 'Every leader is beaten!'} +3 Silver Charms</span></p>` : '';
   await ask(`${head}${badge}<p>+${coins} coins, +${xp} XP</p>${xpRows(rows)}`, [['ok', 'Continue', 'main']]);
   await growUps(b);
   if (prize?.mon) { sfx('caught'); await ask(`<h2>${SPECIES[prize.mon.sp].name} joins you!</h2><div class="center">${monCard(prize.mon, { cls: 'shine', spin: 1 })}</div><p>The king bows its head. ${prize.dupe ? `You already know one, so your bond grows to ${prize.mon.star} of 5 stars.` : `A level ${prize.gift} ${SPECIES[prize.mon.sp].name} wants to walk with you${S.team.includes(prize.mon.uid) ? '. It joined your team.' : '. Your team is full, so it is waiting in Cards.'}`}</p>`, [['ok', 'Welcome!', 'main']]); }
   if (b.kind !== 'wild') await reward();
-  if (firstBadge && a.id === 'summit') await ask(`<h2>Champion ${esc(S.name)}</h2><p>From one folded partner to the Crown. ${dexCount()} of ${Object.keys(SPECIES).length} Foldlings know your name.</p><div class="foes">${team().map(x => monCard(x, { cls: 'small' })).join('')}</div><p>But the road goes on. A trail of paper scraps leads higher up the summit, and a new bridge runs down to Coral Deep, the first of five worlds beyond the Crown.</p>`, [['ok', 'Take the Crown', 'main']], 'wide');
-  if (firstBadge && S.area === LAST) await ask(`<h2>${esc(S.name)}, Legend of Wildfold</h2><p>From the sea floor to the stars, and back to the age of dinosaurs, no leader is left to beat.${S.giants?.[a.id] ? '' : ` But ${GIANTS[a.id].name} still waits in the clearing…`} ${dexCount()} of ${Object.keys(SPECIES).length} Foldlings know your name. Can you find the rest?</p><div class="foes">${team().map(x => monCard(x, { cls: 'small' })).join('')}</div>`, [['ok', 'Wear the Fossil Crown', 'main']], 'wide');
-  else if (firstBadge && !World) S.area++;
+  if (firstBadge && a.id === 'summit') await ask(`<h2>Champion ${esc(S.name)}</h2><p>From one folded partner to the Crown. ${dexCount()} of ${Object.keys(SPECIES).length} Foldlings know your name.</p><div class="foes">${team().map(x => monCard(x, { cls: 'small' })).join('')}</div><p>But the road goes on. A trail of paper scraps leads higher up the summit, and a new bridge runs down to Coral Deep, the first of six worlds beyond the Crown.</p>`, [['ok', 'Take the Crown', 'main']], 'wide');
+  if (last) await ask(`<h2>${esc(S.name)}, Legend of Wildfold</h2><p>From the sea floor to the stars, from the age of dinosaurs to the edge of day and night, no leader is left to beat.${S.giants?.[a.id] ? '' : ` But ${GIANTS[a.id].name} still waits in the clearing…`} ${dexCount()} of ${Object.keys(SPECIES).length} Foldlings know your name. Can you find the rest?</p><div class="foes">${team().map(x => monCard(x, { cls: 'small' })).join('')}</div>`, [['ok', 'Wear both Crowns', 'main']], 'wide');
+  else if (firstBadge && !World && !other) S.area++;
   if (b.foes[0].mon.sp === 'origarch' && caught) await ask('<h2>The first fold</h2><p>Origarch, the Foldling every other was folded from, walks beside you now. The rest of the Almanac is yours to fill.</p>', [['ok', 'Onward', 'main']]);
   save(); home();
 }
