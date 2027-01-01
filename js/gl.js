@@ -199,6 +199,11 @@ void main() { vec3 d = normalize(X * uv.x + Y * uv.y - Z); float h = max(d.y, 0.
   float dark = smoothstep(.2, .08, dot(top, vec3(.33))); if (dark > 0.) { vec2 g = vec2(atan(d.x, d.z) * 26., d.y * 34.), id = floor(g), f = fract(g) - .5; vec3 r = fract(sin(vec3(dot(id, vec2(12.7, 78.2)), dot(id, vec2(39.3, 11.1)), dot(id, vec2(73.1, 52.2)))) * 43758.5); float tw = .7 + .3 * sin(T * 2. + r.z * 40.); c += dark * step(.45, r.z) * tw * mix(vec3(.7, .8, 1.), vec3(1., .85, .7), r.x) * smoothstep(.13, .0, length(f - (r.xy - .5) * .6)); }
   o = vec4(c, 1.); }`;
 
+// A flat picture stretches things near its edges. First person bends it a little, so a ball stays round wherever you look.
+const BENDF = `#version 300 es
+precision highp float; in vec2 uv; out vec4 o; uniform sampler2D pic; uniform vec2 half_; uniform float K;
+void main() { vec2 q = uv * half_ / K; q /= 1. - dot(q, q) * .25; o = texture(pic, q / half_ * .5 + .5); }`;
+
 const DAY = { sun: [1.5, 1.32, 1.05], sky: [.5, .58, .7], gnd: [.27, .25, .2] };
 
 class Renderer {
@@ -207,7 +212,7 @@ class Renderer {
     if (!g) throw Error('no webgl2');
     this.c = canvas; const sh = (t, s) => { const x = g.createShader(t); g.shaderSource(x, s); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS)) throw Error(g.getShaderInfoLog(x)); return x; };
     const make = (v, f, names) => { const p = g.createProgram(), u = {}; g.attachShader(p, sh(g.VERTEX_SHADER, v)); g.attachShader(p, sh(g.FRAGMENT_SHADER, f)); g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) throw Error(g.getProgramInfoLog(p)); for (const k of names.split(' ')) u[k] = g.getUniformLocation(p, k); return [p, u]; };
-    [this.p, this.u] = make(VS, FS, 'VP M L T gait S E F tint fog cut A shOn lite sh nz sunC skyC gndC skyT'); [this.sp, this.su] = make(SKYV, SKYF, 'X Y Z S top low T nz'); this.none = g.createVertexArray();
+    [this.p, this.u] = make(VS, FS, 'VP M L T gait S E F tint fog cut A shOn lite sh nz sunC skyC gndC skyT'); [this.sp, this.su] = make(SKYV, SKYF, 'X Y Z S top low T nz'); [this.bp, this.bu] = make(SKYV, BENDF, 'pic half_ K'); this.none = g.createVertexArray();
     this.nz = g.createTexture(); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, this.nz); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, 256, 256, 0, g.RGBA, g.UNSIGNED_BYTE, noise256()); g.generateMipmap(g.TEXTURE_2D); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); g.activeTexture(g.TEXTURE0);
     this.tex = g.createTexture(); g.bindTexture(g.TEXTURE_2D, this.tex); g.texImage2D(g.TEXTURE_2D, 0, g.DEPTH_COMPONENT24, 2048, 2048, 0, g.DEPTH_COMPONENT, g.UNSIGNED_INT, null);
     for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_COMPARE_MODE, g.COMPARE_REF_TO_TEXTURE]]) g.texParameteri(g.TEXTURE_2D, k, v);
@@ -221,7 +226,7 @@ class Renderer {
   }
   free(m) { if (m) { this.g.deleteBuffer(m.buf); this.g.deleteVertexArray(m.vao); } }
   // items: {mesh, m, tint, a, noShadow, gait, stride, run}
-  draw(items, { eye, at, fov = .7, t: time = 0, fog = [1e4, 2e4], fogCol = [1, 1, 1], R = 9, shadow = true, cut = [0, 0, 0, 0], light = DAY, sky, lite = false }) {
+  draw(items, { eye, at, fov = .7, t: time = 0, fog = [1e4, 2e4], fogCol = [1, 1, 1], R = 9, shadow = true, cut = [0, 0, 0, 0], light = DAY, sky, lite = false, bend = false }) {
     const g = this.g, u = this.u, w = this.c.width, h = this.c.height; g.useProgram(this.p);
     const L = M4.mul(M4.ortho(R, .1, 70), M4.look(V.add(at, V.mul(this.sun, 32)), at)), VP = this.VP = M4.mul(M4.persp(fov, w / h, .1, 160), M4.look(eye, at));
     g.uniformMatrix4fv(u.L, false, L); g.uniform1f(u.T, time); g.uniform3fv(u.S, this.sun); g.uniform3fv(u.E, eye); g.uniform3fv(u.F, fogCol); g.uniform2fv(u.fog, fog); g.uniform1i(u.sh, 0); g.uniform1f(u.shOn, 0); g.uniform1i(u.nz, 1); g.uniform4f(u.cut, 0, 0, 0, 0); g.uniform3fv(u.sunC, light.sun); g.uniform3fv(u.skyC, light.sky); g.uniform3fv(u.gndC, light.gnd); g.uniform3fv(u.skyT, sky ? sky[0] : [.45, .68, .9]);
@@ -233,7 +238,16 @@ class Renderer {
     g.uniform1f(u.shOn, 1); g.uniform1f(u.lite, lite ? 1 : 0);
     g.bindTexture(g.TEXTURE_2D, this.tex); g.viewport(0, 0, w, h); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
     if (sky) { const q = this.su, z = V.norm(V.sub(eye, at)), x = V.norm(V.cross([0, 1, 0], z)), y = V.cross(z, x), t = Math.tan(fov / 2); g.useProgram(this.sp); g.disable(g.DEPTH_TEST); g.bindVertexArray(this.none); g.uniform3fv(q.X, V.mul(x, t * w / h)); g.uniform3fv(q.Y, V.mul(y, t)); g.uniform3fv(q.Z, z); g.uniform3fv(q.S, this.sun); g.uniform3fv(q.top, sky[0]); g.uniform3fv(q.low, fogCol); g.uniform1f(q.T, time); g.uniform1i(q.nz, 1); g.drawArrays(g.TRIANGLES, 0, 3); g.enable(g.DEPTH_TEST); g.useProgram(this.p); }
-    g.uniformMatrix4fv(u.VP, false, VP); g.uniform4fv(u.cut, cut); pass(false);
+    g.uniformMatrix4fv(u.VP, false, VP); g.uniform4fv(u.cut, cut); pass(false); this.bent = null;
+    if (bend) {
+      const t = Math.tan(fov / 2), x = t * w / h, r = Math.hypot(x, t), K = (1 + Math.sqrt(1 + r * r)) / 2, q = this.bu; this.bent = { x, y: t, K }; // K makes the corners meet
+      g.activeTexture(g.TEXTURE2); if (!this.pic) { this.pic = g.createTexture(); g.bindTexture(g.TEXTURE_2D, this.pic); for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v); }
+      g.bindTexture(g.TEXTURE_2D, this.pic); if (this.picW === w && this.picH === h) g.copyTexSubImage2D(g.TEXTURE_2D, 0, 0, 0, 0, 0, w, h); else { g.copyTexImage2D(g.TEXTURE_2D, 0, g.RGBA, 0, 0, w, h, 0); this.picW = w; this.picH = h; }
+      g.useProgram(this.bp); g.disable(g.DEPTH_TEST); g.disable(g.BLEND); g.bindVertexArray(this.none); g.uniform1i(q.pic, 2); g.uniform2f(q.half_, x, t); g.uniform1f(q.K, K); g.drawArrays(g.TRIANGLES, 0, 3); g.enable(g.BLEND); g.enable(g.DEPTH_TEST); g.activeTexture(g.TEXTURE0);
+    }
   }
-  project(p) { const m = this.VP; if (!m) return null; const f = r => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r], w = f(3); return w < .1 ? null : [(f(0) / w * .5 + .5) * 100, (.5 - f(1) / w * .5) * 100]; }
+  // between places on the flat picture and places on the bent one, both from -1 to 1
+  toBent(x, y) { const b = this.bent; if (!b) return [x, y]; const k = 2 * b.K / (1 + Math.sqrt(1 + (x * b.x) ** 2 + (y * b.y) ** 2)); return [x * k, y * k]; }
+  toFlat(x, y) { const b = this.bent; if (!b) return [x, y]; const k = 1 / b.K / (1 - ((x * b.x) ** 2 + (y * b.y) ** 2) / (b.K * b.K * 4)); return [x * k, y * k]; }
+  project(p) { const m = this.VP; if (!m) return null; const f = r => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r], w = f(3); if (w < .1) return null; const [x, y] = this.toBent(f(0) / w, f(1) / w); return [(x * .5 + .5) * 100, (.5 - y * .5) * 100]; }
 }

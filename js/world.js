@@ -222,7 +222,7 @@ const World = (() => {
     }
   }
   function tapTo(px, py) { // screen point to ground
-    const v = Z.view, r = el.getBoundingClientRect(), nx = ((px - r.left) / r.width * 2 - 1) * Math.tan(v.fov / 2) * v.asp, ny = (1 - (py - r.top) / r.height * 2) * Math.tan(v.fov / 2), f = V.norm(V.sub(v.at, v.eye)), rt = V.norm(V.cross(f, [0, 1, 0])), u = V.cross(rt, f), d = V.add(f, V.add(V.mul(rt, nx), V.mul(u, ny)));
+    const v = Z.view, r = el.getBoundingClientRect(), [fx, fy] = R.toFlat((px - r.left) / r.width * 2 - 1, 1 - (py - r.top) / r.height * 2), nx = fx * Math.tan(v.fov / 2) * v.asp, ny = fy * Math.tan(v.fov / 2), f = V.norm(V.sub(v.at, v.eye)), rt = V.norm(V.cross(f, [0, 1, 0])), u = V.cross(rt, f), d = V.add(f, V.add(V.mul(rt, nx), V.mul(u, ny)));
     if (d[1] > -.05) return; const t = -v.eye[1] / d[1]; goal = [v.eye[0] + d[0] * t, v.eye[2] + d[2] * t]; stuck = 0;
   }
   function pointers() {
