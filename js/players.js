@@ -5,7 +5,7 @@ const Players = {
   list() { const now = performance.now(); return S?.solo ? [] : [...this.all.values()].filter(p => now - p.at < SILENT).sort((a, b) => (b.area === S.area) - (a.area === S.area) || a.area - b.area || a.name.localeCompare(b.name)); },
   label() {
     const n = this.list().length, [text, more] = !S ? ['', ''] : S.solo ? ['Hidden', ''] : !this.ready || !Online.live ? ['…', ''] : [`${n} other${n === 1 ? '' : 's'}`, ' playing'];
-    return `<i class="${n ? 'on' : ''}"></i>👥 ${text}<span>${more}</span>`;
+    return `<i class="${n ? 'on' : ''}"></i>👥 ${text}<span>${more}</span>${S && !S.solo && Watch.by.size ? ` 👀 ${Watch.by.size}` : ''}`;
   },
   button() { return `<button class="btn" id="online" data-act="players" title="See who else is playing">${this.label()}</button>`; },
   async look() {
@@ -33,11 +33,11 @@ const Players = {
     if ($('#players')) this.panel();
   },
   spot: p => [p.area, p.inside, Math.round(p.x), Math.round(p.z), p.sp].join(),
-  row(p) { const a = AREAS[p.area], pic = this.photos.get(p.id)?.url; return `<li data-id="${esc(p.id)}"><span class="photo" style="--s1:${a.sky[0]};--s2:${a.sky[1]};--g:${a.ground}">${pic ? `<img alt="${esc(p.name)} in ${a.name}" src="${pic}">` : art(p.sp)}</span><span><b>${esc(p.name)}</b><span>${a.leader.icon} ${a.name}${p.inside ? `, in the ${gyms(a)[p.inside - 1]?.gym || 'gym'}` : ''}</span><small>World ${p.area + 1}${p.area === S.area ? ', the same as you' : ''}. Playing as ${SPECIES[p.sp].name}</small></span></li>`; },
+  row(p) { const a = AREAS[p.area], pic = this.photos.get(p.id)?.url; return `<li data-id="${esc(p.id)}"><span class="photo" style="--s1:${a.sky[0]};--s2:${a.sky[1]};--g:${a.ground}">${pic ? `<img alt="${esc(p.name)} in ${a.name}" src="${pic}">` : art(p.sp)}</span><span><b>${esc(p.name)}</b><span>${a.leader.icon} ${a.name}${p.inside ? `, in the ${gyms(a)[p.inside - 1]?.gym || 'gym'}` : ''}</span><small>World ${p.area + 1}${p.area === S.area ? ', the same as you' : ''}. Playing as ${SPECIES[p.sp].name}</small></span>${Watch.can() ? btn('watch', 'Watch', 'main', esc(p.id)) : ''}</li>`; },
   panel() {
-    const l = this.list(), box = $('#players'), body = S.solo ? '<p>You are hiding from other players, so you can’t see them either.</p>' : !this.ready || !Online.live ? '<p>Looking for other players…</p>' : l.length ? `<ul class="shop">${l.slice(0, 20).map(p => this.row(p)).join('')}</ul>${l.length > 20 ? `<p>And ${l.length - 20} more.</p>` : ''}` : '<p>Nobody else is playing right now. Invite a friend!</p>';
+    const l = this.list(), box = $('#players'), body = S.solo ? '<p>You are hiding from other players, so you can’t see them either.</p>' : !this.ready || !Online.live ? '<p>Looking for other players…</p>' : l.length ? `<ul class="shop">${l.slice(0, 20).map(p => this.row(p)).join('')}</ul>${l.length > 20 ? `<p>And ${l.length - 20} more.</p>` : ''}` : '<p>Nobody else is playing right now. Invite a friend!</p>', eyes = !S.solo && Watch.by.size ? `<p>👀 Watching you: ${[...Watch.by.values()].slice(0, 8).map(esc).join(', ')}</p>` : '';
     if (!box) modal(`<div id="players"><h2>Playing now</h2><div id="here"></div><div class="row">${S.solo ? btn('showMe', 'Show other players') : ''}${btn('close', 'Close', 'main')}</div></div>`);
-    const here = $('#here'); if (here.was !== body) { const y = modalEl.scrollTop; here.innerHTML = here.was = body; modalEl.scrollTop = y; }
+    const here = $('#here'); if (here.was !== eyes + body) { const y = modalEl.scrollTop; here.innerHTML = here.was = eyes + body; modalEl.scrollTop = y; }
     this.shoot();
   },
   async shoot() { // takes the pictures one at a time, so the game keeps running

@@ -31,7 +31,7 @@ const Online = {
   },
   ref(path) { return this.f.ref(this.db, path); },
   begin() {
-    Trade.begin(); Duels.begin();
+    Trade.begin(); Duels.begin(); Watch.begin();
     this.gifts ||= this.f.onChildAdded(this.ref(`gifts/${this.uid}`), s => this.receive(s.ref, s.key, s.val()), () => { this.gifts = null; });
   },
   at(path = '') { return this.f.ref(this.db, `rooms/${this.code}${path}`); },
@@ -159,10 +159,10 @@ function friendsPanel(note = '') {
   else {
     const all = [...o.friends], here = all.filter(([, x]) => x.on), away = all.filter(([, x]) => !x.on);
     body = `<p>Room code <b class="code">${o.code}</b></p><p>${!o.live ? 'Connection lost. Trying again…' : here.length ? 'Choose a friend to duel, trade with or give a gift to.' : all.length ? 'Your friends are away right now.' : 'Waiting for friends to join. Tell them the code.'}</p>
-      ${here.length ? `<ul class="shop pals">${here.map(([id, x]) => `<li><span><b>${esc(x.name)}</b><small>${Duels.asks.get(id)?.t ? 'Wants to duel you!' : Trade.offers.has(id) ? 'Wants to trade with you!' : AREAS[x.area] ? `Exploring ${AREAS[x.area].name}` : 'Playing now'}</small></span>${btn('duelWith', 'Duel', Duels.asks.get(id)?.t ? 'main' : '', id, !o.live)}${btn('trade', 'Trade', Trade.offers.has(id) ? 'main' : '', id, !o.live)}${btn('gifts', 'Give', '', id, !o.live)}</li>`).join('')}</ul>` : ''}
+      ${here.length ? `<ul class="shop pals">${here.map(([id, x]) => `<li><span><b>${esc(x.name)}</b><small>${Duels.asks.get(id)?.t ? 'Wants to duel you!' : Trade.offers.has(id) ? 'Wants to trade with you!' : AREAS[x.area] ? `Exploring ${AREAS[x.area].name}` : 'Playing now'}</small></span>${btn('duelWith', 'Duel', Duels.asks.get(id)?.t ? 'main' : '', id, !o.live)}${btn('trade', 'Trade', Trade.offers.has(id) ? 'main' : '', id, !o.live)}${btn('gifts', 'Give', '', id, !o.live)}${Watch.can() ? btn('watch', 'Watch', '', id, !o.live) : ''}</li>`).join('')}</ul>` : ''}
       ${away.length ? `<p class="away">Away: ${away.slice(0, 12).map(([, x]) => esc(x.name)).join(', ')}${away.length > 12 ? ` and ${away.length - 12} more` : ''}</p>` : ''}<div class="row">${btn('roomLeave', 'Leave room')}</div>`;
   }
-  modal(`<div id="friends">${Trade.open && f ? '' : `<h2>${o.view && f ? `Gifts for ${esc(f.name)}` : 'Friends'}</h2>`}${note ? `<p class="note" role="alert">${note}</p>` : ''}${body}<p class="crowd">${S.solo ? 'Other players are hidden, and they cannot see you.' : `You can see other people who are playing. They see your lead Foldling and your name, ${esc(o.myName())}.`} ${btn('crowd', S.solo ? 'Show other players' : 'Hide other players')}</p><div class="row">${done}</div></div>`, 'wide');
+  modal(`<div id="friends">${Trade.open && f ? '' : `<h2>${o.view && f ? `Gifts for ${esc(f.name)}` : 'Friends'}</h2>`}${note ? `<p class="note" role="alert">${note}</p>` : ''}${body}<p class="crowd">${S.solo ? 'Other players are hidden, and they cannot see you.' : `You can see other people who are playing. They see your lead Foldling and your name, ${esc(o.myName())}, and they can watch you play.`} ${btn('crowd', S.solo ? 'Show other players' : 'Hide other players')}</p><div class="row">${done}</div></div>`, 'wide');
   modalEl.scrollTop = y; if (held?.act) modalEl.querySelector(`[data-act="${held.act}"][data-arg="${held.arg}"]`)?.focus({ preventScroll: true });
 }
 async function roomTry(go, sorry) {

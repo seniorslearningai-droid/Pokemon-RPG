@@ -35,7 +35,7 @@ const WildPlan = (() => {
     return { plats, path, cards, coins, stars, goal: { x: cur.x, y: cur.y, z: cur.z - 1.4 } };
   }
   const clear = L => L.plats.every((p, i) => L.plats.every((q, j) => j <= i || Math.hypot(p.x - q.x, p.z - q.z) > p.r + q.r + p.amp + q.amp * (p.amp ? 1 : 0) - (p.amp || q.amp ? 1.4 : 0) + .9 || (Math.abs(p.y - q.y) > 5)));
-  function make(seed, id) { const F = RULES[id] || BASE; for (let k = 0; k < 400; k++) { const L = layout(seed + k * 7919, F); if (clear(L)) return { ...L, F, t: 0, me: spawn(L.plats[0]) }; } return { ...layout(seed, F), F, t: 0, me: spawn({ x: 0, y: 0, z: 0 }) }; }
+  function make(seed, id) { const F = RULES[id] || BASE; for (let k = 0; k < 400; k++) { const L = layout(seed + k * 7919, F); if (clear(L)) return { ...L, seed, F, t: 0, me: spawn(L.plats[0]) }; } return { ...layout(seed, F), seed, F, t: 0, me: spawn({ x: 0, y: 0, z: 0 }) }; }
   const spawn = p => ({ x: p.x, y: p.y, z: p.z + (p.r ? p.r * .3 : 0), vy: 0, on: null, safe: p, yaw: Math.PI, jumps: 2, late: 0, want: 0 });
 
   // One tick. Returns what happened: 'jump', 'land', 'bounce', 'fall' or nothing.
@@ -106,12 +106,20 @@ const Wilds = typeof World !== 'undefined' && World ? (() => {
     el.onpointerup = e => { if (!stick || e.pointerId !== stick.id) return; if (!stick.on) hop = true; stick = null; run.on = e.shiftKey; api.stick(null); }; el.onpointercancel = () => { stick = null; run.on = false; api.stick(null); };
   }
 
+  // someone else's level, when we are watching: the same level grows from the same seed, and L.me follows what their game sends, see watch.js
+  let ghost = null, heard = '';
+  function shadow(dt) {
+    const g = ghost(), P = L.me, mx = g.x - P.x, mz = g.z - P.z, jump = Math.hypot(mx, mz) > 6; if (jump) cam = null; P.x = g.x; P.y = g.y; P.z = g.z; P.yaw += ang(P.yaw, g.yaw) * Math.min(1, dt * 13); P.on = g.on ? L.path[0] : null; L.t = g.t;
+    for (const p of L.plats) { if (p.amp) p.dx = Math.sin(L.t * 1.05 + p.ph) * p.amp; if (L.F.sink && p.kind === 'move') p.y = g.on && g.y < p.y + .1 && Math.hypot(g.x - p.x, g.z - p.z) < p.r ? g.y : Math.min(p.y0, p.y + dt * 1.6); }
+    if (g.g !== heard) { heard = g.g; const [a, b, c] = g.g.split('|'); L.coins.forEach((o, i) => { if (a[i] === '1') o.got = true; }); L.stars.forEach((o, i) => { if (b[i] === '1') o.got = true; }); L.cards.forEach((o, i) => { if (c[i] === '1') o.done = true; if (c[i] === '2' && o.f === undefined && g.up) { o.sp = g.up; o.f = 0; } }); }
+    P.pace = (P.pace || 0) + ((jump ? 0 : Math.hypot(mx, mz) / Math.max(dt, .001) / L.F.run) - (P.pace || 0)) * Math.min(1, dt * 7); return P.pace > .15 ? P.pace : 0;
+  }
   function step(dt, asp, items, C, marks, now) {
     const P = L.me; let wx = 0, wz = 0; if (busy) busy = Math.max(.001, busy - dt);
     if (live()) { for (const k of keys) { wx += DIR[k][0]; wz += DIR[k][1]; } if (stick?.on) { wx = stick.dx; wz = stick.dy; } const l = Math.hypot(wx, wz); if (l > 1) { wx /= l; wz /= l; } if (run.on) { wx *= run.k; wz *= run.k; } } else { keys.clear(); hop = false; }
     // small fixed ticks keep jumps the same on every machine
-    for (let left = dt; left > 0; left -= 1 / 60) { const ev = WildPlan.move(L, wx, wz, hop, Math.min(left, 1 / 60)); hop = false; if (ev === 'jump') { api.sound('flip'); squash = -.18; burst([P.x, P.y + .1, P.z], 'plain', 5, 1.6, .8); } if (ev === 'bounce') { api.sound('shake'); squash = -.3; burst([P.x, P.y + .1, P.z], 'gold', 12, 3, 2); } if (ev === 'land') { squash = .2; burst([P.x, P.y + .1, P.z], 'plain', 6, 2, .7); } if (ev === 'fall') { cam = null; api.sound('lose'); api.note('Careful! Back to the last island.'); } }
-    const pace = Math.hypot(wx, wz); gallop(P, run.on && pace, dt); if (pace) { P.yaw += ang(P.yaw, Math.atan2(wx, wz)) * Math.min(1, dt * 13); P.walk = (P.walk || 0) + pace * dt * 16; if (run.on && P.on && Math.random() < dt * 14) burst([P.x, P.y + .1, P.z], 'plain', 1, .8, .7); } P.v = Math.max(0, Math.min(1, (P.v || 0) + (pace ? 8 : -8) * dt)); squash += (0 - squash) * Math.min(1, dt * 9);
+    if (!ghost) for (let left = dt; left > 0; left -= 1 / 60) { const ev = WildPlan.move(L, wx, wz, hop, Math.min(left, 1 / 60)); hop = false; if (ev === 'jump') { api.sound('flip'); squash = -.18; burst([P.x, P.y + .1, P.z], 'plain', 5, 1.6, .8); } if (ev === 'bounce') { api.sound('shake'); squash = -.3; burst([P.x, P.y + .1, P.z], 'gold', 12, 3, 2); } if (ev === 'land') { squash = .2; burst([P.x, P.y + .1, P.z], 'plain', 6, 2, .7); } if (ev === 'fall') { cam = null; api.sound('lose'); api.note('Careful! Back to the last island.'); } }
+    const pace = ghost ? shadow(dt) : Math.hypot(wx, wz), fast = ghost ? pace > 1.2 : run.on; gallop(P, fast && pace, dt); if (pace) { if (!ghost) P.yaw += ang(P.yaw, Math.atan2(wx, wz)) * Math.min(1, dt * 13); P.walk = (P.walk || 0) + pace * dt * 16; if (fast && P.on && Math.random() < dt * 14) burst([P.x, P.y + .1, P.z], 'plain', 1, .8, .7); } P.v = Math.max(0, Math.min(1, (P.v || 0) + (pace ? 8 : -8) * dt)); squash += (0 - squash) * Math.min(1, dt * 9);
     // camera
     const k = asp < 1 ? 1.4 : 1, floor = P.on ? P.y : Math.min(P.y, (P.safe.y + P.y) / 2 + 1); if (!cam) cam = [P.x, floor, P.z]; const q = Math.min(1, dt * 5.5); cam = [cam[0] + (P.x - cam[0]) * q, cam[1] + (floor - cam[1]) * Math.min(1, dt * 3.5), cam[2] + (P.z - cam[2]) * q];
     C.eye = [cam[0], cam[1] + 5.1 * k, cam[2] + 8.4 * k]; C.at = [cam[0], cam[1] + .9, cam[2] - 2.4]; C.fov = .92; C.R = 17; C.fog = [46, 135]; CUT[0] = P.x; CUT[1] = P.y + 1; CUT[2] = P.z;
@@ -139,8 +147,13 @@ const Wilds = typeof World !== 'undefined' && World ? (() => {
   return {
     // the old level stays on screen until enter() swaps the new one in
     make(i, spawns) { soon = WildPlan.make(Math.floor(Math.random() * 1e9), AREAS[i].id); soon.area = i; soon.cards.forEach((c, k) => Object.assign(c, spawns[k])); return soon; },
+    watch(node, i, seed, lead, where) {
+      const none = () => {}; free(); L = WildPlan.make(seed, AREAS[i].id); L.area = i; soon = null; area = AREAS[i]; el = node; ghost = where; heard = ''; keys.clear(); stick = null; hop = false; cam = null; busy = 0; squash = 0; draw3D(area.id);
+      api = { free: () => false, sound: none, note: none, stick: none, coin: none, star: none, meet: none, goal: none }; const P = L.me; L.goal.y = L.path.at(-1).y; P.v = 0; hero = actor(lead, [P.x, P.y, P.z], P.yaw, .74);
+      Stage.world(el, { step, cut: CUT, light: LIGHT[area.id], sky: area.sky.map(hex), fogCol: hex(area.sky[1]), place: none });
+    },
     enter(node, level, hooks) {
-      el = node; api = hooks; if (L !== level) free(); L = level; soon = null; area = AREAS[L.area]; keys.clear(); stick = null; hop = false; cam = null; busy = 0; squash = 0; if (!L.far) draw3D(area.id);
+      ghost = null; el = node; api = hooks; if (L !== level) free(); L = level; soon = null; area = AREAS[L.area]; keys.clear(); stick = null; hop = false; cam = null; busy = 0; squash = 0; if (!L.far) draw3D(area.id);
       const P = L.me; L.goal.y = L.path.at(-1).y; P.v = 0; hero = actor(api.lead(), [P.x, P.y, P.z], P.yaw, .74); pointers();
       Stage.world(el, { step, cut: CUT, light: LIGHT[area.id], sky: area.sky.map(hex), fogCol: hex(area.sky[1]), place: () => {} });
     },

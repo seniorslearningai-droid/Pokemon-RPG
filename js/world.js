@@ -169,10 +169,16 @@ const World = (() => {
       if (Z.patches.some(p => Math.hypot(P.x - p[0], P.z - p[1]) < p[2])) { tall += mv; if (Math.random() < dt * 9) burst([P.x, .3, P.z], 'leaf', 2, 1.4, 1.6); if (tall > next) { tall = 0; next = 7 + Math.random() * 9; api.rustle(); } }
     } else P.v = Math.max(0, P.v - dt * 8);
   }
+  // someone else's walk, when we are watching: P follows the spots their game sends, see watch.js
+  let ghost = null;
+  function shadow(dt) {
+    const g = ghost(), mv = Math.hypot(g.x - P.x, g.z - P.z), jump = mv > 6; if (jump) cam = null; P.x = g.x; P.z = g.z; P.yaw += ang(P.yaw, g.yaw) * Math.min(1, dt * 12);
+    P.pace = (P.pace || 0) + ((jump ? 0 : mv / Math.max(dt, .001)) - (P.pace || 0)) * Math.min(1, dt * 6); P.v = Math.max(0, Math.min(1, P.v + (P.pace > .8 ? 8 : -8) * dt)); if (!jump) P.walk += mv * (P.pace > 8 ? 2.1 : 2.6);
+  }
   function step(dt, asp, items, C, marks, now, real = dt) {
     const calmly = paused(), sp = 6.4 * (run.on ? run.k : 1); if (calmly) { keys.clear(); goal = null; }
     let wx = 0, wz = 0; for (let left = dt; left > 0; left -= .034) { [wx, wz] = calmly ? [0, 0] : wish(); pad(Math.min(left, .034), wx, wz, sp); } // small steps, so a slow phone walks as fast as a quick one
-    gallop(P, run.on && (wx || wz), dt); const pos = [P.x, near?.kind === 'boss' && Z.inside && P.z < -6.4 ? .33 : 0, P.z];
+    if (ghost) shadow(dt); gallop(P, ghost ? P.pace > 8 : run.on && (wx || wz), dt); const pos = [P.x, near?.kind === 'boss' && Z.inside && P.z < -6.4 ? .33 : 0, P.z];
     // camera follows from above and behind
     const far = asp < 1 ? 1.45 : 1, to = Z.inside ? [P.x * .6, 7.2 * far, P.z + 8.8 * far] : P.z < -21.5 && Math.abs(P.x) < Z.yard + 1.5 ? [P.x, 15.5, P.z + 3.4] : [P.x, 7.4 * far, P.z + 9.6 * far]; if (!cam) cam = [...to, P.x, P.z]; const q = Math.min(1, dt * 5);
     cam = [cam[0] + (to[0] - cam[0]) * q, cam[1] + (to[1] - cam[1]) * q, cam[2] + (to[2] - cam[2]) * q, cam[3] + ((Z.inside ? P.x * .6 : P.x) - cam[3]) * q, cam[4] + (P.z - cam[4]) * q];
@@ -197,7 +203,7 @@ const World = (() => {
       if (c.star > 2 && Math.random() < dt * 5) burst([t.x, c.star > 3 ? 4.6 : 1.4, t.z], c.star > 3 ? 'mind' : 'tide', 1, 1, 1); if (d < 1.1 && !calmly) { burst([t.x, .9, t.z], 'spark', 16, 3, 2.5); api.star(t); }
     }
     for (const M of mates.values()) { const d = Math.hypot(M.x - P.x, M.z - P.z); if (d < 1.5 && d < bd) { bd = d; best = M.ent; } } // touching another player
-    if (best !== near) { near = best; api.near(near); } S.pos = { x: +P.x.toFixed(1), z: +P.z.toFixed(1), in: Z.inside || 0 };
+    if (best !== near) { near = best; api.near(near); } if (!ghost) S.pos = { x: +P.x.toFixed(1), z: +P.z.toFixed(1), in: Z.inside || 0 };
   }
   // other people playing now, shown as their lead creatures; they glide between the spots we hear about
   let mates = new Map();
@@ -236,8 +242,15 @@ const World = (() => {
 
   return {
     photo, kit: { trot, ang, gallop, steer },
+    still() { near = null; goal = null; api = { ...api, free: () => false }; }, // no more walking until enter()
+    watch(node, i, inside, lead, where, others) {
+      el = node; ghost = where; mates.clear(); keys.clear(); stick = null; goal = null; near = null; cam = null; Z = zone(i, inside); seas[Z.a.id] ||= seaDisc(Z.a.id, SEA_RINGS, -.75);
+      const g = where(), none = () => {}; P = { x: g.x, z: g.z, yaw: g.yaw, walk: 0, v: 0 }; F = actor(lead, [P.x, 0, P.z], P.yaw, .74);
+      api = { free: () => false, others, state: n => n.kind === 'giant' ? { gone: true } : {}, stars: () => [], locked: () => false, near: none, use: none, dial: none, stick: none };
+      Stage.world(el, { step, cut: CUT, light: LIGHT[Z.inside ? 'hall' : Z.a.id], sky: !Z.inside && Z.a.sky.map(hex), fogCol: hex(Z.sky[1]), place: none });
+    },
     enter(node, i, hooks, at) {
-      el = node; api = hooks; mates.clear(); keys.clear(); stick = null; goal = null; near = null; cam = null; const p = S.pos, inside = /^gym/.test(at) ? +at.slice(3) || 1 : at ? 0 : Math.min(gyms(AREAS[i]).length, +(p?.in || 0)); Z = zone(i, inside);
+      ghost = null; el = node; api = hooks; mates.clear(); keys.clear(); stick = null; goal = null; near = null; cam = null; const p = S.pos, inside = /^gym/.test(at) ? +at.slice(3) || 1 : at ? 0 : Math.min(gyms(AREAS[i]).length, +(p?.in || 0)); Z = zone(i, inside);
       seas[Z.a.id] ||= seaDisc(Z.a.id, SEA_RINGS, -.75);
       const from = at === 'east' ? Z.east : /^door/.test(at) ? Z.doors[(+at.slice(4) || 1) - 1] : !at && p ? [p.x, p.z, P?.yaw ?? 0] : Z.start; P = { x: from[0], z: from[1], yaw: from[2], walk: 0, v: 0 }; if (!Z.ok(P.x, P.z)) [P.x, P.z] = Z.start;
       const lead = api.lead(); F = lead && actor(lead, [P.x, 0, P.z], P.yaw, .74); pointers();

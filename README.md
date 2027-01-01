@@ -24,6 +24,7 @@ An original 3D creature card RPG that runs in the browser. Its creatures are cal
 - `js/data.js`: Foldlings, cards, elements, areas and challenges
 - `js/gl.js`: a small 3D engine (WebGL2, no libraries)
 - `js/players.js`: the list of who is playing now, with a picture of where they are
+- `js/watch.js`: watching another player live (walking, wild levels and battles), also full screen
 - `js/models.js`, `js/newcomers.js`, `js/voyagers.js`, `js/fossils.js` and `js/eclipse.js`: the 103 Foldlings in 3D
 - `js/stage.js`: battle arenas, island map and effects
 - `js/world.js`: the walkable areas, gyms, people and stars

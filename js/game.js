@@ -385,6 +385,10 @@ acts.leader = async k => { // k: which gym, or the one we are standing in
 acts.legend = () => startBattle('wild', [{ sp: 'origarch', lvl: 48, star: 0 }], 'The first fold. Origarch looks at you.');
 
 // --- battle screen -----------------------------------------------------------------------
+function placeSides() { // keeps the name plates above the fighters
+  const sides = { me: $('.side.me'), foe: $('.side.foe') };
+  Stage.onPlace = (m, w, h) => { for (const k in m) { const el = sides[k], half = el.offsetWidth / 2 + 6; el.style.left = Math.max(half, Math.min(w - half, m[k][0] / 100 * w)) + 'px'; el.style.top = Math.max(el.offsetHeight + (w < 700 ? 82 : 46), m[k][1] / 100 * h) + 'px'; } };
+}
 async function startBattle(kind, foes, intro, who, onWin, made, gym) {
   foes.forEach(f => S.seen[f.sp] = 1); save(); closeModal();
   B = made || new Battle({ team: team(), items: S.eq, foes, kind }); S.fought = (S.fought || 0) + 1; B.who = who; B.onWin = onWin; B.gym = gym; const a = AREAS[S.area], indoor = kind === 'boss' || (place === 'world' && !!S.pos?.in);
@@ -395,8 +399,7 @@ async function startBattle(kind, foes, intro, who, onWin, made, gym) {
     <section class="tray"><div class="left"><div class="orb" id="orb"></div><small id="piles"></small></div><div class="hand" id="hand"></div>
     <div class="right">${btn('end', 'End turn <kbd>Shift</kbd>', 'main')}<div id="charms"></div></div></section>`;
   if (Stage.ok) {
-    const sides = { me: $('.side.me'), foe: $('.side.foe') };
-    Stage.onPlace = (m, w, h) => { for (const k in m) { const el = sides[k], half = el.offsetWidth / 2 + 6; el.style.left = Math.max(half, Math.min(w - half, m[k][0] / 100 * w)) + 'px'; el.style.top = Math.max(el.offsetHeight + (w < 700 ? 82 : 46), m[k][1] / 100 * h) + 'px'; } };
+    placeSides();
     $('.field').append($('#bench')); Stage.battle($('.field'), indoor ? { ...a, id: (gym || gyms(a)[(+S.pos?.in || 1) - 1] || a).id } : a, indoor);
   }
   const ev = B.start(); shown = { me: null, foe: null }; paint(ev[0].s); hand(); await wait(500);
