@@ -176,3 +176,5 @@ img.art { object-fit: contain; } .cart .art { height: 58px; width: 100%; } .mon-
 .log { max-width: calc(100% - 420px); } @media (max-width: 900px) { .hold svg { margin: 0 !important; } .hold span { display: none; } .log, .battle.g3 .log { top: 8px; left: 8px; transform: none; max-width: calc(100% - 172px); } }
 #calls { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 15; display: grid; gap: 8px; width: min(94vw, 460px); } #calls[hidden] { display: none; } #calls div { display: flex; align-items: center; gap: 8px; background: var(--paper); color: var(--ink); border-radius: 12px; padding: 10px 14px; box-shadow: 0 5px 16px #0006; } #calls span { flex: 1; } #calls .btn { padding: 7px 11px; font-size: 14px; }
 @media (max-width: 700px) { #calls { top: 150px; } #friends .pals li { flex-wrap: wrap; } #friends .pals .btn { padding: 7px 11px; font-size: 14px; } }
+[data-act=end] kbd { display: block; margin-top: 2px; font: inherit; font-size: .7em; line-height: 1; opacity: .85; }
+@media (hover: none) { [data-act=end] kbd { display: none; } }

@@ -376,7 +376,7 @@ async function startBattle(kind, foes, intro, who, onWin, made) {
     <div class="side me"><div class="slot" id="me"></div><div class="stat" id="mestat"></div><div class="bench" id="bench"></div></div>
     <div class="side foe"><div class="intent" id="intent"></div><div class="slot" id="foe"></div><div class="stat" id="foestat"></div><div class="pips" id="pips"></div></div></section>
     <section class="tray"><div class="left"><div class="orb" id="orb"></div><small id="piles"></small></div><div class="hand" id="hand"></div>
-    <div class="right">${btn('end', 'End turn', 'main')}<div id="charms"></div></div></section>`;
+    <div class="right">${btn('end', 'End turn <kbd>Shift</kbd>', 'main')}<div id="charms"></div></div></section>`;
   if (Stage.ok) {
     const sides = { me: $('.side.me'), foe: $('.side.foe') };
     Stage.onPlace = (m, w, h) => { for (const k in m) { const el = sides[k], half = el.offsetWidth / 2 + 6; el.style.left = Math.max(half, Math.min(w - half, m[k][0] / 100 * w)) + 'px'; el.style.top = Math.max(el.offsetHeight + (w < 700 ? 82 : 46), m[k][1] / 100 * h) + 'px'; } };
@@ -631,6 +631,10 @@ document.addEventListener('click', ev => {
   const el = ev.target.closest('[data-act]'); if (!el || el.disabled) return;
   const f = acts[el.dataset.act]; if (f) f(el.dataset.arg);
 });
+let tap = false; // a tap of Shift on its own ends the turn, but Shift held for a shortcut does not
+document.addEventListener('keydown', ev => { if (ev.key !== 'Shift') tap = false; else if (!ev.repeat) tap = !!B && !busy && modalEl.hidden && !ev.ctrlKey && !ev.metaKey && !ev.altKey; }, true);
+document.addEventListener('pointerdown', () => { tap = false; }, true);
+document.addEventListener('keyup', ev => { if (ev.key === 'Shift' && tap) { tap = false; if (modalEl.hidden) acts.end(); } });
 document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape' && !modalEl.hidden && modalEl.querySelector('[data-act=close]')) return closeModal();
   if (ev.key.toLowerCase() === 'p' && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !/INPUT/.test(ev.target.tagName)) { if (halted()) return closeModal(); if (app.querySelector('[data-act=pause]')) return acts.pause(); }
