@@ -45,6 +45,7 @@ const Trade = {
     while (!B && this.queue.length) this.swap(this.queue.shift()); // never in the middle of a battle
   },
   swap({ id, give, get, done }) {
+    [give, get] = [give, get].map(x => ({ ...x, sp: RETIRED[x.sp] || x.sp }));
     const did = S.trades ||= [], old = monOf(give.m); if (did.includes(id)) return done();
     let line = give.sp; while (old && line && line !== old.sp) line = SPECIES[line].evoTo; // it may have grown up in the meantime
     if (!old || !line || !this.valid({ v: '', ...get })) return done(); // a deal from an older saved game

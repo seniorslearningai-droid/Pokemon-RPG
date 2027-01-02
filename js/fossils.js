@@ -55,19 +55,8 @@ Object.assign(M3, {
     head(60, 72, 30, 21, 16, 17, d); ball(60, 62, 25, 20, 8, 15, a, { d: 2 }); ball(60, 79, 42, 12, 7.5, 8, c, { d: 2 }); mir(() => { cone(43, 64, 24, 31, 53, 20, 6, 0, sd, { n: 5 }); ball(56, 76.5, 49.6, 1.5, 1.5, 1, INK, { d: 0 }); }); eyes3(12, 71, 4.8, b); cheeks(16, 78); FACE = [60, 79, 42, 12, 7.5, 8]; grin(81, 5);
   },
 });
-// Ankyloaf's family, fresh from the oven: a pretzel, a rack of toast and a floating fortress of bread.
+// Ankyloaf's family, fresh from the oven: a rack of toast and a floating fortress of bread.
 Object.assign(M3, {
-  pretzel() {
-    const a = '#b4692b', b = '#7c4319', c = '#f4dca8', d = '#d08a42', sd = '#fffaf0';
-    legs4(24, 18, 92, 9, b); ball(60, 79, -6, 35, 20, 34, d); ball(60, 88, -2, 32, 13, 31, c, { d: 2 }); ball(60, 69, -7, 34, 19, 34, a);
-    const on = (x, z) => 69 - 19 * Math.sqrt(Math.max(.03, 1 - ((x - 60) / 34) ** 2 - ((z + 7) / 34) ** 2)); // the top of its back
-    for (const k of [-1, 1]) for (const z of [-22, -6, 10]) tube([-22, -11, 0, 11, 22].map(x => { const q = Math.max(-34, Math.min(20, z + k * x * .55)); return [60 + x, on(60 + x, q) + .5, q]; }), 3.4, d, { n: 7 });
-    for (let i = 0; i < 20; i++) { const q = i * 2.4, r = 5 + i * 1.15, x = 60 + Math.cos(q) * r, z = -7 + Math.sin(q) * r; box3(x, on(x, z) - 1.6, z, 2.6, 2.6, 2.6, sd, { r: [0, i * 37, 0] }); }
-    mir(() => { for (const [z, y] of [[14, 78], [-2, 79], [-18, 79]]) cone(29, y, z, 11, y - 3, z + 2, 7, 0, sd, { n: 5 }); });
-    tube([[60, 78, -36], [68, 78, -52], [84, 70, -58]], [8, 5], a, { f: .4 }); tube(Array.from({ length: 33 }, (_, i) => { const t = -4 + i * .25; return [96 + (3.3 - .4 * t * t) * Math.sin(t) * 6, 58 - (2.5 - .3 * t * t) * Math.cos(t) * 6, -56 + (i % 16 === 8 ? 2 : 0)]; }), 4.2, a, { n: 8 });
-    head(60, 70, 31, 22, 17, 18, d); ball(60, 59, 26, 21, 9, 16, a, { d: 2 }); ball(60, 78, 44, 13, 8, 8.5, c, { d: 2 });
-    mir(() => { cone(43, 62, 26, 27, 46, 24, 7, 0, sd, { n: 5 }); cone(50, 54, 34, 45, 42, 38, 4, 0, sd, { n: 5 }); ball(55.5, 75, 52, 1.6, 1.6, 1, INK, { d: 0 }); }); eyes3(12.5, 69, 5, b); FACE = [60, 78, 44, 13, 8, 8.5]; grin(80.5, 5.5);
-  },
   toast() {
     const a = '#a85f26', b = '#6b3714', c = '#f7e2b0', d = '#c98440', y = '#ffd84e'; sized(.85);
     legs4(26, 19, 90, 10.5, b); ball(60, 76, -6, 37, 23, 36, d); ball(60, 87, -2, 33, 14, 32, c, { d: 2 }); ball(60, 68, -7, 36, 20, 35, a);
@@ -122,7 +111,7 @@ Object.assign(M3, {
   },
 });
 Object.assign(WHO, { origa: ['origadactyl'], gigastego: ['stegigawatt'] }); FLOATS.add('origadactyl');
-Object.assign(WHO, { pretzel: ['pretzelon'], toast: ['toastodon'], fortress: ['breadnought'] });
+Object.assign(WHO, { toast: ['toastodon'], fortress: ['breadnought'] });
 Object.assign(WHO, { tyrant: ['tyrannolith'], trike: ['triceratot', 'tricerabloom'], glider: ['glidactyl'], stego: ['stegawatt'], loaf: ['ankyloaf'] });
 FLOATS.add('glidactyl');
 
@@ -137,7 +126,6 @@ Object.assign(ART, ...[
 Object.assign(ART, {
   origadactyl: () => m(t('50,66 2,92 44,90', '#ffb04a') + p('M50 54 L-12 10 L-4 38 L-16 54 L12 58 L24 76 L46 78Z', '#bfeaf0') + t('48,58 2,30 22,62', '#7cc6d6') + t('20,34 -12,10 2,40', '#f0793c')) + t('56,24 72,-16 80,24', '#f0793c') + t('50,26 52,-6 62,22', '#ffb04a') + t('50,92 70,92 60,118', '#f0793c') + e(60, 72, 20, 26, '#2f7f96') + e(60, 77, 14, 19, '#fdf3dc') + t('53,70 67,70 60,79', '#f0793c') + t('54,82 66,82 60,90', '#ffb04a') + e(60, 34, 21, 18, '#2f7f96') + t('49,39 71,39 60,68', '#efc14a') + eyes(11, 31, 5.2),
   stegigawatt: () => l('M88 82 Q112 84 106 58', '#3f4f8c', 9) + l('M97 56 H115 M99 49 H113 M101 42 H111', '#c07a3a', 4) + e(106, 32, 7, 7, '#fff6b8') + ['34,58 10,30 48,42', '42,46 34,-4 62,40', '58,40 86,-4 78,46', '72,42 110,30 86,58'].map(q => t(q, '#e8a92e')).join('') + ['33,54 17,35 45,44', '45,42 38,8 58,38', '62,38 82,8 75,42', '75,44 103,35 87,54'].map(q => t(q, '#ffd94a')).join('') + flatLegs('#27305c') + e(60, 78, 39, 28, '#3f4f8c') + e(60, 90, 29, 16, '#e6ebfa') + m(t('44,54 28,36 52,46', '#ffd94a') + e(25, 78, 5, 5, '#fff6b8')) + e(60, 66, 23, 20, '#3f4f8c') + e(60, 75, 14, 9, '#e6ebfa') + eyes(12, 62, 5) + bolt(60, 49, .8) + smile(77, 6),
-  pretzelon: () => flatLegs('#7c4319') + l('M88 84 Q112 84 104 64 Q96 52 92 66 Q96 78 112 62', '#b4692b', 6) + m(t('30,80 6,82 30,92', '#fffaf0')) + e(60, 76, 41, 26, '#b4692b') + l('M30 62 L60 92 M44 54 L80 90 M90 62 L60 92 M76 54 L40 90', '#d08a42', 5) + [[40, 62], [52, 57], [66, 57], [80, 63]].map(([x, y]) => t(`${x},${y} ${x + 4},${y} ${x + 4},${y + 4} ${x},${y + 4}`, '#fffaf0')).join('') + e(60, 80, 23, 18, '#d08a42') + m(t('40,72 28,56 48,66', '#fffaf0')) + e(60, 88, 14, 8, '#f4dca8') + eyes(12, 78, 5, '#7c4319') + smile(89, 5),
   toastodon: () => flatLegs('#6b3714') + [[30, 30], [90, 30], [60, 12]].map(([x, y]) => p(`M${x - 15} ${y + 40} V${y + 16} Q${x - 21} ${y} ${x - 8} ${y} H${x + 8} Q${x + 21} ${y} ${x + 15} ${y + 16} V${y + 40}Z`, '#6b3714') + p(`M${x - 11} ${y + 40} V${y + 15} Q${x - 16} ${y + 4} ${x - 7} ${y + 4} H${x + 7} Q${x + 16} ${y + 4} ${x + 11} ${y + 15} V${y + 40}Z`, '#f7e2b0')).join('') + t('52,20 68,20 68,30 52,30', '#ffd84e') + e(60, 80, 43, 27, '#a85f26') + e(60, 80, 26, 20, '#c98440') + m(l('M38 76 Q24 70 26 54', '#f7e2b0', 7)) + e(60, 90, 16, 9, '#f7e2b0') + eyes(13, 77, 5, '#6b3714') + smile(91, 6),
   breadnought: () => flatLegs('#4a230f') + e(60, 24, 15, 10, '#7d421c') + [34, 46, 58, 70, 82].map(x => t(`${x},30 ${x + 8},30 ${x + 8},44 ${x},44`, '#7d421c')).join('') + e(60, 48, 34, 14, '#b46a2c') + m(l('M36 46 L12 34', '#b46a2c', 11) + e(10, 33, 5, 6, '#4a230f') + e(9.5, 33, 3, 4, '#ff8a1e') + t('24,78 -2,76 24,92', '#f2d08c')) + e(60, 80, 46, 28, '#7d421c') + e(60, 78, 29, 23, '#b46a2c') + m(l('M36 70 Q16 64 22 42', '#f2d08c', 8)) + p('M42 86 H78 L74 100 Q60 106 46 100Z', '#ff8a1e') + [44, 53, 62, 71].map(x => t(`${x},86 ${x + 7},86 ${x + 3.5},94`, '#fff6dc')).join('') + eyes(14, 76, 5, '#4a230f') + t('60,54 54,62 60,72 66,62', '#ffd35c'),
 });

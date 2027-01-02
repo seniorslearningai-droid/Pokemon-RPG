@@ -128,12 +128,11 @@ const RAW = {
   triceratot: ['Triceratot', 'leaf', 56, 58, 62, 1, 58, 'tricerabloom'],
   tricerabloom:['Tricerabloom', 'leaf', 78, 72, 74, 3],
   glidactyl:  ['Glidactyl', 'gale', 64, 71, 58, 2, 40, 'origadactyl'],
-  ankyloaf:   ['Ankyloaf', 'plain', 76, 60, 78, 2, 40, 'pretzelon'],
+  ankyloaf:   ['Ankyloaf', 'plain', 76, 60, 78, 2, 40, 'toastodon'],
   stegawatt:  ['Stegawatt', 'spark', 74, 70, 70, 2, 40, 'stegigawatt'],
   tyrannolith:['Tyrannolith', 'stone', 92, 86, 80, 4],
   solion:     ['Solion', 'ember', 78, 75, 66, 3],
   lunabun:    ['Lunabun', 'mind', 74, 69, 74, 3],
-  pretzelon:  ['Pretzelon', 'plain', 80, 64, 81, 2, 50, 'toastodon'],
   toastodon:  ['Toastodon', 'plain', 84, 69, 85, 3, 60, 'breadnought'],
   breadnought:['Breadnought', 'plain', 90, 77, 91, 3],
   origadactyl:['Origadactyl', 'gale', 74, 80, 64, 3],
@@ -146,6 +145,8 @@ for (const id in RAW) {
 }
 // Some Foldlings need more than a level to grow up. got = caught in the wild since the game began, wins = battles won while it fought.
 const GROW_TASKS = { toastodon: [{ got: 'ankyloaf', n: 5, text: 'Catch 5 Ankyloafs' }, { wins: 1, n: 5, text: 'Win 5 battles with Toastodon fighting' }] };
+// Foldlings that were taken out of the game, and what they turn into in older saves and trades
+const RETIRED = { pretzelon: 'toastodon' };
 const RARITY = ['', 'Common', 'Uncommon', 'Rare', 'Legendary'];
 
 // Move cards. pow = damage, blk = shield, burn / psn / weak = status stacks,
