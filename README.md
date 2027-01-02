@@ -37,3 +37,7 @@ An original 3D creature card RPG that runs in the browser. Its creatures are cal
 - `tests/names.js`: checks that no button action or function name is made twice, run with `node tests/names.js`
 - `tests/items.js`: checks what every trainer card does, run with `node tests/items.js`
 - `tests/wilds.js`: checks that hundreds of random jumping levels can be finished, run with `node tests/wilds.js`
+
+## Releasing
+
+Raise every `?v=` number in `index.html` by one with each release (`node tests/version.js` checks that they match). The game shows that number in the bottom right corner, and browsers fetch the new files.

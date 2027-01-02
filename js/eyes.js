@@ -18,6 +18,6 @@ const Eyes = {
   see(C, [x, y, z], asp, dt, tilt, back) {
     const q = Math.min(1, dt * 2.5), m = Math.min(1, dt * 9), mx = this.dx * m, my = this.dy * m; this.dx -= mx; this.dy -= my; this.yaw -= mx; this.pitch = Math.max(-.9, Math.min(.9, this.pitch - my));
     if (this.face !== null) { this.toward(this.face, dt); this.pitch -= this.pitch * q; } this.dip += (tilt - this.dip) * q; this.back += (back - this.back) * q; const p = this.pitch + this.dip, d = [Math.sin(this.yaw) * Math.cos(p), Math.sin(p), Math.cos(this.yaw) * Math.cos(p)];
-    C.eye = [x - Math.sin(this.yaw) * this.back, y + 1.25, z - Math.cos(this.yaw) * this.back]; C.at = C.eye.map((v, i) => v + d[i] * 7); C.fov = 2 * Math.atan(.96 / Math.hypot(1, asp)); C.bend = true; // the same width of view on every screen, without stretched edges
+    C.eye = [x - Math.sin(this.yaw) * this.back, y + 1.25, z - Math.cos(this.yaw) * this.back]; C.at = C.eye.map((v, i) => v + d[i] * 7); C.fov = 2 * Math.atan(.84 / Math.hypot(1, asp)); C.bend = true; // the same width of view on every screen, and nothing grows near the edges
   },
 };

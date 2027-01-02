@@ -202,3 +202,5 @@ img.art { object-fit: contain; } .cart .art { height: 58px; width: 100%; } .mon-
 .watch.big .screen { margin: 0; border-radius: 0; } .watch.big .watchbar { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(#0000, #0009); pointer-events: none; } .watch.big .watchbar .btn { pointer-events: auto; } .watch.big .bench { bottom: 74px !important; }
 @media (max-width: 700px) { .watch .watchbar { padding: 8px 10px; } .watch .watchbar .row { margin: 0; } .watch .screen { margin: 0 8px 8px; } .watch.big .bench { bottom: 116px !important; } #players li { flex-wrap: wrap; } }
 @media (max-width: 420px) { .world .top nav { gap: 3px; } .world .top .btn { padding: 6px 5px; font-size: 12px; } }
+#version { position: fixed; right: 6px; bottom: 4px; z-index: 5; padding: 1px 7px; border-radius: 8px; background: #17494dcc; color: #fff; font-size: 11px; line-height: 1.4; pointer-events: none; }
+@media (max-width: 700px) { body:has(#app.battle) #version { display: none; } } /* End turn is there */

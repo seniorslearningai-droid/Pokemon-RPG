@@ -7,6 +7,10 @@ const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const rest = ms => new Promise(r => setTimeout(r, FAST ? 0 : ms)), halted = () => !!document.getElementById('paused');
 const wait = async ms => { do { while (halted()) await rest(100); await rest(ms); } while (halted()); }; // battles hold still while the game is paused
 let FAST = false; // tests can switch this on to skip animation pauses
+// The small number in the corner comes from the address this file was loaded from, so it always tells the truth.
+// Raise every ?v= in index.html by one with each release: browsers then fetch the new files instead of using old ones.
+const VERSION = new URL(document.currentScript.src).searchParams.get('v') || 'test';
+document.body.insertAdjacentHTML('beforeend', `<small id="version">Version ${VERSION}</small>`);
 let S = null, B = null, busy = false, acts = {}, binderTab = 'team', draft = null;
 
 // --- saving -----------------------------------------------------------------

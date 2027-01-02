@@ -202,10 +202,13 @@ void main() { vec3 d = normalize(X * uv.x + Y * uv.y - Z); float h = max(d.y, 0.
   float dark = smoothstep(.2, .08, dot(top, vec3(.33))); if (dark > 0.) { vec2 g = vec2(atan(d.x, d.z) * 26., d.y * 34.), id = floor(g), f = fract(g) - .5; vec3 r = fract(sin(vec3(dot(id, vec2(12.7, 78.2)), dot(id, vec2(39.3, 11.1)), dot(id, vec2(73.1, 52.2)))) * 43758.5); float tw = .7 + .3 * sin(T * 2. + r.z * 40.); c += dark * step(.45, r.z) * tw * mix(vec3(.7, .8, 1.), vec3(1., .85, .7), r.x) * smoothstep(.13, .0, length(f - (r.xy - .5) * .6)); }
   o = vec4(c, 1.); }`;
 
-// A flat picture stretches things near its edges. First person bends it a little, so a ball stays round wherever you look.
+// A flat picture stretches things near its edges. First person bends it a little, so things cover the same
+// area wherever they are on the screen: nothing grows or seems to come closer as you turn.
 const BENDF = `#version 300 es
 precision highp float; in vec2 uv; out vec4 o; uniform sampler2D pic; uniform vec2 half_; uniform float K;
-void main() { vec2 q = uv * half_ / K; q /= 1. - dot(q, q) * .25; o = texture(pic, q / half_ * .5 + .5); }`;
+void main() { vec2 q = uv * half_ / K; float d = dot(q, q); q *= sqrt(1. - d * .25) / (1. - d * .5); o = texture(pic, q / half_ * .5 + .5); }`;
+
+const squeeze = rr => { const c = 1 / Math.sqrt(1 + rr); return c * Math.sqrt(2 / (1 + c)); }; // rr: how far from the middle, squared
 
 const DAY = { sun: [1.5, 1.32, 1.05], sky: [.5, .58, .7], gnd: [.27, .25, .2] };
 
@@ -243,14 +246,14 @@ class Renderer {
     if (sky) { const q = this.su, z = V.norm(V.sub(eye, at)), x = V.norm(V.cross([0, 1, 0], z)), y = V.cross(z, x), t = Math.tan(fov / 2); g.useProgram(this.sp); g.disable(g.DEPTH_TEST); g.bindVertexArray(this.none); g.uniform3fv(q.X, V.mul(x, t * w / h)); g.uniform3fv(q.Y, V.mul(y, t)); g.uniform3fv(q.Z, z); g.uniform3fv(q.S, this.sun); g.uniform3fv(q.top, sky[0]); g.uniform3fv(q.low, fogCol); g.uniform1f(q.T, time); g.uniform1i(q.nz, 1); g.drawArrays(g.TRIANGLES, 0, 3); g.enable(g.DEPTH_TEST); g.useProgram(this.p); }
     g.uniformMatrix4fv(u.VP, false, VP); g.uniform4fv(u.cut, cut); pass(false); this.bent = null;
     if (bend) {
-      const t = Math.tan(fov / 2), x = t * w / h, r = Math.hypot(x, t), K = (1 + Math.sqrt(1 + r * r)) / 2, q = this.bu; this.bent = { x, y: t, K }; // K makes the corners meet
+      const t = Math.tan(fov / 2), x = t * w / h, r = Math.hypot(x, t), K = 1 / squeeze(r * r), q = this.bu; this.bent = { x, y: t, K }; // K makes the corners meet
       g.activeTexture(g.TEXTURE2); if (!this.pic) { this.pic = g.createTexture(); g.bindTexture(g.TEXTURE_2D, this.pic); for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v); }
       g.bindTexture(g.TEXTURE_2D, this.pic); if (this.picW === w && this.picH === h) g.copyTexSubImage2D(g.TEXTURE_2D, 0, 0, 0, 0, 0, w, h); else { g.copyTexImage2D(g.TEXTURE_2D, 0, g.RGBA, 0, 0, w, h, 0); this.picW = w; this.picH = h; }
       g.useProgram(this.bp); g.disable(g.DEPTH_TEST); g.disable(g.BLEND); g.bindVertexArray(this.none); g.uniform1i(q.pic, 2); g.uniform2f(q.half_, x, t); g.uniform1f(q.K, K); g.drawArrays(g.TRIANGLES, 0, 3); g.enable(g.BLEND); g.enable(g.DEPTH_TEST); g.activeTexture(g.TEXTURE0);
     }
   }
   // between places on the flat picture and places on the bent one, both from -1 to 1
-  toBent(x, y) { const b = this.bent; if (!b) return [x, y]; const k = 2 * b.K / (1 + Math.sqrt(1 + (x * b.x) ** 2 + (y * b.y) ** 2)); return [x * k, y * k]; }
-  toFlat(x, y) { const b = this.bent; if (!b) return [x, y]; const k = 1 / b.K / (1 - ((x * b.x) ** 2 + (y * b.y) ** 2) / (b.K * b.K * 4)); return [x * k, y * k]; }
+  toBent(x, y) { const b = this.bent; if (!b) return [x, y]; const k = b.K * squeeze((x * b.x) ** 2 + (y * b.y) ** 2); return [x * k, y * k]; }
+  toFlat(x, y) { const b = this.bent; if (!b) return [x, y]; const d = ((x * b.x) ** 2 + (y * b.y) ** 2) / (b.K * b.K), k = Math.sqrt(1 - d / 4) / (1 - d / 2) / b.K; return [x * k, y * k]; }
   project(p) { const m = this.VP; if (!m) return null; const f = r => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r], w = f(3); if (w < .1) return null; const [x, y] = this.toBent(f(0) / w, f(1) / w); return [(x * .5 + .5) * 100, (.5 - y * .5) * 100]; }
 }
