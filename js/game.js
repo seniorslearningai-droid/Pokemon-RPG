@@ -81,6 +81,11 @@ function sfx(k) {
   } catch { /* sound is optional */ }
 }
 
+function drumBeat(k) { // one deep, short note
+  if (!S?.sound || FAST) return;
+  try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(), f = DRUMS[k][2]; o.type = k > 1 ? 'triangle' : 'sine'; o.frequency.setValueAtTime(f * 1.5, t); o.frequency.exponentialRampToValueAtTime(f, t + .08); g.gain.setValueAtTime(.22, t); g.gain.exponentialRampToValueAtTime(.001, t + .32); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .34); } catch { /* sound is optional */ }
+}
+
 // --- shared pieces ---------------------------------------------------------------
 const btn = (act, label, cls = '', arg = '', off = false) => `<button class="btn ${cls}" data-act="${act}" data-arg="${arg}" ${off ? 'disabled' : ''}>${label}</button>`;
 const typeTag = ty => `<span class="tag" style="--c:${TYPES[ty].d}">${TYPES[ty].icon} ${TYPES[ty].name}</span>`;
@@ -274,7 +279,7 @@ function walk(at) {
     near: n => { use.hidden = !n; if (n) use.innerHTML = `${n.kind === 'player' ? `Meet ${esc(Online.nameOf(n.id))}` : n.verb} <kbd>E</kbd>`; },
     stick: p => { st.hidden = !p; if (p) { st.style.left = p[0] + 'px'; st.style.top = p[1] + 'px'; st.firstChild.style.transform = `translate(${p[2]}px, ${p[3]}px)`; st.classList.toggle('fast', p[4]); } },
     state: n => n.kind === 'giant' ? legendary ? { sp: 'origarch', name: 'Origarch', verb: 'Approach Origarch', mark: '#e9c7ff' } : !giant || S.giants[a.id] ? { gone: true } : { sp: giant.sp, size: giant.size, name: `${giant.name}, Lv ${giant.lvl}`, verb: `Face ${giant.name}`, mark: '#dd5438' }
-      : n.kind === 'boss' ? { mark: !beaten(n.g) && S.gym[n.g.id] ? '#dd5438' : null } : n.kind === 'guard' ? { mark: S.gym[n.g.id] ? null : '#efc14a' } : n.kind === 'lantern' ? { lit: n.n < (S.lamps || 0) } : n.who ? { mark: S.beat[n.who] ? null : '#efc14a' } : n.kind === 'gym' ? { mark: allDone(n.g) && !beaten(n.g) ? '#dd5438' : null } : {},
+      : n.kind === 'boss' ? { mark: !beaten(n.g) && S.gym[n.g.id] ? '#dd5438' : null } : n.kind === 'guard' ? { mark: S.gym[n.g.id] ? null : '#efc14a' } : n.kind === 'drums' ? { mark: allDrums() ? null : '#efc14a' } : n.kind === 'lantern' ? { lit: n.n < (S.lamps || 0) } : n.who ? { mark: S.beat[n.who] ? null : '#efc14a' } : n.kind === 'gym' ? { mark: allDone(n.g) && !beaten(n.g) ? '#dd5438' : null } : {},
     dial: t => { // standing on the sundial
       const g = gyms(a).find(g => g.challenges.some(c => c.ev === 'dial')), i = g.challenges.findIndex(c => c.ev === 'dial'); if (chDone(g, i) || beaten(g)) return;
       const left = Math.ceil(DIAL_TIME - t), say = t > .6 ? `Stand still… ${left}` : 'Stand perfectly still'; if (left <= 0) { deed('dial'); use.textContent = 'The sun nods at you'; return; } if (use.textContent !== say) { use.textContent = say; if (t > .6) sfx('flip'); }
@@ -291,6 +296,7 @@ async function meet(n) {
   if (n.kind === 'shop') return acts.shop();
   if (n.kind === 'sign') return ask(`<h2>${a.name}</h2><p>${a.blurb}</p>${gyms(a).map(a => `${a.gym ? `<h3>${a.leader.icon} ${a.gym}</h3>` : ''}<ul class="help">${a.challenges.map((c, i) => `<li>${chDone(a, i) ? '✓' : '○'} ${c.text} (${chVal(a, i)}/${c.n})</li>`).join('')}</ul>`).join('')}<p>Wild Foldlings, level ${a.lv.join(' to ')}, hide in the tall grass, and catching stars are hidden all around: look far from the paths, and behind things. Finish all three challenges and the gym will open its doors.${a.second ? ' The sundial is on the sunny side. The lanterns are on the dark side: light one out of order and they all go out.' : ''}</p>`, [['ok', 'Back to it', 'main']]);
   if (n.kind === 'dial') return tell('“Whoever stands still while the sun moves may enter my gym.” Step onto the stone and do not move for 10 seconds.');
+  if (n.kind === 'drums') return acts.drums();
   if (n.kind === 'lantern') {
     const all = gyms(a).find(g => g.challenges.some(c => c.ev === 'lamps')), k = S.lamps || 0; if (k > 4) return tell('It burns with soft moonlight.'); if (n.n < k) return toast('This one is already lit.');
     if (n.n === k) { S.lamps = k + 1; sfx(k === 4 ? 'caught' : 'flip'); if (k < 4) toast(`The lantern glows. ${k + 1} of 5`); } else { S.lamps = 0; sfx('lose'); toast(k ? 'Too soon! Every lantern goes dark. Start again with the smallest.' : 'It will not light. A smaller one must go first.'); }
@@ -309,6 +315,34 @@ async function meet(n) {
   if (await ask(`<h2>${n.name}</h2><p class="say">“${n.kind === 'guard' && !done ? `Beat me and you may face ${L.name}.` : done ? 'Back for another round?' : line}”</p>`, [['go', 'Duel!', 'main'], ['no', 'Not now']]) === 'go') acts.trainer(n.who, () => { if (n.kind === 'guard') S.gym[g.id] = 1; else S.beat[n.who] = 1; });
 }
 addEventListener('pagehide', () => { if (S && app.className === 'world') save(); });
+
+// The Festival Drums play a tune and you play it back. Each tune is one beat longer, and a wrong beat just starts a new one.
+const DRUMS = [['Boom', '#d8433c', 98], ['Bom', '#2f7fc4', 147], ['Tak', '#e0a021', 262], ['Ting', '#3f9a54', 440]];
+const drumTask = () => { const g = gyms(AREAS[S.area]).find(g => g.challenges.some(c => c.ev === 'drums')); return [g, g.challenges.findIndex(c => c.ev === 'drums')]; };
+const allDrums = () => { const [g, i] = drumTask(); return beaten(g) || chDone(g, i); };
+acts.drums = () => {
+  const [g, i] = drumTask(), c = g.challenges[i], lit = el => { el.classList.add('hit'); setTimeout(() => el.classList.remove('hit'), 260); };
+  modal(`<div id="drums"><h2>Festival Drums</h2><p role="status" id="beat"></p><div class="drums">${DRUMS.map(([n, col], k) => `<button class="drum" data-act="beat" data-arg="${k}" style="--c:${col}" disabled><span>${n}</span><small>${k + 1}</small></button>`).join('')}</div><div class="row">${btn('tune', 'Start', 'main')}${btn('close', 'Leave')}</div></div>`);
+  const box = $('#drums'), say = t => { $('#beat').textContent = t; }, pads = [...box.querySelectorAll('.drum')], here = () => box.isConnected, go = box.querySelector('[data-act=tune]');
+  let tune = [], at = -1; // at: which beat comes next, or -1 while you cannot play
+  const ready = (label, text) => { at = -1; pads.forEach(p => { p.disabled = true; }); go.textContent = label; go.disabled = false; go.focus({ preventScroll: true }); say(text); };
+  const left = () => c.n - chVal(g, i);
+  ready('Start', allDrums() ? 'You know all the tunes. Play one just for fun!' : `Watch and listen, then play the same tune back. ${left()} to go.`);
+  acts.tune = async () => {
+    if (!here() || go.disabled) return; go.disabled = true; pads.forEach(p => { p.disabled = true; }); at = -1; const long = 4 + Math.min(c.n - 1, chVal(g, i)); tune = [];
+    while (tune.length < long) { const k = Math.floor(Math.random() * 4); if (tune.length < 2 || k !== tune.at(-1) || k !== tune.at(-2)) tune.push(k); } // never three the same in a row
+    say('Listen…'); await wait(700);
+    for (const k of tune) { if (!here()) return; lit(pads[k]); drumBeat(k); await wait(560); }
+    if (!here()) return; at = 0; pads.forEach(p => { p.disabled = false; }); pads[0].focus({ preventScroll: true }); say(`Your turn! ${long} beats.`);
+  };
+  acts.beat = k => {
+    if (!here() || at < 0) return; lit(pads[k]); drumBeat(+k);
+    if (+k !== tune[at]) { sfx('lose'); return ready('Try a new tune', 'Not quite. Here comes another one.'); }
+    if (++at < tune.length) return say(`${at} of ${tune.length}`);
+    const was = allDrums(); if (!was) deed('drums'); else sfx('win');
+    ready('Play another', was ? 'Perfect!' : allDrums() ? 'Perfect! The whole festival is cheering. You know all the tunes!' : `Perfect! ${left()} to go, and the next one is a beat longer.`);
+  };
+};
 
 acts.giant = async () => { // the big one in the clearing, beaten once
   const a = AREAS[S.area], g = GIANTS[a.id], name = SPECIES[g.sp].name, top = Math.max(...team().map(x => x.lvl)), pay = 80 + S.area * 40;
@@ -356,7 +390,7 @@ function wild() {
     coin: () => { S.coins += 2 + S.area; sfx('block'); bar(); }, star: k => { S.charms[k]++; sfx('caught'); toast(`${CHARMS[k].name} found! Catches ${CHARMS[k].mult}× better than a Paper Charm.`); bar(); save(); },
     meet: c => { c.done = true; S.tips.wild = S.tips['c-' + a.id] = 1; startBattle('wild', [{ sp: c.sp, lvl: c.lvl, star: 0 }], `A wild ${SPECIES[c.sp].name} unfolds!`); },
     goal: async () => {
-      const coins = 20 + S.area * 12, q = Math.random(), k = q < .08 ? 'wonder' : q < .35 ? 'comet' : 'bright'; S.coins += coins; S.charms[k]++; S.tips.wild = 1; save(); const left = L.cards.filter(c => !c.done).length; await wait(700);
+      const coins = 20 + S.area * 12, q = Math.random(), k = q < .08 ? 'wonder' : q < .35 ? 'comet' : 'bright'; S.coins += coins; S.charms[k]++; S.tips.wild = 1; const before = doneList(); bump('wilds'); settleChallenges(before); save(); const left = L.cards.filter(c => !c.done).length; await wait(700);
       const v = await ask(`<h2>You made it!</h2><p>The gate gives you ${coins} coins and a ${CHARMS[k].name}.${left ? ` ${left} card${left > 1 ? 's are' : ' is'} still face down back there.` : ' You turned over every card!'}</p>`, [['again', 'Explore another level', 'main'], ['no', 'Back to walking']]);
       if (v === 'again') acts.explore(); else acts.leave();
     },
@@ -389,7 +423,7 @@ acts.trainer = (name, onWin) => { // acts.duelWith, in duel.js, is a duel with a
 };
 acts.leader = async k => { // k: which gym, or the one we are standing in
   const g = gyms(AREAS[S.area])[(+k || S.pos?.in || 1) - 1], L = g.leader;
-  const go = await ask(`<h2>${L.name}</h2><p class="say">“${L.say}”</p><div class="foes">${L.team.map(([sp, lvl]) => monCard({ sp, lvl, star: 0 }, { cls: 'small' })).join('')}</div>`, [['go', 'Accept the duel', 'main'], ['no', 'Not yet']], 'wide');
+  const go = await ask(`<h2>${L.name}</h2><p class="say">“${L.say}”</p><div class="foes">${L.team.map(([sp, lvl]) => monCard({ sp, lvl, star: 0 }, { cls: 'small' })).join('')}</div>${L.items ? `<p>${L.name} also carries ${[...new Set(L.items)].map(k => `${L.items.filter(x => x === k).length} ${ITEMS[k].name}s ${ITEMS[k].icon}`).join(' and ')}.</p>` : ''}`, [['go', 'Accept the duel', 'main'], ['no', 'Not yet']], 'wide');
   if (go === 'go') startBattle('boss', L.team.map(([sp, lvl]) => ({ sp, lvl, star: 0 })), `${L.name} steps forward.`, L.name, null, null, g);
 };
 acts.legend = () => startBattle('wild', [{ sp: 'origarch', lvl: 48, star: 0 }], 'The first fold. Origarch looks at you.');
@@ -401,7 +435,7 @@ function placeSides() { // keeps the name plates above the fighters
 }
 async function startBattle(kind, foes, intro, who, onWin, made, gym) {
   foes.forEach(f => S.seen[f.sp] = 1); save(); closeModal();
-  B = made || new Battle({ team: team(), items: S.eq, foes, kind }); S.fought = (S.fought || 0) + 1; B.who = who; B.onWin = onWin; B.gym = gym; const a = AREAS[S.area], indoor = kind === 'boss' || (place === 'world' && !!S.pos?.in);
+  B = made || new Battle({ team: team(), items: S.eq, foes, foeItems: gym?.leader.items, kind }); S.fought = (S.fought || 0) + 1; B.who = who; B.onWin = onWin; B.gym = gym; const a = AREAS[S.area], indoor = kind === 'boss' || (place === 'world' && !!S.pos?.in);
   app.className = Stage.ok ? 'battle g3' : 'battle'; app.innerHTML = `<section class="field" style="--s1:${a.sky[0]};--s2:${a.sky[1]};--g:${a.ground}">
     <div class="log" role="status" aria-live="polite">${intro}</div>${pauseBtn('hold')}${btn('flee', kind === 'wild' ? 'Run away' : 'Give up', 'flee')}
     <div class="side me"><div class="slot" id="me"></div><div class="stat" id="mestat"></div><div class="bench" id="bench"></div></div>
@@ -439,7 +473,7 @@ function intentUi() {
   if (B.over) { el.innerHTML = ''; return; }
   if (B.kind === 'duel') { el.innerHTML = B.myTurn ? '<b>Your turn</b>' : `<small>${esc(B.who)} is choosing…</small>`; return; }
   const n = B.intentDamage(), ef = effect(B.opp.sp.type, B.me.sp.type), left = Math.max(0, n - B.block);
-  el.innerHTML = `<small>Next: ${i.label}</small>${n ? `<b class="${i.k === 'heavy' ? 'heavy' : ''}">⚔️ ${n}${ef > 1 ? ' ▲' : ef < 1 ? ' ▼' : ''}</b>` : '<b>Nothing much</b>'}${i.blk ? '<b>🛡️</b>' : ''}${i.psn ? '<b>☠️</b>' : ''}${n && B.block ? `<small>${left ? `${left} gets through` : 'Fully blocked'}</small>` : ''}`;
+  el.innerHTML = `<small>Next: ${i.label}</small>${n ? `<b class="${i.k === 'heavy' ? 'heavy' : ''}">⚔️ ${n}${ef > 1 ? ' ▲' : ef < 1 ? ' ▼' : ''}</b>` : i.item ? `<b>${ITEMS[i.item].icon} ${ITEMS[i.item].healPct ? 'Heals' : 'Hits get stronger'}</b>` : '<b>Nothing much</b>'}${i.blk ? '<b>🛡️</b>' : ''}${i.psn ? '<b>☠️</b>' : ''}${n && B.block ? `<small>${left ? `${left} gets through` : 'Fully blocked'}</small>` : ''}`;
 }
 function cardHtml(c, i, n) {
   const d = B.def(c), item = c.owner < 0, u = item ? null : B.team[c.owner], ty = item ? null : TYPES[u.sp.type], cost = B.cost(c);
@@ -487,7 +521,7 @@ async function run(events) {
       case 'status': pop(x.foe ? 'foe' : 'me', `${STAT[x.k][0]} +${x.n}`); await wait(260); break;
       case 'tick': if (Stage.ok) Stage.hurt(x.foe ? 'foe' : 'me', x.k === 'burn' ? 'ember' : 'psn', false, true); pop(x.foe ? 'foe' : 'me', `${STAT[x.k][0]} −${x.n}`); sfx('hit'); await wait(380); break;
       case 'foeTurn': $('#hand').innerHTML = ''; await wait(160); break;
-      case 'foeMove': log(`${foe} uses ${x.label}!`); if (x.hits || !Stage.ok) anim('foe', 'lungeL', 380, B.foes[x.s.foe].sp.type, x.big); await wait(x.hits && Stage.ok ? Stage.attackMs(x.big) : 300); break;
+      case 'foeMove': log(x.item ? `${B.who} uses a ${x.label} on ${foe}!` : `${foe} uses ${x.label}!`); if (x.item) { sfx('play'); await wait(350); } if (x.hits || !Stage.ok) anim('foe', 'lungeL', 380, B.foes[x.s.foe].sp.type, x.big); await wait(x.hits && Stage.ok ? Stage.attackMs(x.big) : 300); break;
       case 'foeFaint': log(`${foe} folds!`); anim('foe', 'faint', 900); sfx('big'); await wait(560); break;
       case 'meFaint': log(`${me} is worn out!`); anim('me', 'faint', 900); sfx('lose'); await wait(620); break;
       case 'foeIn': log(`${B.who} sends out ${foe}!`); await wait(420); break;
@@ -588,7 +622,7 @@ async function finish() {
   }
   if (!caught || b.beaten) {
     prize = b.onWin?.(); if (b.kind === 'trainer') bump('trainer'); if (b.turn <= 3) bump('fast'); if (!b.count.fainted) bump('flawless');
-    bump('alone', b.kind === 'trainer' && b.team.length === 1 ? 1 : 0); bump('brink', b.me.hp > 0 && b.me.hp < b.me.max / 3 ? 1 : 0); bump('trio', b.team.length === 3 && !b.count.fainted && b.team.every(u => u.fought) ? 1 : 0);
+    bump('noitems', b.kind === 'trainer' && !b.count.items ? 1 : 0); bump('alone', b.kind === 'trainer' && b.team.length === 1 ? 1 : 0); bump('brink', b.me.hp > 0 && b.me.hp < b.me.max / 3 ? 1 : 0); bump('trio', b.team.length === 3 && !b.count.fainted && b.team.every(u => u.fought) ? 1 : 0);
     if (!caught) sfx('win');
   }
   if (firstBadge) { S.badges.push(g.id); if (cleared(a)) S.unlocked = Math.max(S.unlocked, Math.min(LAST, S.area + 1)); S.charms.silver += 3; }
@@ -599,8 +633,8 @@ async function finish() {
   await growUps(b);
   if (prize?.mon) { sfx('caught'); await ask(`<h2>${SPECIES[prize.mon.sp].name} joins you!</h2><div class="center">${monCard(prize.mon, { cls: 'shine', spin: 1 })}</div><p>The king bows its head. ${prize.dupe ? `You already know one, so your bond grows to ${prize.mon.star} of 5 stars.` : `A level ${prize.gift} ${SPECIES[prize.mon.sp].name} wants to walk with you${S.team.includes(prize.mon.uid) ? '. It joined your team.' : '. Your team is full, so it is waiting in Cards.'}`}</p>`, [['ok', 'Welcome!', 'main']]); }
   if (b.kind !== 'wild') await reward();
-  if (firstBadge && a.id === 'summit') await ask(`<h2>Champion ${esc(S.name)}</h2><p>From one folded partner to the Crown. ${dexCount()} of ${Object.keys(SPECIES).length} Foldlings know your name.</p><div class="foes">${team().map(x => monCard(x, { cls: 'small' })).join('')}</div><p>But the road goes on. A trail of paper scraps leads higher up the summit, and a new bridge runs down to Coral Deep, the first of six worlds beyond the Crown.</p>`, [['ok', 'Take the Crown', 'main']], 'wide');
-  if (last) await ask(`<h2>${esc(S.name)}, Legend of Wildfold</h2><p>From the sea floor to the stars, from the age of dinosaurs to the edge of day and night, no leader is left to beat.${S.giants?.[a.id] ? '' : ` But ${GIANTS[a.id].name} still waits in the clearing…`} ${dexCount()} of ${Object.keys(SPECIES).length} Foldlings know your name. Can you find the rest?</p><div class="foes">${team().map(x => monCard(x, { cls: 'small' })).join('')}</div>`, [['ok', 'Wear both Crowns', 'main']], 'wide');
+  if (firstBadge && a.id === 'summit') await ask(`<h2>Champion ${esc(S.name)}</h2><p>From one folded partner to the Crown. ${dexCount()} of ${Object.keys(SPECIES).length} Foldlings know your name.</p><div class="foes">${team().map(x => monCard(x, { cls: 'small' })).join('')}</div><p>But the road goes on. A trail of paper scraps leads higher up the summit, and a new bridge runs down to Coral Deep, the first of seven worlds beyond the Crown.</p>`, [['ok', 'Take the Crown', 'main']], 'wide');
+  if (last) await ask(`<h2>${esc(S.name)}, Legend of Wildfold</h2><p>From the sea floor to the stars, from the age of dinosaurs to the edge of day and night and the last beat of the festival, no leader is left to beat.${S.giants?.[a.id] ? '' : ` But ${GIANTS[a.id].name} still waits in the clearing…`} ${dexCount()} of ${Object.keys(SPECIES).length} Foldlings know your name. Can you find the rest?</p><div class="foes">${team().map(x => monCard(x, { cls: 'small' })).join('')}</div>`, [['ok', 'Wear both Crowns', 'main']], 'wide');
   else if (firstBadge && !World && !other) S.area++;
   if (b.foes[0].mon.sp === 'origarch' && caught) await ask('<h2>The first fold</h2><p>Origarch, the Foldling every other was folded from, walks beside you now. The rest of the Almanac is yours to fill.</p>', [['ok', 'Onward', 'main']]);
   save(); home();
@@ -680,6 +714,7 @@ document.addEventListener('keydown', ev => {
   if (ev.key.toLowerCase() === 'p' && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !/INPUT/.test(ev.target.tagName)) { if (halted()) return closeModal(); if (app.querySelector('[data-act=pause]')) return acts.pause(); }
   if (ev.key.toLowerCase() === 'f' && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !/INPUT/.test(ev.target.tagName)) return acts.full();
   if (ev.key.toLowerCase() === 'v' && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !/INPUT/.test(ev.target.tagName) && modalEl.hidden && app.querySelector('[data-act=eyes]')) return acts.eyes();
+  if (/^[1-4]$/.test(ev.key) && !ev.repeat && $('#drums')) return acts.beat(ev.key - 1);
   if (!B || busy || !modalEl.hidden || ev.ctrlKey || ev.metaKey || ev.altKey) return;
   if (/^[1-9]$/.test(ev.key) && B.hand[ev.key - 1]) acts.play(B.hand[ev.key - 1].uid);
   if (ev.key.toLowerCase() === 'e') acts.end();

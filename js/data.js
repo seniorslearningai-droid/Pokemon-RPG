@@ -213,7 +213,7 @@ const CHARMS = {
 };
 
 // Challenge events: catch, catchType, trainer, block, super, swap, fast, flawless, status.
-// "have" challenges look at your save instead of counting.
+// "have" challenges look at your save instead of counting. A leader's items are trainer cards that leader uses in battle.
 const AREAS = [
   { id: 'meadow', name: 'Sunny Meadow', x: 11, y: 70, lv: [3, 5], sky: ['#a9dcf5', '#e9f6d8'], ground: '#8cc665',
     blurb: 'Tall grass, soft wind and first friends.',
@@ -317,6 +317,14 @@ const AREAS = [
         { ev: 'lamps', n: 5, walk: 1, text: 'Light the 5 moon lanterns, from the smallest to the tallest' },
         { ev: 'brink', n: 1, text: 'Win a battle while your fighter has less than a third of its health' },
         { ev: 'trio', n: 1, text: 'Win a battle where all 3 of your Foldlings take part and nobody faints' }] } },
+  { id: 'festival', name: 'Drumberry Fields', x: 28, y: 62, lv: [73, 76], sky: ['#d8698a', '#ffdca8'], ground: '#a3a850',
+    blurb: 'The harvest festival never ends here. Berries as big as your head, and drums you can feel in your paws.',
+    spawns: ['honeyhare', 'popcorgi', 'manelion', 'honeyhare', 'oakhog', 'rootlord', 'kilnfox', 'dynadillo'], trainers: ['Berry Picker Poppy', 'Piper Fenn', 'Drum Major Rolo'],
+    leader: { name: 'Leader Tambor', badge: 'Drum Crown', icon: '🥁', items: ['tonic', 'tonic', 'drum', 'drum'], team: [['popcorgi', 75], ['manelion', 76], ['rootlord', 77], ['toastodon', 78]], say: 'Hear that? It is your own heart, keeping time. I bring Berry Tonics and War Drums to every duel. What do you bring?' },
+    challenges: [
+      { ev: 'wilds', n: 1, walk: 1, text: 'Explore the wild here and reach the glowing gate' },
+      { ev: 'drums', n: 3, walk: 1, text: 'Listen to the Festival Drums and play back 3 tunes' },
+      { ev: 'noitems', n: 1, text: 'Win a trainer duel without playing any trainer cards' }] },
 ];
 // An area can have a second gym with its own challenges, leader and badge; it is shaped like a small area.
 const gyms = a => a.second ? [a, a.second] : [a];

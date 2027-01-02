@@ -51,7 +51,7 @@ AREAS.forEach((a, i) => {
     if (i === 0) report(`${a.id} ${st} SOLO L5 wild`, () => ({ team: [mon(st, 5)], items, foes: wild() }));
     report(`${a.id} ${st} wild`, () => ({ team: team(lo), items, foes: wild() }));
     report(`${a.id} ${st} trainer`, () => ({ team: team(hi), items, kind: 'trainer', foes: [...wild(), ...wild(), ...(i > 2 ? wild() : [])] }));
-    for (const g of [a, a.second]) if (g) report(`${g.id} ${st} LEADER`, () => ({ team: team(g.leader.team.at(-1)[1] - 1), items, kind: 'boss', foes: g.leader.team.map(([sp, lvl]) => ({ sp, lvl })) }));
+    for (const g of [a, a.second]) if (g) report(`${g.id} ${st} LEADER`, () => ({ team: team(g.leader.team.at(-1)[1] - 1), items, kind: 'boss', foeItems: g.leader.items, foes: g.leader.team.map(([sp, lvl]) => ({ sp, lvl })) }));
     if (a.second) report(`${a.id} ${st} ALONE trainer`, () => ({ team: [mon(st, hi + 2)], items, kind: 'trainer', foes: [...wild(), ...wild(), ...wild()] }));
   }
 });

@@ -11,17 +11,17 @@ const maxHp = m => Math.round(SPECIES[m.sp].hp * 1.05 * scale(m.lvl) * starMul(m
 const xpNeed = l => 10 + l * 6;
 
 class Battle {
-  constructor({ team, items = [], foes, kind = 'wild', rng = Math.random }) {
+  constructor({ team, items = [], foes, foeItems = [], kind = 'wild', rng = Math.random }) {
     this.rng = rng; this.kind = kind; items = items.slice(0, MAX_ITEMS);
     this.team = team.map(m => this.unit(m));
     this.foes = foes.map(m => this.unit(m));
     if (kind === 'boss') this.foes.forEach(f => { f.max = f.hp = Math.round(f.max * 1.15); });
     if (kind === 'giant') this.foes.forEach(f => { f.max = f.hp = f.max * (f.mon.king ? KING.hp : 2); });
     this.active = 0; this.foe = 0; this.turn = 0; this.team[0].fought = true; // only Foldlings that fight can grow
-    this.block = 0; this.foeBlock = 0; this.boost = 0;
+    this.block = 0; this.foeBlock = 0; this.boost = 0; this.foeBoost = 0; this.foeItems = [...foeItems]; // trainer cards a gym leader carries, each used once
     this.energy = 0; this.swapped = false; this.over = null;
     this.hand = []; this.discard = []; this.uid = 0; this.events = [];
-    this.count = { block: 0, super: 0, swap: 0, status: 0, fainted: 0, big: 0 };
+    this.count = { block: 0, super: 0, swap: 0, status: 0, fainted: 0, big: 0, items: 0 };
     this.draw = this.shuffle([
       ...this.team.flatMap((u, i) => movesFor(u.mon).map(id => this.card(id, i))),
       ...items.map(id => this.card(id, -1))]);
@@ -41,7 +41,7 @@ class Battle {
 
   snap() {
     const u = x => ({ hp: x.hp, max: x.max, burn: x.burn, psn: x.psn, weak: x.weak });
-    return { active: this.active, foe: this.foe, block: this.block, foeBlock: this.foeBlock, boost: this.boost,
+    return { active: this.active, foe: this.foe, block: this.block, foeBlock: this.foeBlock, boost: this.boost, foeBoost: this.foeBoost,
       energy: this.energy, team: this.team.map(u), foes: this.foes.map(u) };
   }
   emit(t, d = {}) { this.events.push({ t, ...d, s: this.snap() }); }
@@ -59,7 +59,7 @@ class Battle {
     const i = this.intent; if (!i || !i.pow) return 0;
     const f = this.opp;
     const mul = FOE_POWER[this.kind] * (f.mon.king ? KING.pow : 1) * (f.weak ? 0.5 : 1) * effect(f.sp.type, this.me.sp.type);
-    return Math.max(1, Math.round(this.power(f, i.pow) * mul));
+    return Math.max(1, Math.round(this.power(f, i.pow + this.foeBoost) * mul));
   }
   cost(c) {
     const swap = c.owner >= 0 && c.owner !== this.active && this.swapped ? 1 : 0;
@@ -95,7 +95,8 @@ class Battle {
   }
   pickIntent() {
     const f = this.opp; f.n = (f.n || 0) + 1;
-    const r = this.rng();
+    const r = this.rng(), want = f.hp < f.max * .55 ? 'tonic' : 'drum';
+    if (this.foeItems.includes(want) && this.rng() < (want === 'tonic' ? .75 : .5)) { this.intent = { k: 'item', item: want, label: ITEMS[want].name }; return; } // playing it takes the whole turn
     if (f.mon.sp === 'bubblob') this.intent = r < 0.6 ? { k: 'flop', label: 'Wobble' } : { k: 'attack', pow: 7, label: 'Splashback' };
     else if (f.n % 3 === 0) this.intent = { k: 'heavy', pow: 16, label: MOVES[f.sp.type + '_strong'].name };
     else if (r < 0.58 || f.n === 1) this.intent = { k: 'attack', pow: 10, label: MOVES[f.sp.type + '_basic'].name };
@@ -109,7 +110,7 @@ class Battle {
     const d = this.def(c);
     this.energy -= this.cost(c);
     this.hand.splice(idx, 1);
-    if (c.owner >= 0) this.discard.push(c); // trainer cards are used up
+    if (c.owner >= 0) this.discard.push(c); else this.count.items++; // trainer cards are used up
     if (c.owner >= 0 && c.owner !== this.active) {
       this.active = c.owner; this.me.fought = true; this.swapped = true; this.count.swap++; this.emit('swap');
     }
@@ -203,7 +204,12 @@ class Battle {
   }
   foeAct() {
     const i = this.intent, f = this.opp, u = this.me;
-    this.emit('foeMove', { label: i.label, hits: !!i.pow, big: i.k === 'heavy' });
+    this.emit('foeMove', { label: i.label, hits: !!i.pow, big: i.k === 'heavy', item: i.item });
+    if (i.item) {
+      const d = ITEMS[i.item], h = d.healPct ? Math.min(Math.round(f.max * d.healPct), f.max - f.hp) : 0; this.foeItems.splice(this.foeItems.indexOf(i.item), 1);
+      if (h) { f.hp += h; this.emit('heal', { n: h, foe: true }); }
+      if (d.boost) { this.foeBoost += d.boost; this.emit('boost', { n: d.boost, foe: true }); }
+    }
     if (i.pow) {
       const n = this.intentDamage(), stopped = Math.min(this.block, n);
       this.block -= stopped; this.count.block += stopped;
@@ -245,7 +251,7 @@ class Duel extends Battle {
     for (const [x, y] of [['team', 'foes'], ['active', 'foe'], ['block', 'foeBlock'], ['boost', 'foeBoost'], ['energy', 'foeEnergy'], ['swapped', 'foeSwapped'], ['hand', 'foeHand'], ['draw', 'foeDraw'], ['discard', 'foeDiscard'], ['count', 'foeCount']]) [this[x], this[y]] = [this[y], this[x]];
     this.myTurn = !this.myTurn; this.over = { win: 'lose', lose: 'win' }[this.over] || this.over;
   }
-  snap() { return { ...super.snap(), foeBoost: this.foeBoost, foeEnergy: this.foeEnergy }; }
+  snap() { return { ...super.snap(), foeEnergy: this.foeEnergy }; }
   mirror(e) {
     const t = { hitFoe: 'hitMe', foeFaint: 'meFaint', meFaint: 'foeFaint', block: 'foeBlock', play: 'foePlay', swap: 'foeIn', foeIn: 'swap', turn: 'theirTurn', foeTurn: 'pass' }[e.t] || e.t, s = e.s;
     return { ...e, t, foe: !e.foe, s: { active: s.foe, foe: s.active, block: s.foeBlock, foeBlock: s.block, boost: s.foeBoost, foeBoost: s.boost, energy: s.foeEnergy, foeEnergy: s.energy, team: s.foes, foes: s.team } };

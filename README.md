@@ -1,6 +1,6 @@
 # Wildfold
 
-An original 3D creature card RPG that runs in the browser. Its creatures are called Foldlings. Turn over your first partner, walk around twelve island worlds, catch and battle 104 Foldlings with cards, finish each area's challenges, then beat the leader inside its gym climb to the Crown and travel on to the stars and the valley of the dinosaurs, where a level 80 king waits. The last island is half day and half night, with two gyms.
+An original 3D creature card RPG that runs in the browser. Its creatures are called Foldlings. Turn over your first partner, walk around thirteen island worlds, catch and battle 104 Foldlings with cards, finish each area's challenges, then beat the leader inside its gym climb to the Crown and travel on to the stars and the valley of the dinosaurs, where a level 80 king waits. One island is half day and half night, with two gyms, and on the last one a harvest festival drums all day long.
 
 **To play:** visit https://seniorslearningai-droid.github.io/Pokemon-RPG/ or open `index.html` in a browser. There is nothing to install. Your progress saves on that device and browser.
 
@@ -11,6 +11,7 @@ An original 3D creature card RPG that runs in the browser. Its creatures are cal
 - Wild Foldlings also hide in tall grass and are dealt as three face-down cards. Trainers duel you, and a giant boss guards a clearing in every area but Crown Summit.
 - Finish all three challenges to open the gym. Beat the gym trainer, then the leader, and the bridge to the next area opens.
 - Stars catch Foldlings. Dim Stars lie near the paths; Bright, Comet and Wonder Stars are harder to find and catch better. A Wonder Star never misses. New ones appear as you battle.
+- Each world sets its own challenges. At the Festival Drums of Drumberry Fields you listen to a tune and play it back (keys `1` to `4`), and its gym leader carries Berry Tonics and War Drums into battle.
 - Coins buy charms and trainer cards at the stall. Restart begins a new game.
 
 ## Battles
@@ -36,6 +37,7 @@ An original 3D creature card RPG that runs in the browser. Its creatures are cal
 - `tests/sim.js`: battle balance check, run with `node tests/sim.js`
 - `tests/names.js`: checks that no button action or function name is made twice, run with `node tests/names.js`
 - `tests/items.js`: checks what every trainer card does, run with `node tests/items.js`
+- `tests/leaderitems.js`: checks that gym leaders only use the trainer cards they carry, run with `node tests/leaderitems.js`
 - `tests/wilds.js`: checks that hundreds of random jumping levels can be finished, run with `node tests/wilds.js`
 
 ## Releasing
