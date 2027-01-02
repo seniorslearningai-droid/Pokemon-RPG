@@ -9,7 +9,7 @@ const GIANTS = { // one roaming boss per area, beaten once for a big reward
 
 const World = (() => {
   if (!Stage.ok) return null;
-  const { air, seaDisc, R, put, lawn, LIGHT, D, BIOME, actor, actorItem, shape, burst, disc } = Stage.kit, ID = M4.trs([0, 0, 0], 0, [1, 1, 1]);
+  const { casts, air, seaDisc, R, put, lawn, LIGHT, D, BIOME, actor, actorItem, shape, burst, disc } = Stage.kit, ID = M4.trs([0, 0, 0], 0, [1, 1, 1]);
   const LOOK = {
     meadow: { path: '#b39b72', wall: '#e6d8ba', roof: '#a8452f', tall: ['#4a6a2c', '#86a24a'] }, cavern: { path: '#b09676', wall: '#b59a7d', roof: '#6a4c3a', tall: ['#5f6c3c', '#97a05c'] },
     shore: { path: '#b99c70', wall: '#ece5d6', roof: '#2f6f94', tall: ['#5d7a44', '#a0ad66'] }, works: { path: '#b3b7c6', wall: '#8f94a8', roof: '#e0a42c', tall: ['#5c6a3c', '#969a5c'] },
@@ -184,8 +184,8 @@ const World = (() => {
     // camera follows from above and behind
     const far = asp < 1 ? 1.45 : 1, to = Z.inside ? [P.x * .6, 7.2 * far, P.z + 8.8 * far] : P.z < -21.5 && Math.abs(P.x) < Z.yard + 1.5 ? [P.x, 15.5, P.z + 3.4] : [P.x, 7.4 * far, P.z + 9.6 * far]; if (!cam) cam = [...to, P.x, P.z]; const q = Math.min(1, dt * 5);
     cam = [cam[0] + (to[0] - cam[0]) * q, cam[1] + (to[1] - cam[1]) * q, cam[2] + (to[2] - cam[2]) * q, cam[3] + ((Z.inside ? P.x * .6 : P.x) - cam[3]) * q, cam[4] + (P.z - cam[4]) * q];
-    C.eye = [cam[0], cam[1], cam[2]]; C.at = [cam[3], 1.1, cam[4] - 1.6]; C.fov = .82; C.R = 15; CUT[0] = P.x; CUT[2] = P.z; CUT[3] = eyes ? 0 : 1.7; C.fog = Z.inside ? [40, 80] : [26, 58]; if (eyes) Eyes.see(C, pos, asp, dt, -.08, 0); Z.view = { eye: C.eye, at: C.at, asp, fov: C.fov };
-    const see = Z.inside ? 99 : eyes ? (C.lite ? 42 : 64) : C.lite ? 30 : 40; if (C.lite && !Z.inside) C.fog = [20, 36]; for (const c of Z.chunks) { const d = Math.hypot(c.x - P.x, c.z - P.z + (eyes ? 0 : 6)); if (d < see && (eyes ? d < 16 || (c.x - P.x) * Math.sin(P.yaw) + (c.z - P.z) * Math.cos(P.yaw) > -8 : c.z < P.z + 16)) items.push({ mesh: c.mesh, m: ID, noShadow: c.low || d > (C.lite ? 9 : 24) }); }
+    C.eye = [cam[0], cam[1], cam[2]]; C.at = [cam[3], 1.1, cam[4] - 1.6]; C.fov = .82; C.R = C.lite ? 17 : 23; CUT[0] = P.x; CUT[2] = P.z; CUT[3] = eyes ? 0 : 1.7; C.fog = Z.inside ? [40, 80] : [26, 58]; if (eyes) Eyes.see(C, pos, asp, dt, -.08, 0); Z.view = { eye: C.eye, at: C.at, asp, fov: C.fov };
+    const see = Z.inside ? 99 : eyes ? (C.lite ? 42 : 64) : C.lite ? 30 : 40; if (C.lite && !Z.inside) C.fog = [20, 36]; for (const c of Z.chunks) { const d = Math.hypot(c.x - P.x, c.z - P.z + (eyes ? 0 : 6)); if (d < see && (eyes ? d < 16 || (c.x - P.x) * Math.sin(P.yaw) + (c.z - P.z) * Math.cos(P.yaw) > -8 : c.z < P.z + 16)) items.push({ mesh: c.mesh, m: ID, noShadow: c.low || !(Z.inside || casts(C, c.x, c.z, 7)) }); }
     if (Z.sea) { air(Z.a.id, [P.x, .2, P.z], dt); items.push({ mesh: seas[Z.a.id], m: ID, noShadow: true }); } if (Z.bar && api.locked()) items.push({ mesh: Z.bar, m: ID });
     // you are your lead creature
     if (F) { F.pos = pos; F.yaw = P.yaw; trot(F, P); if (!eyes) items.push(actorItem(F)); }

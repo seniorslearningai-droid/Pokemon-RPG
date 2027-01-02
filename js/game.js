@@ -631,16 +631,18 @@ const stacked = (n, card) => `<div class="stack${n > 1 ? ' deep' : ''}">${card}<
 const countOf = list => list.reduce((m, k) => m.set(k, (m.get(k) || 0) + 1), new Map());
 const resting = sp => S.mons.filter(x => !S.team.includes(x.uid) && (!sp || x.sp === sp)).sort((x, y) => y.lvl - x.lvl || y.star - x.star);
 acts.kind = async sp => { const l = resting(sp); if (l.length < 2) return acts.detail(l[0].uid); const v = await ask(`<h2>Which ${SPECIES[sp].name}?</h2><div class="foes">${l.map(x => monCard(x, { cls: 'small', act: 'answer' })).join('')}</div>`, [['x', 'Close']], 'wide'); if (v !== 'x') acts.detail(v); };
+// Cards in one group for each type. Small groups share a row.
+const byType = (list, spOf, draw, note, cls = '') => `<div class="types">${Object.keys(TYPES).map(t => [t, list.filter(x => SPECIES[spOf(x)].type === t)]).filter(([, l]) => l.length).map(([t, l]) => `<section><h4 style="--c:${TYPES[t].c};--d:${TYPES[t].d}"><span>${TYPES[t].icon} ${TYPES[t].name}</span> <small>${note(l)}</small></h4><div class="grid ${cls}">${l.map(draw).join('')}</div></section>`).join('')}</div>`;
 acts.binder = tab => {
   if (tab) binderTab = tab; const all = Object.values(SPECIES);
   const tabs = [['team', 'Foldlings'], ['deck', 'Trainer cards'], ['dex', `Almanac ${dexCount()}/${all.length}`]];
   let body = '';
-  if (binderTab === 'team') body = `<h3>On your team</h3><div class="grid">${team().map(x => monCard(x, { act: 'detail' })).join('')}</div>${S.mons.length > S.team.length ? `<h3>Resting</h3><div class="grid">${[...countOf(resting().map(x => x.sp))].map(([sp, n]) => stacked(n, monCard(resting(sp)[0], { act: 'kind' }).replace(/data-arg="[^"]*"/, `data-arg="${sp}"`))).join('')}</div>` : '<p>Foldlings you catch will appear here.</p>'}`;
+  if (binderTab === 'team') body = `<h3>On your team</h3><div class="grid">${team().map(x => monCard(x, { act: 'detail' })).join('')}</div>${S.mons.length > S.team.length ? `<h3>Resting</h3>${byType([...countOf(resting().map(x => x.sp))], ([sp]) => sp, ([sp, n]) => stacked(n, monCard(resting(sp)[0], { act: 'kind' }).replace(/data-arg="[^"]*"/, `data-arg="${sp}"`)), l => l.reduce((m, [, n]) => m + n, 0))}` : '<p>Foldlings you catch will appear here.</p>'}`;
   if (binderTab === 'deck') {
     const spare = Object.keys(S.items).flatMap(k => Array(Math.max(0, S.items[k] - S.eq.filter(x => x === k).length)).fill(k));
     body = `<h3>In your deck (${S.eq.length} of ${MAX_ITEMS})</h3><div class="grid">${[...countOf(S.eq)].map(([k, n]) => stacked(n, itemCard(k, 'unequip', '<span class="swap">take out</span>'))).join('') || '<p>No trainer cards packed.</p>'}</div><h3>Spare</h3><div class="grid">${[...countOf(spare)].map(([k, n]) => stacked(n, itemCard(k, 'equip', '<span class="swap">pack it</span>'))).join('') || '<p>No spares. Win duels or visit the shop for more.</p>'}</div>`;
   }
-  if (binderTab === 'dex') body = `<div class="grid dex">${all.map(s => `<div class="${S.caught[s.id] ? '' : S.seen[s.id] ? 'seen' : 'unseen'}"><small>No. ${s.no}</small>${art(s.id)}<b>${S.seen[s.id] ? s.name : '???'}</b></div>`).join('')}</div>`;
+  if (binderTab === 'dex') body = byType(all, s => s.id, s => `<div class="${S.caught[s.id] ? '' : S.seen[s.id] ? 'seen' : 'unseen'}"><small>No. ${s.no}</small>${art(s.id)}<b>${S.seen[s.id] ? s.name : '???'}</b></div>`, l => `${l.filter(s => S.caught[s.id]).length}/${l.length}`, 'dex');
   app.className = 'binder'; app.innerHTML = `<header class="top"><nav>${btn('home', '← Back')}${tabs.map(([k, n]) => btn('binder', n, binderTab === k ? 'main' : '', k)).join('')}</nav></header><section class="pages">${body}</section>`;
 };
 acts.equip = k => { if (S.eq.length >= MAX_ITEMS) return toast(`Your deck holds ${MAX_ITEMS} trainer cards. Take one out first.`); S.eq.push(k); save(); acts.binder(); };

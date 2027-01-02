@@ -204,3 +204,4 @@ img.art { object-fit: contain; } .cart .art { height: 58px; width: 100%; } .mon-
 @media (max-width: 420px) { .world .top nav { gap: 3px; } .world .top .btn { padding: 6px 5px; font-size: 12px; } }
 #version { position: fixed; right: 6px; bottom: 4px; z-index: 5; padding: 1px 7px; border-radius: 8px; background: #17494dcc; color: #fff; font-size: 11px; line-height: 1.4; pointer-events: none; }
 @media (max-width: 700px) { body:has(#app.battle) #version { display: none; } } /* End turn is there */
+.types { display: flex; flex-wrap: wrap; gap: 4px 34px; } .types section { max-width: 100%; } .types h4 { display: flex; align-items: center; gap: 8px; margin: 2px 0 12px; padding-bottom: 5px; border-bottom: 3px solid var(--c); font-size: 17px; color: var(--d); } .types h4 small { font-size: 14px; opacity: .8; } .pages:has(.dex) .types section { width: 100%; }

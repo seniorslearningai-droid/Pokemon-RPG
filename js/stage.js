@@ -351,7 +351,10 @@ const Stage = (() => {
   S3.world = (el, o) => { tweens = []; bits = []; scene = { kind: 'world', el, ...o }; mount(el); };
   // Takes one small picture with the game's own brush; the next frame paints over it.
   S3.photo = (items, c, w, h) => { const W = canvas.width, H = canvas.height; canvas.width = w; canvas.height = h; R.draw(items, c); const url = canvas.toDataURL('image/jpeg', .85); canvas.width = W; canvas.height = H; return url; };
-  S3.kit = { air, seaDisc, planet, R, put, lawn, peak, LIGHT, D, BIOME, actor, actorItem, shape, burst, disc };
+  // Can this block of scenery cast a shadow where shadows are drawn? They fade out at the edge of that square, so none ever pops in or out.
+  const AX = V.norm(V.cross([0, 1, 0], R.sun)), AY = V.cross(R.sun, AX);
+  const casts = (C, x, z, half, lo = 0, hi = 7) => [AX, AY].every(a => Math.abs((x - C.at[0]) * a[0] + ((lo + hi) / 2 - C.at[1]) * a[1] + (z - C.at[2]) * a[2]) < C.R + half * (Math.abs(a[0]) + Math.abs(a[2])) + (hi - lo) / 2 * Math.abs(a[1]));
+  S3.kit = { casts, air, seaDisc, planet, R, put, lawn, peak, LIGHT, D, BIOME, actor, actorItem, shape, burst, disc };
   return S3;
 })();
 

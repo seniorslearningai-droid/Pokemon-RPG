@@ -185,7 +185,7 @@ void main() {
     N = normalize(N - (t.xyz - .5) * b - (t2.xyz - .5) * b * .7);
   }
   float nl = dot(N, S), d = max((nl + wrap) / (1. + wrap), 0.), k = 0.; vec3 q = vl.xyz * .5 + .5;
-  if (q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1. && q.z < 1.) { float b = .0012 + .003 * (1. - max(nl, 0.)); if (lite > .5) k = texture(sh, vec3(q.xy, q.z - b)); else { for (int i = -1; i < 2; i++) for (int j = -1; j < 2; j++) k += texture(sh, vec3(q.xy + vec2(i, j) * .0011, q.z - b)); k /= 9.; } float ed = max(abs(q.x - .5), abs(q.y - .5)); k = mix(k, 1., smoothstep(.42, .5, ed)); } else k = 1.;
+  if (q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1. && q.z < 1.) { float b = .0011 + .003 * (1. - max(nl, 0.)); if (lite > .5) k = texture(sh, vec3(q.xy, q.z - b)); else { for (int i = -1; i < 2; i++) for (int j = -1; j < 2; j++) k += texture(sh, vec3(q.xy + vec2(i, j) * .0011, q.z - b)); k /= 9.; } float ed = max(abs(q.x - .5), abs(q.y - .5)); k = mix(k, 1., smoothstep(.42, .5, ed)); } else k = 1.;
   vec3 H = normalize(S + V), amb = mix(gndC, skyC, N.y * .5 + .5), col; float nv = max(dot(N, V), 0.);
   if (m == 3.) { vec3 R = reflect(-V, N); float fr = .03 + .97 * pow(1. - nv, 5.); vec3 rs = pow(mix(F, skyT, clamp(R.y * 1.4, 0., 1.)), vec3(2.2)); col = mix(a * (amb + sunC * .5 * mix(.5, 1., k)), rs * 1.1, clamp(fr * 1.2, 0., 1.)) + sunC * k * (pow(max(dot(N, H), 0.), 260.) * 2.2 + pow(max(dot(N, H), 0.), 40.) * .08); }
   else { col = a * (amb + sunC * d * k) + a * sunC * thru * k * pow(max(dot(-V, S), 0.), 3.) + sunC * k * spec * pow(max(dot(N, H), 0.), gloss) * step(0., nl) + skyC * (a + .04) * sheen * pow(1. - nv, 3.); }
@@ -234,7 +234,8 @@ class Renderer {
   // items: {mesh, m, tint, a, noShadow, gait, stride, run}
   draw(items, { eye, at, fov = .7, t: time = 0, fog = [1e4, 2e4], fogCol = [1, 1, 1], R = 9, shadow = true, cut = [0, 0, 0, 0], light = DAY, sky, lite = false, bend = false }) {
     const g = this.g, u = this.u, w = this.c.width, h = this.c.height; g.useProgram(this.p);
-    const L = M4.mul(M4.ortho(R, .1, 70), M4.look(V.add(at, V.mul(this.sun, 32)), at)), VP = this.VP = M4.mul(M4.persp(fov, w / h, .1, 160), M4.look(eye, at));
+    const sx = V.norm(V.cross([0, 1, 0], this.sun)), sy = V.cross(this.sun, sx), dot = R / 1024; // move the shadow picture in whole dots, so shadow edges do not shimmer as you walk
+    const mid = [sx, sy].reduce((p, a) => { const d = V.dot(at, a); return V.add(p, V.mul(a, Math.round(d / dot) * dot - d)); }, at), L = M4.mul(M4.ortho(R, .1, 90), M4.look(V.add(mid, V.mul(this.sun, 32)), mid)), VP = this.VP = M4.mul(M4.persp(fov, w / h, .1, 160), M4.look(eye, at));
     g.uniformMatrix4fv(u.L, false, L); g.uniform1f(u.T, time); g.uniform3fv(u.S, this.sun); g.uniform3fv(u.E, eye); g.uniform3fv(u.F, fogCol); g.uniform2fv(u.fog, fog); g.uniform1i(u.sh, 0); g.uniform1f(u.shOn, 0); g.uniform1i(u.nz, 1); g.uniform4f(u.cut, 0, 0, 0, 0); g.uniform3fv(u.sunC, light.sun); g.uniform3fv(u.skyC, light.sky); g.uniform3fv(u.gndC, light.gnd); g.uniform3fv(u.skyT, sky ? sky[0] : [.45, .68, .9]);
     const pass = sh => { for (const i of items) { if (!i.mesh || (sh && i.noShadow)) continue; g.uniformMatrix4fv(u.M, false, i.m); g.uniform4fv(u.tint, i.tint || [0, 0, 0, 0]); g.uniform3f(u.gait, i.gait || 0, i.stride || 0, i.run || 0); g.uniform1f(u.A, i.a ?? 1); g.bindVertexArray(i.mesh.vao); g.drawArrays(g.TRIANGLES, 0, i.mesh.n); } };
     if (shadow) {

@@ -82,7 +82,7 @@ const WildPlan = (() => {
 
 // --- drawing and controls ---------------------------------------------------------------------------
 const Wilds = typeof World !== 'undefined' && World ? (() => {
-  const { air, seaDisc, planet, R, put, lawn, peak, LIGHT, D, BIOME, actor, actorItem, shape, burst, disc } = Stage.kit, { trot, ang, gallop, steer } = World.kit, ID = M4.trs([0, 0, 0], 0, [1, 1, 1]), CUT = [0, 1, 0, 1.4];
+  const { casts, air, seaDisc, planet, R, put, lawn, peak, LIGHT, D, BIOME, actor, actorItem, shape, burst, disc } = Stage.kit, { trot, ang, gallop, steer } = World.kit, ID = M4.trs([0, 0, 0], 0, [1, 1, 1]), CUT = [0, 1, 0, 1.4];
   const ROCK = { meadow: '#7d6a52', cavern: '#6f5b4a', shore: '#a08c6a', works: '#6c6a6e', hollow: '#4d485c', summit: '#7d8796', reef: '#8c8068', caldera: '#3c3336', starfall: '#5d5888', jungle: '#5f5a3e', fossil: '#96603e', eclipse: '#6a5a78' };
   const run = { on: false, k: 1.45 }; // hold Shift to run
   let L, soon, el, api, area, keys = new Set(), stick = null, hop = false, cam, hero, busy = 0, squash = 0;
@@ -151,10 +151,10 @@ const Wilds = typeof World !== 'undefined' && World ? (() => {
     if (eyes) P.yaw = Eyes.yaw;
     // camera
     const k = asp < 1 ? 1.4 : 1, floor = P.on ? P.y : Math.min(P.y, (P.safe.y + P.y) / 2 + 1); if (!cam) cam = [P.x, floor, P.z]; const q = Math.min(1, dt * 5.5); cam = [cam[0] + (P.x - cam[0]) * q, cam[1] + (floor - cam[1]) * Math.min(1, dt * 3.5), cam[2] + (P.z - cam[2]) * q];
-    C.eye = [cam[0], cam[1] + 5.1 * k, cam[2] + 8.4 * k]; C.at = [cam[0], cam[1] + .9, cam[2] - 2.4]; C.fov = .92; C.R = 17; C.fog = [46, 135]; CUT[0] = P.x; CUT[1] = P.y + 1; CUT[2] = P.z; CUT[3] = eyes ? 0 : 1.4; if (eyes) Eyes.see(C, [P.x, P.y, P.z], asp, dt, P.on ? -.24 : -.32, busy ? 1.9 : 0);
+    C.eye = [cam[0], cam[1] + 5.1 * k, cam[2] + 8.4 * k]; C.at = [cam[0], cam[1] + .9, cam[2] - 2.4]; C.fov = .92; C.R = C.lite ? 17 : 23; C.fog = [46, 135]; CUT[0] = P.x; CUT[1] = P.y + 1; CUT[2] = P.z; CUT[3] = eyes ? 0 : 1.4; if (eyes) Eyes.see(C, [P.x, P.y, P.z], asp, dt, P.on ? -.24 : -.32, busy ? 1.9 : 0);
     const sink = -13; items.push({ mesh: L.sea, m: M4.trs([L.mid[0], sink, L.mid[1]], 0, [1, 1, 1]), noShadow: true }, { mesh: L.far, m: M4.trs([0, sink, 0], 0, [1, 1, 1]), noShadow: true });
     const faint = []; for (const p of L.plats) if ((eyes || p.z < P.z + 14) && Math.hypot(p.x - P.x, p.z - P.z) < (C.lite ? 40 : 62)) { const press = p.kind === 'bounce' && Math.hypot(p.x - P.x, p.z - P.z) < 1.5 && P.y - p.y < 1.2 && P.vy > 8 ? .82 : 1; const on = WildPlan.glow(L, p), soon = on && !WildPlan.glow(L, p, .9), fall = p.gone > 0 ? 2.6 - p.gone : 0; if (fall > 1.2) continue; // it has dropped out of sight
-      const x = p.x + p.dx + (p.wear > .2 ? Math.sin(now * 46) * .05 : 0), it = { mesh: p.mesh, m: M4.trs([x, p.y - fall * fall * 9, p.z], 0, [1, press, 1]), noShadow: !on || Math.hypot(p.x - P.x, p.z - P.z) > (C.lite ? 9 : 20) }; if (p.kind !== 'crumble' && (!on || soon)) { it.a = on ? .6 + .4 * Math.sin(now * 16) : .2; faint.push(it); } else items.push(it); }
+      const x = p.x + p.dx + (p.wear > .2 ? Math.sin(now * 46) * .05 : 0), it = { mesh: p.mesh, m: M4.trs([x, p.y - fall * fall * 9, p.z], 0, [1, press, 1]), noShadow: !on || !casts(C, p.x, p.z, p.r + 1, p.y - 3, p.y + 5) }; if (p.kind !== 'crumble' && (!on || soon)) { it.a = on ? .6 + .4 * Math.sin(now * 16) : .2; faint.push(it); } else items.push(it); }
     items.push(...faint);
     const G = L.goal; items.push({ mesh: L.gate, m: M4.trs([G.x, G.y, G.z], 0, [1, 1, 1]) });
     // a round shadow straight below shows where you will land
