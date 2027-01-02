@@ -16,8 +16,8 @@ const { SPECIES, GROW_TASKS, Battle, MAX_LEVEL, gainXp, growUps, set } = globalT
       if (m.lvl > MAX_LEVEL) throw Error('above the highest level');
     });
   }
-  // Ankyloaf's family: levels 40, 50 and 60, and the last step also needs 5 caught Ankyloafs and 5 wins
-  for (const [sp, lvl, got, wins, want] of [['ankyloaf', 39, 9, 9, 'ankyloaf'], ['ankyloaf', 40, 0, 0, 'pretzelon'], ['pretzelon', 49, 9, 9, 'pretzelon'], ['pretzelon', 50, 0, 0, 'toastodon'],
+  // Glidactyl and Stegawatt: level 40. Ankyloaf's family: levels 40, 50 and 60, and the last step also needs 5 caught Ankyloafs and 5 wins
+  for (const [sp, lvl, got, wins, want] of [['glidactyl', 39, 0, 0, 'glidactyl'], ['glidactyl', 40, 0, 0, 'origadactyl'], ['stegawatt', 39, 0, 0, 'stegawatt'], ['stegawatt', 40, 0, 0, 'stegigawatt'], ['ankyloaf', 39, 9, 9, 'ankyloaf'], ['ankyloaf', 40, 0, 0, 'pretzelon'], ['pretzelon', 49, 9, 9, 'pretzelon'], ['pretzelon', 50, 0, 0, 'toastodon'],
     ['toastodon', 80, 4, 5, 'toastodon'], ['toastodon', 80, 5, 4, 'toastodon'], ['toastodon', 59, 5, 5, 'toastodon'], ['toastodon', 60, 5, 5, 'breadnought']]) {
     const x = { uid: 0, sp, lvl, xp: 0, star: 0, wins }, b = new Battle({ team: [x], foes: [{ sp: 'cindram', lvl: 20, star: 0 }] }); set({ mons: [x], seen: {}, caught: {}, got: { ankyloaf: got } }); b.start(); await growUps(b);
     if (x.sp !== want) throw Error(`${sp} at level ${lvl} with ${got} caught and ${wins} wins became ${x.sp}`);

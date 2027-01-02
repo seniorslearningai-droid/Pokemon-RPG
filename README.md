@@ -1,6 +1,6 @@
 # Wildfold
 
-An original 3D creature card RPG that runs in the browser. Its creatures are called Foldlings. Turn over your first partner, walk around twelve island worlds, catch and battle 103 Foldlings with cards, finish each area's challenges, then beat the leader inside its gym climb to the Crown and travel on to the stars and the valley of the dinosaurs, where a level 80 king waits. The last island is half day and half night, with two gyms.
+An original 3D creature card RPG that runs in the browser. Its creatures are called Foldlings. Turn over your first partner, walk around twelve island worlds, catch and battle 105 Foldlings with cards, finish each area's challenges, then beat the leader inside its gym climb to the Crown and travel on to the stars and the valley of the dinosaurs, where a level 80 king waits. The last island is half day and half night, with two gyms.
 
 **To play:** visit https://seniorslearningai-droid.github.io/Pokemon-RPG/ or open `index.html` in a browser. There is nothing to install. Your progress saves on that device and browser.
 
@@ -25,7 +25,7 @@ An original 3D creature card RPG that runs in the browser. Its creatures are cal
 - `js/gl.js`: a small 3D engine (WebGL2, no libraries)
 - `js/players.js`: the list of who is playing now, with a picture of where they are
 - `js/watch.js`: watching another player live (walking, wild levels and battles), also full screen
-- `js/models.js`, `js/newcomers.js`, `js/voyagers.js`, `js/fossils.js` and `js/eclipse.js`: the 103 Foldlings in 3D
+- `js/models.js`, `js/newcomers.js`, `js/voyagers.js`, `js/fossils.js` and `js/eclipse.js`: the 105 Foldlings in 3D
 - `js/stage.js`: battle arenas, island map and effects
 - `js/world.js`: the walkable areas, gyms, people and stars
 - `js/wilds.js`: the jumping levels

@@ -127,15 +127,17 @@ const RAW = {
   meteorhino: ['Meteorhino', 'stone', 80, 68, 74, 3],
   triceratot: ['Triceratot', 'leaf', 56, 58, 62, 1, 58, 'tricerabloom'],
   tricerabloom:['Tricerabloom', 'leaf', 78, 72, 74, 3],
-  glidactyl:  ['Glidactyl', 'gale', 64, 71, 58, 2],
+  glidactyl:  ['Glidactyl', 'gale', 64, 71, 58, 2, 40, 'origadactyl'],
   ankyloaf:   ['Ankyloaf', 'plain', 76, 60, 78, 2, 40, 'pretzelon'],
-  stegawatt:  ['Stegawatt', 'spark', 74, 70, 70, 2],
+  stegawatt:  ['Stegawatt', 'spark', 74, 70, 70, 2, 40, 'stegigawatt'],
   tyrannolith:['Tyrannolith', 'stone', 92, 86, 80, 4],
   solion:     ['Solion', 'ember', 78, 75, 66, 3],
   lunabun:    ['Lunabun', 'mind', 74, 69, 74, 3],
   pretzelon:  ['Pretzelon', 'plain', 80, 64, 81, 2, 50, 'toastodon'],
   toastodon:  ['Toastodon', 'plain', 84, 69, 85, 3, 60, 'breadnought'],
   breadnought:['Breadnought', 'plain', 90, 77, 91, 3],
+  origadactyl:['Origadactyl', 'gale', 74, 80, 64, 3],
+  stegigawatt:['Stegigawatt', 'spark', 84, 76, 78, 3],
 };
 const SPECIES = {};
 for (const id in RAW) {
